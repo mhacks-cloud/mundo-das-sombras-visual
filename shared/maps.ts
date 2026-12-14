@@ -4,10 +4,11 @@
 //   B  sino (sólido)     T  árvore (sólido)                       L  tronco caído (baixo: voadores passam)
 //   C  vagonete (baixo)  r  trilho (chão)                         P  pilar (sólido, bloqueia a visão)
 //   R  entulho (baixo)   o  objeto sólido da vila                 g  portão da vila (chão; abre o quadro de caças)
-//   t  trilha (chão)     ,  grama (chão)
+//   t  trilha (chão)     ,  grama (chão)                         f  piso de fundição (chão; acende e descarrega)
+//   K  alavanca (sólida)  F  fornalha (sólida)
 import type { XY } from './rules.ts'
 
-export type MapId = 'cripta' | 'bosque' | 'mina' | 'ruinas' | 'vila'
+export type MapId = 'cripta' | 'bosque' | 'mina' | 'ruinas' | 'fundicao' | 'vila'
 export type Tile = 'floor' | 'water' | 'bridge' | 'solid' | 'low' | 'pillar'
 
 export interface Prop { kind: string; x: number; y: number; frame?: number; z?: XY }
@@ -18,9 +19,11 @@ export interface MapDef {
   id: MapId
   n: number
   rows: string[]
-  theme: 'cripta' | 'bosque' | 'mina' | 'ruinas' | 'vila'
+  theme: 'cripta' | 'bosque' | 'mina' | 'ruinas' | 'fundicao' | 'vila'
   hero: XY // onde o herói do anfitrião começa
-  ally: XY // vaga da companheira (ou do convidado)
+  ally: XY // vaga da companheira (ou do primeiro convidado)
+  allies: XY[] // vagas do grupo, até quatro (anfitrião, Lia ou convidados)
+  goal?: XY[] // casas do objetivo do capítulo (chegar até elas)
   enemyZone: XY[] // casas onde inimigos podem surgir
   props: Prop[] // objetos desenhados por cima do chão (árvores, vagonetes, pilares…)
   lights: Light[]
@@ -29,7 +32,7 @@ export interface MapDef {
 
 const TILE: Record<string, Tile> = {
   '.': 'floor', ',': 'floor', t: 'floor', r: 'floor', g: 'floor',
-  '~': 'water', '=': 'bridge', B: 'solid', T: 'solid', o: 'solid', P: 'pillar', L: 'low', C: 'low', R: 'low',
+  '~': 'water', '=': 'bridge', B: 'solid', T: 'solid', o: 'solid', P: 'pillar', L: 'low', C: 'low', R: 'low', f: 'floor', K: 'solid', F: 'solid',
 }
 
 function zone(rows: string[], ys: number[]): XY[] {
@@ -83,6 +86,16 @@ const RUINAS_ROWS = [
   '........',
   '........',
 ]
+const FUNDICAO_ROWS = [
+  'F.ffff.F',
+  '.ffffff.',
+  'K.ffff.K',
+  '..f..f..',
+  'ffffffff',
+  '.f.ff.f.',
+  '........',
+  '........',
+]
 const VILA_ROWS = [
   'ooo,,,gg,,',
   'ooo,,,t.oo',
@@ -98,38 +111,45 @@ const VILA_ROWS = [
 
 export const MAPS: Record<MapId, MapDef> = {
   cripta: {
-    id: 'cripta', n: 8, rows: CRIPTA_ROWS, theme: 'cripta', hero: [3, 7], ally: [4, 5],
+    id: 'cripta', n: 8, rows: CRIPTA_ROWS, theme: 'cripta', hero: [3, 7], ally: [4, 5], allies: [[3, 7], [4, 5], [2, 6], [5, 6]], goal: [[1, 0], [0, 1]],
     enemyZone: zone(CRIPTA_ROWS, [0, 1, 2, 3]),
     props: [],
     lights: [{ wall: 'L', at: 4.5, kind: 'torch' }, { wall: 'R', at: 4.5, kind: 'torch' }],
   },
   bosque: {
-    id: 'bosque', n: 8, rows: BOSQUE_ROWS, theme: 'bosque', hero: [3, 7], ally: [4, 6],
+    id: 'bosque', n: 8, rows: BOSQUE_ROWS, theme: 'bosque', hero: [3, 7], ally: [4, 6], allies: [[3, 7], [4, 6], [2, 6], [5, 7]], goal: [[5, 0]],
     enemyZone: zone(BOSQUE_ROWS, [0, 1, 2]),
     props: propsOf(BOSQUE_ROWS, { T: 'tree', L: 'log' }).map((p) => (p.kind === 'log' ? { ...p, frame: p.x === 1 ? 1 : p.x === 6 ? 2 : p.x === 3 ? 3 : 0 } : p)),
     lights: [],
   },
   mina: {
-    id: 'mina', n: 8, rows: MINA_ROWS, theme: 'mina', hero: [3, 7], ally: [4, 6],
+    id: 'mina', n: 8, rows: MINA_ROWS, theme: 'mina', hero: [3, 7], ally: [4, 6], allies: [[3, 7], [4, 6], [4, 7], [2, 7]],
     enemyZone: zone(MINA_ROWS, [0, 1, 2]),
     props: propsOf(MINA_ROWS, { C: 'cart' }),
     lights: [{ wall: 'R', at: 1.5, kind: 'lamp' }, { wall: 'R', at: 5.5, kind: 'lamp' }, { wall: 'L', at: 3.5, kind: 'lamp' }],
   },
   ruinas: {
-    id: 'ruinas', n: 8, rows: RUINAS_ROWS, theme: 'ruinas', hero: [3, 7], ally: [4, 6],
+    id: 'ruinas', n: 8, rows: RUINAS_ROWS, theme: 'ruinas', hero: [3, 7], ally: [4, 6], allies: [[3, 7], [4, 6], [2, 6], [5, 7]],
     enemyZone: zone(RUINAS_ROWS, [0, 1, 2]),
     props: propsOf(RUINAS_ROWS, { P: 'pillar', R: 'rubble' }),
     lights: [{ wall: 'L', at: 2.5, kind: 'blue' }, { wall: 'R', at: 4.5, kind: 'blue' }],
   },
+  fundicao: {
+    id: 'fundicao', n: 8, rows: FUNDICAO_ROWS, theme: 'fundicao', hero: [3, 7], ally: [4, 6], allies: [[3, 7], [4, 6], [2, 6], [5, 7]],
+    enemyZone: zone(FUNDICAO_ROWS, [0, 1, 2]),
+    props: propsOf(FUNDICAO_ROWS, { K: 'lever', F: 'furnace' }),
+    lights: [{ wall: 'L', at: 2.5, kind: 'torch' }, { wall: 'R', at: 2.5, kind: 'torch' }],
+    glows: [{ x: 0, y: 0, color: 0xff7a2a, r: 26, dy: -10 }, { x: 7, y: 0, color: 0xff7a2a, r: 26, dy: -10 }],
+  },
   vila: {
-    id: 'vila', n: 10, rows: VILA_ROWS, theme: 'vila', hero: [4, 4], ally: [4, 4],
+    id: 'vila', n: 10, rows: VILA_ROWS, theme: 'vila', hero: [4, 4], ally: [4, 4], allies: [[4, 4]],
     enemyZone: [],
     props: [
       { kind: 'workshop', x: 0, y: 0, z: [2, 1] },
       { kind: 'forge', x: 1, y: 2 },
       { kind: 'anvil', x: 0, y: 3 },
       { kind: 'village_bell', x: 4, y: 3 },
-      { kind: 'stall', x: 8, y: 1, z: [9, 1] },
+      { kind: 'stall', x: 8, y: 1, z: [8, 1] }, // z na casa do balcão: a Odete (8,2) fica à frente do toldo
       { kind: 'crates', x: 9, y: 2 },
       { kind: 'well', x: 2, y: 6 },
       { kind: 'barrels', x: 7, y: 7 },
@@ -194,21 +214,43 @@ export function lineCells(m: MapDef, x: number, y: number, dx: number, dy: numbe
 }
 
 // ------------------------------------------------------------ vila: NPCs e pontos de interesse
-export type NpcId = 'mercador' | 'batedora' | 'lia'
-export interface Npc { id: NpcId; name: string; sprite: string; x: number; y: number; facing: 1 | -1 }
+export type NpcId = 'mercador' | 'batedora' | 'lia' | 'ivo'
+// stand: casa onde o herói para para falar (de frente, sem esconder o NPC); tap: casas extras que contam como tocar nele
+export interface Npc { id: NpcId; name: string; sprite: string; x: number; y: number; facing: 1 | -1; stand: XY; tap?: XY[] }
 export const NPCS: Npc[] = [
-  { id: 'mercador', name: 'Odete, a mercadora', sprite: 'merchant', x: 8, y: 2, facing: -1 },
-  { id: 'batedora', name: 'Vesna, a batedora', sprite: 'scout', x: 5, y: 1, facing: -1 },
+  // a Odete fica na frente do balcão (casa 8,2) e é desenhada à frente do toldo (ver o z da banca no mapa)
+  { id: 'mercador', name: 'Odete, a mercadora', sprite: 'merchant', x: 8, y: 2, facing: -1, stand: [7, 2], tap: [[8, 1], [9, 1], [9, 2]] },
+  { id: 'batedora', name: 'Vesna, a batedora', sprite: 'scout', x: 5, y: 1, facing: -1, stand: [4, 1] },
   // Lia espera na praça, ao lado de onde o herói chega
-  { id: 'lia', name: 'Lia', sprite: 'warrior', x: 3, y: 4, facing: 1 },
+  { id: 'lia', name: 'Lia', sprite: 'warrior', x: 3, y: 4, facing: 1, stand: [4, 4] },
+  // Ivo, o sineiro, cuida da forja da oficina
+  { id: 'ivo', name: 'Ivo, o sineiro', sprite: 'smith', x: 2, y: 2, facing: -1, stand: [3, 2], tap: [[1, 2], [0, 3]] },
 ]
 export const VILA_SPAWN: XY = [4, 4] // ao lado do sino da vila
 export const VILA_RETURN: XY = [6, 1] // logo depois do portão, a dois passos da banca
 export const GATE_CELLS: XY[] = [[6, 0], [7, 0]]
 export interface Spot { id: string; name: string; cells: XY[]; text: string }
 export const SPOTS: Spot[] = [
-  { id: 'oficina', name: 'Oficina de sinos', cells: [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [1, 2], [0, 3]], text: 'A forja ainda está quente. Os sinos que protegem a vila saem daqui, fundidos com o bronze resgatado da cripta.' },
+  { id: 'oficina', name: 'Oficina de sinos', cells: [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1]], text: 'A forja ainda está quente. Os sinos que protegem a vila saem daqui, fundidos com o bronze resgatado da cripta.' },
   { id: 'sino', name: 'Sino da vila', cells: [[4, 3]], text: 'O sino da praça só toca quando alguém volta da caça. Hoje ele está em silêncio.' },
   { id: 'poco', name: 'Poço', cells: [[2, 6]], text: 'A água é fria e limpa. Alguém deixou um balde pela metade.' },
   { id: 'banca', name: 'Banca da Odete', cells: [[8, 1], [9, 1], [9, 2]], text: '' },
 ]
+
+// ------------------------------------------------------------ Fundição: pisos que descarregam e alavancas
+// Os pisos 'f' acendem uma rodada antes da descarga, alternando o fundo (onde fica o chefe) e a faixa do meio.
+// Cada alavanca abre uma faixa segura: a metade do lado dela fica fora da descarga daquele ciclo.
+export interface Lever { x: number; y: number; side: 'L' | 'R' }
+export function forgeCells(m: MapDef): XY[] {
+  const out: XY[] = []
+  m.rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === 'f') out.push([x, y]) }))
+  return out
+}
+export const forgeSet = (m: MapDef, set: 0 | 1): XY[] => forgeCells(m).filter(([, y]) => (set === 0 ? y <= 2 : y >= 3))
+export function leversOf(m: MapDef): Lever[] {
+  const out: Lever[] = []
+  m.rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === 'K') out.push({ x, y, side: x < m.n / 2 ? 'L' : 'R' }) }))
+  return out
+}
+// metade que a alavanca protege
+export const leverCovers = (m: MapDef, l: Lever, [x]: XY) => (l.side === 'L' ? x < m.n / 2 : x >= m.n / 2)

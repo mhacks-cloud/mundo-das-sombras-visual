@@ -13,7 +13,8 @@ type Pose = 'idle0' | 'idle1' | 'walk0' | 'walk1' | 'atk0' | 'atk1' | 'hurt' | '
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 const easeOut = (t: number) => 1 - (1 - t) * (1 - t)
-const ALLY_SHEETS = new Set(['mage', 'mage_guest', 'mage_verde', 'warrior', 'merchant', 'scout'])
+const ALLY_SHEETS = new Set(['mage', 'mage_guest', 'mage_verde', 'warrior', 'merchant', 'scout', 'smith',
+  ...['paladin', 'ranger', 'cleric'].flatMap((c) => [c, c + '_azul', c + '_verde'])])
 
 // geometria para um tabuleiro n x n
 const geo = (n: number) => {
@@ -39,6 +40,8 @@ class UnitView {
   shield: Sprite
   ice: Sprite
   web: Sprite
+  taunt: Sprite
+  pips = new Graphics()
   pose: 'idle' | 'walk' | 'atk0' | 'atk1' | 'hurt' | 'down' = 'idle'
   phase = Math.random() * 1000
   facing: 1 | -1 = 1
@@ -59,10 +62,12 @@ class UnitView {
     this.shield = scene.sprite('shield')
     this.ice = scene.sprite('ice_block')
     this.web = scene.sprite('web')
+    this.taunt = scene.sprite('taunt')
+    this.taunt.visible = false
     this.shield.visible = false
     this.ice.visible = false
     this.web.visible = false
-    this.c.addChild(this.base, this.web, this.body, this.ice, this.shield, this.bar)
+    this.c.addChild(this.base, this.web, this.body, this.ice, this.shield, this.bar, this.taunt, this.pips)
     this.body.y = 3
     this.ice.y = 4
     this.shield.y = 5
@@ -82,6 +87,7 @@ class UnitView {
     this.ice.visible = u.frozen && u.hp > 0
     this.web.visible = ((u.webbed ?? 0) > 0 || !!u.slowed) && u.hp > 0
     this.drawBar()
+    this.drawTaunt()
     if (u.hp <= 0 && !this.dead) { this.dead = true; this.pose = 'down'; this.setPose('down'); this.base.alpha = 0.25; this.web.visible = false }
     if (u.hp > 0 && this.dead) { this.dead = false; this.pose = 'idle'; this.base.alpha = 1; this.c.alpha = 1 }
   }
@@ -94,9 +100,19 @@ class UnitView {
     this.bar.rect(-w / 2, y, w, 2).fill(0x3a1a22)
     this.bar.rect(-w / 2, y, Math.max(1, Math.round((w * u.hp) / u.hpMax)), 2).fill(u.team === 'ally' ? 0x5fb0ff : 0xe2404e)
   }
+  // provocado: escudo vermelho sobre a cabeça e um ponto por turno restante
+  drawTaunt() {
+    const t = this.u.hp > 0 ? this.u.taunt : null
+    this.taunt.visible = !!t
+    this.pips.clear()
+    if (!t) return
+    const top = -Math.min(52, this.height) - 2
+    this.taunt.position.set(0, top)
+    for (let i = 0; i < t.turns; i++) this.pips.rect(-t.turns * 2 + i * 4, top + 2, 3, 3).fill(0x140c1c).rect(-t.turns * 2 + i * 4 + 0.5, top + 2.5, 2, 2).fill(0xff6a5a)
+  }
   tick(now: number) {
     if (this.dead) return
-    const fly = this.body.label === 'bat'
+    const fly = this.body.label === 'bat' || this.body.label === 'spark_imp'
     if (this.pose === 'idle') this.setPose(Math.floor((now + this.phase) / (fly ? 180 : 520)) % 2 ? 'idle1' : 'idle0')
     else if (this.pose === 'walk') this.setPose(Math.floor(now / 110) % 2 ? 'walk1' : 'walk0')
   }
@@ -142,6 +158,7 @@ export class Scene {
   floor = new Container()
   hl = new Container()
   danger = new Container()
+  ground = new Container() // selos, pisos acesos, faixa segura e objetivo da região
   marks = new Container()
   beacon = new Container()
   beaconMarker: Sprite | null = null
@@ -182,7 +199,7 @@ export class Scene {
       this.images[name] = t.source.resource as HTMLImageElement
     }))
     this.app.stage.addChild(this.root)
-    this.root.addChild(this.floor, this.danger, this.beacon, this.hl, this.marks, this.units, this.fx)
+    this.root.addChild(this.floor, this.ground, this.danger, this.beacon, this.hl, this.marks, this.units, this.fx)
     this.units.sortableChildren = true
     this.setMap('cripta')
     this.app.renderer.on('resize', () => this.layout())
@@ -202,12 +219,28 @@ export class Scene {
       if (this.beaconMarker) this.beaconMarker.y = this.beaconY + Math.round(Math.sin(now / 240) * 3)
       if (this.bell) this.bell.rotation = Math.sin(now / 900) * 0.025 + this.bellSwing * Math.sin(now / 160)
       this.bellSwing *= 0.985
+      if (this.vbell) { this.vbell.rotation = this.vbellSwing * Math.sin(now / 170); this.vbellSwing *= 0.992 }
+      // pisos acesos piscam (forma listrada + borda: legível sem depender da cor)
+      const warnF = Math.floor(now / 300) % 2
+      for (const c of this.ground.children) if (c.label === 'warn') (c as Sprite).texture = this.tex.forge_warn[warnF]
       acc += t.deltaMS
       // água: todos os trechos trocam de quadro juntos (o padrão é contínuo entre casas)
       if (acc > 260) { acc = 0; wf = (wf + 1) % 4; for (const w of this.waterTiles) w.texture = this.tex.water[wf] }
     })
   }
   bellSwing = 0
+  bellFixed = false // fim do capítulo: o sino da praça é refundido
+  vbell: Sprite | null = null
+  vbellSwing = 0
+  levers = new Map<string, Sprite>()
+  fireFrame = 0
+  // sino da praça: balança sozinho (capítulo) ou é trocado pelo refundido
+  ringVillageBell(strength = 0.22) { this.vbellSwing = strength }
+  setBellFixed(v: boolean) {
+    if (this.bellFixed === v) return
+    this.bellFixed = v
+    if (this.mapId === 'vila') { this.mapId = null; this.setMap('vila') }
+  }
 
   sprite(name: string, frame = 0) {
     const m = this.meta[name]
@@ -251,13 +284,15 @@ export class Scene {
     if (this.mapId === id) return
     this.mapId = id
     this.setBeacon([])
-    for (const c of [this.floor, this.danger, this.hl, this.marks, this.fx]) c.removeChildren().forEach((x) => x.destroy({ children: true }))
+    for (const c of [this.floor, this.ground, this.danger, this.hl, this.marks, this.fx]) c.removeChildren().forEach((x) => x.destroy({ children: true }))
     for (const p of this.props) p.destroy({ children: true })
     this.props = []
     this.clearUnits()
     this.glows = []
     this.waterTiles = []
     this.bell = null
+    this.vbell = null
+    this.levers.clear()
     this.g = geo(MAPS[id].n)
     const built = this.terrain(MAPS[id], this.g, true)
     this.floor.addChild(built.floor)
@@ -300,6 +335,7 @@ export class Scene {
         } else {
           fl('floor_' + theme, gx, gy)
           if (ch === 'r' || ch === 'C') fl('rail', gx, gy)
+          if (theme === 'fundicao' && ch === 'f') fl('forge_plate', gx, gy)
         }
         const lastRow = gy === m.n - 1, lastCol = gx === m.n - 1
         if (theme === 'cripta') {
@@ -354,7 +390,10 @@ export class Scene {
     }
     // objetos com profundidade (ordenados junto com as peças)
     for (const p of m.props) {
-      const s = this.sprite(p.kind, p.frame ?? 0)
+      const kind = p.kind === 'village_bell' && this.bellFixed ? 'village_bell_new' : p.kind
+      const s = this.sprite(kind, p.frame ?? 0)
+      if (live && p.kind === 'lever') this.levers.set(p.x + ',' + p.y, s)
+      if (live && p.kind === 'village_bell') this.vbell = s
       const anchorTop = p.kind === 'workshop' || p.kind === 'stall'
       const pos = anchorTop ? g.top(p.x, p.y) : g.center(p.x, p.y)
       s.position.set(pos.x, pos.y)
@@ -528,13 +567,38 @@ export class Scene {
     this.syncDanger(b)
   }
   // linhas de investida marcadas ficam pintadas até o golem agir
-  syncDanger(b: Battle) {
+  syncDanger(b: Battle, ground = true) {
+    if (ground) this.syncGround(b) // um aviso no meio do lote não apaga os pisos listrados antes da descarga
     this.danger.removeChildren().forEach((c) => c.destroy())
     for (const u of b.units) for (const [x, y] of (u.hp > 0 && u.charge) || []) {
       const t = this.g.top(x, y)
       const s = this.sprite('charge')
       s.position.set(t.x, t.y)
       this.danger.addChild(s)
+    }
+  }
+
+  // casas marcadas no chão: Selo de Vigília, pisos que vão descarregar, faixa segura, objetivo
+  syncGround(b: Battle) {
+    this.ground.removeChildren().forEach((c) => c.destroy())
+    const put = (cells: XY[], name: string, label = '', tint?: number) => {
+      for (const [x, y] of cells) {
+        const t = this.g.top(x, y)
+        const s = this.sprite(name)
+        s.position.set(t.x, t.y)
+        s.label = label
+        if (tint !== undefined) s.tint = tint
+        this.ground.addChild(s)
+      }
+    }
+    for (const se of b.seals ?? []) put(se.cells, 'seal')
+    if (b.forge) { put(b.forge.warn, 'forge_warn', 'warn'); put(b.forge.safe, 'forge_safe') }
+    const goal = b.goal
+    if (goal && goal.kind === 'reach' && goal.cells && !goal.done && !goal.failed) put(goal.cells, 'hl', '', 0xffd36a)
+    for (const [k, s] of this.levers) {
+      const [lx, ly] = k.split(',').map(Number)
+      const i = b.forge?.levers.findIndex((l) => l.x === lx && l.y === ly) ?? -1
+      s.texture = this.tex.lever[i >= 0 && b.forge?.pulled.includes(i) ? 1 : 0]
     }
   }
 
@@ -633,11 +697,13 @@ export class Scene {
       for (const [x, y] of e.path) {
         const a = { x: v.c.x, y: v.c.y }, b = this.g.center(x, y)
         if (b.x !== a.x) v.face(b.x > a.x ? 1 : -1)
-        const fly = v.u.fly ? 4 : 1.5
-        await this.tween(190, (t) => v.place(lerp(a.x, b.x, t), lerp(a.y, b.y, t) - Math.sin(t * Math.PI) * fly))
+        const fly = e.dash ? 7 : v.u.fly ? 4 : 1.5
+        await this.tween(e.dash ? 130 : 190, (t) => v.place(lerp(a.x, b.x, t), lerp(a.y, b.y, t) - Math.sin(t * Math.PI) * fly))
       }
       v.pose = 'idle'
       v.u = { ...v.u, x: e.path.at(-1)![0], y: e.path.at(-1)![1] }
+      if (e.dash) this.dust(v.c.x, v.c.y)
+      if (e.guard) { v.shield.visible = true; this.floatText(v.c.x, v.c.y - 30, '+' + e.guard + ' escudo (escolta)', 'shield') }
       return
     }
     if (e.k === 'turn') {
@@ -668,6 +734,58 @@ export class Scene {
     if (e.k === 'regen' || e.k === 'say' || e.k === 'mark') { if (e.k === 'mark') this.ping(e.x, e.y); return }
     if (e.k === 'end') { if (e.status === 'victory') this.bellSwing = 0.18; this.danger.removeChildren(); await this.wait(600); return }
     if (e.k === 'cast') return this.playCast(e, next)
+    if (e.k === 'seal') {
+      for (const h of e.heal) { const t = this.views.get(h.u); if (t && h.heal) this.floatText(t.c.x, t.c.y - 30, '+' + h.heal + ' selo', 'heal') }
+      if (e.burn.length) this.applyHits(e.burn, next)
+      await this.wait(e.burn.length || e.heal.some((h) => h.heal) ? 380 : 0)
+      return
+    }
+    if (e.k === 'forge') {
+      if (e.phase === 'warn') {
+        for (const [x, y] of e.cells) this.flashCell(x, y, 0xff9a3c)
+        this.syncGround(next)
+        const c = this.g.center(3.5, 2)
+        this.floatText(c.x, c.y - 10, 'o piso vai descarregar!', 'warn')
+        await this.wait(520)
+      } else {
+        const fires = e.cells.map(([x, y]) => { const c = this.g.center(x, y); const s = this.anim('forge_fire', c.x, c.y, 12, (x + y) % 3); s.blendMode = 'add'; s.zIndex = c.y * 10 + 3; this.units.addChild(s); return s })
+        this.shake(3)
+        this.applyHits(e.hits, next)
+        await this.wait(560)
+        fires.forEach((s) => s.destroy())
+        this.syncGround(next)
+        if (e.spawn?.length) { const c = this.g.center(3.5, 0); this.floatText(c.x, c.y, 'escória sai da fornalha', 'warn') }
+      }
+      return
+    }
+    if (e.k === 'lever') {
+      const v = this.views.get(e.u)
+      if (v) { v.setPose('atk0'); const c = this.g.center(e.x, e.y); if (c.x !== v.c.x) v.face(c.x > v.c.x ? 1 : -1) }
+      const lv = this.levers.get(e.x + ',' + e.y)
+      if (lv) lv.texture = this.tex.lever[1]
+      this.shake(1)
+      for (const [x, y] of e.safe) this.flashCell(x, y, 0x7fe6ff)
+      this.syncGround(next)
+      if (v) this.floatText(v.c.x, v.c.y - 40, 'faixa segura aberta', 'shield')
+      const boss = next.units.find((u) => u.armor !== undefined && u.hp > 0)
+      const bv = boss && this.views.get(boss.id)
+      if (bv && e.exposed) this.floatText(bv.c.x, bv.c.y - bv.height, 'exposto!', 'warn')
+      await this.wait(520)
+      if (v) v.pose = 'idle'
+      return
+    }
+    if (e.k === 'ring') {
+      const v = this.views.get(e.u)
+      this.danger.removeChildren().forEach((c) => c.destroy())
+      if (v) { v.setPose('atk1'); this.bellSwing = 0.25 }
+      for (const [x, y] of e.cells) this.flashCell(x, y, 0xffc04a)
+      this.shake(4)
+      this.applyHits(e.hits, next)
+      await this.wait(520)
+      if (v) { v.pose = 'idle'; v.u = { ...v.u, charge: null } }
+      return
+    }
+    if (e.k === 'goal') return
     if (e.k === 'item') {
       const v = this.views.get(e.u)
       if (!v) return
@@ -690,8 +808,8 @@ export class Scene {
         ss.forEach((s) => s.destroy())
       }
       const nu = next.units.find((u) => u.id === e.u)
-      if (nu) this.syncDanger({ ...next, units: next.units.map((u) => (u.id === e.u ? { ...u, charge: cells } : u)) })
-      this.floatText(v.c.x, v.c.y - v.height, 'vai investir!', 'warn')
+      if (nu) this.syncDanger({ ...next, units: next.units.map((u) => (u.id === e.u ? { ...u, charge: cells } : u)) }, false)
+      this.floatText(v.c.x, v.c.y - v.height, e.ring ? 'prepara a Badalada!' : 'vai investir!', 'warn')
       v.pose = 'idle'
       return
     }
@@ -760,14 +878,44 @@ export class Scene {
         this.shake(2)
         this.hits(e, next)
         await this.wait(420)
-      } else if (e.spell === 'barreira') {
-        const t = this.views.get(e.hits[0]?.u)
-        if (t) {
-          t.shield.visible = true
-          await this.tween(380, (k) => { t.shield.alpha = k; t.shield.scale.set(0.6 + 0.4 * easeOut(k)) })
-          this.floatText(t.c.x, t.c.y - 30, '+' + (e.hits[0].shield ?? 0) + ' escudo', 'shield')
-        }
+      } else if (s.effect === 'shield') {
+        const ts = e.hits.map((h) => [this.views.get(h.u), h] as const).filter(([t]) => t)
+        for (const [t] of ts) t!.shield.visible = true
+        await this.tween(380, (k) => { for (const [t] of ts) { t!.shield.alpha = k; t!.shield.scale.set(0.6 + 0.4 * easeOut(k)) } })
+        for (const [t, h] of ts) this.floatText(t!.c.x, t!.c.y - 30, '+' + (h.shield ?? 0) + ' escudo', 'shield')
         await this.wait(200)
+      } else if (s.effect === 'taunt') {
+        const ring = this.sprite('base_gold')
+        ring.position.set(v.c.x, v.c.y)
+        ring.tint = 0xff6a5a
+        this.fx.addChild(ring)
+        for (const [x, y] of e.cells) this.flashCell(x, y, 0xff6a5a)
+        await this.tween(420, (t) => { ring.alpha = 1 - t; ring.scale.set(1 + t * 2.4) })
+        ring.destroy()
+        this.hits(e, next)
+        await this.wait(300)
+      } else if (s.effect === 'heal') {
+        for (const h of e.hits) { const t = this.views.get(h.u); if (t) this.burst(t.c.x, t.c.y - 14) }
+        this.hits(e, next)
+        await this.wait(380)
+      } else if (s.effect === 'seal') {
+        for (const [x, y] of e.cells) this.flashCell(x, y, 0xffd774)
+        this.syncGround(next)
+        this.floatText(target.x, target.y - 20, 'Selo de Vigília', 'heal')
+        await this.wait(420)
+      } else if (s.shape === 'line') {
+        const last = e.cells.at(-1) ?? [e.x, e.y]
+        const dest = this.g.center(last[0], last[1])
+        const proj = this.sprite('arrow')
+        proj.position.set(orb.x, orb.y)
+        proj.rotation = Math.atan2(dest.y - 14 - orb.y, dest.x - orb.x)
+        this.fx.addChild(proj)
+        await this.tween(320, (t) => proj.position.set(lerp(orb.x, dest.x, t), lerp(orb.y, dest.y - 14, t)))
+        proj.destroy()
+        for (const [x, y] of e.cells) this.flashCell(x, y, 0xe8fbff)
+        for (const h of e.hits) { const t = this.views.get(h.u); if (t) this.burst(t.c.x, t.c.y - 6) }
+        this.hits(e, next)
+        await this.wait(380)
       } else if (e.spell === 'eclipse') {
         for (const [x, y] of e.cells) this.flashCell(x, y, 0xffc04a)
         await this.wait(220)
@@ -784,13 +932,15 @@ export class Scene {
         this.hits(e, next)
         await this.wait(420)
       } else {
-        const projName = e.spell === 'lanca_gelo' ? 'ice_shard' : e.spell === 'flecha' ? 'arrow' : e.spell === 'teia' || e.spell === 'teia_mae' ? 'web_shot' : 'dart'
+        const projName = e.spell === 'lanca_gelo' ? 'ice_shard' : e.spell === 'flecha' || e.spell === 'disparo' ? 'arrow' : e.spell === 'teia' || e.spell === 'teia_mae' ? 'web_shot' : 'dart'
         const proj = this.sprite(projName)
         const tv = this.views.get(e.hits[0]?.u)
         const dest = s.area ? { x: target.x, y: target.y - 8 } : tv ? { x: tv.c.x, y: tv.c.y - 14 } : { x: target.x, y: target.y - 14 }
         proj.position.set(orb.x, orb.y)
         proj.rotation = projName === 'web_shot' ? 0 : Math.atan2(dest.y - orb.y, dest.x - orb.x)
         if (projName === 'dart') proj.blendMode = 'add'
+        if (e.spell === 'luz') proj.tint = 0xffe08a
+        if (e.spell === 'fagulha') proj.tint = 0xff9a3c
         this.fx.addChild(proj)
         await this.tween(e.spell === 'lanca_gelo' ? 300 : 240, (t) => proj.position.set(lerp(orb.x, dest.x, t), lerp(orb.y, dest.y, t) - Math.sin(t * Math.PI) * (projName === 'web_shot' ? 12 : 6)))
         proj.destroy()
@@ -805,12 +955,17 @@ export class Scene {
     v.pose = 'idle'
   }
 
-  private hits(e: Extract<Ev, { k: 'cast' }>, next: Battle) { this.applyHits(e.hits, next) }
-  private applyHits(hs: Extract<Ev, { k: 'cast' }>['hits'], next: Battle) {
+  private hits(e: Extract<Ev, { k: 'cast' }>, next: Battle) { this.applyHits(e.hits, next); if (e.recoil) this.applyHits(e.recoil, next, 'retaliação') }
+  private applyHits(hs: Extract<Ev, { k: 'cast' }>['hits'], next: Battle, label = '') {
     for (const h of hs) {
       const t = this.views.get(h.u)
       if (!t) continue
       const nu = next.units.find((u) => u.id === h.u)
+      if (label && h.dmg > 0) this.floatText(t.c.x, t.c.y - 44, label, 'warn')
+      if (h.heal) this.floatText(t.c.x, t.c.y - 34, '+' + h.heal + ' vida', 'heal')
+      if (h.taunt) this.floatText(t.c.x, t.c.y - t.height, 'provocado · ' + h.taunt + ' turnos', 'warn')
+      if (h.resisted) this.floatText(t.c.x, t.c.y - t.height, 'resiste: preparando golpe', 'ice')
+      if (h.exposed && h.dmg > 0) this.floatText(t.c.x + 8, t.c.y - 20, 'exposto +50%', 'warn')
       if (h.dmg > 0 || h.absorbed > 0) {
         if (h.dmg > 0) this.floatText(t.c.x, t.c.y - 34, '-' + h.dmg, t.u.team === 'enemy' ? 'dmg' : 'hurt')
         if (h.absorbed > 0) this.floatText(t.c.x + 6, t.c.y - 26, 'bloqueou ' + h.absorbed, 'shield')
@@ -821,7 +976,9 @@ export class Scene {
       if (h.frozen) { t.ice.visible = true; this.floatText(t.c.x, t.c.y - 24, 'congelado', 'ice') }
       if (h.webbed && h.hp > 0) { t.web.visible = true; this.floatText(t.c.x, t.c.y - 22, 'teia: −mov.', 'web') }
       t.shield.visible = (nu?.shield ?? 0) > 0 && h.hp > 0
+      if (h.taunt || h.resisted) t.u = { ...t.u, taunt: nu?.taunt ?? null }
       t.drawBar()
+      t.drawTaunt()
     }
   }
 

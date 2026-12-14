@@ -13,7 +13,9 @@ const PORT = Number(process.env.PORT ?? 5180)
 const DB_FILE = process.env.MDS_DB ?? join(ROOT, 'data', 'mundo-das-sombras-visual.sqlite')
 
 const store = openStore(DB_FILE)
-const hub = new Hub(store, { coop: true, log: (...a) => console.log('[hub]', ...a) })
+// grupo: quem não joga em MDS_TURN_LIMIT ms (padrão 90 s) passa a vez para a jogada automática
+const TURN_LIMIT = Number(process.env.MDS_TURN_LIMIT ?? 90_000)
+const hub = new Hub(store, { coop: true, turnLimit: TURN_LIMIT, log: (...a) => console.log('[hub]', ...a) })
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png',

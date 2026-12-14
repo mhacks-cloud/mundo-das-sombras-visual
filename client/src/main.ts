@@ -2,13 +2,16 @@ import './styles.css'
 import { Scene, type Actor } from './game/scene.ts'
 import { connect, type Transport, type ServerMsg } from './net/transport.ts'
 import {
-  SPELLS, ITEMS, REGIONS, REGION_ORDER, ENEMIES, CLASSES, LOOKS, SLOTS, SLOT_NAMES, SHOP_ITEMS, PREPARED_SLOTS,
-  xpToNext, effectiveStats, statsWith, regionDrops, patrolKey, regionName, sellPrice,
-  type Character, type SpellId, type RegionId, type Slot, type Look, type Classe, type Tutorial,
+  SPELLS, ITEMS, REGIONS, REGION_ORDER, ENEMIES, CLASSES, CLASS_ORDER, LOOKS, SLOTS, SLOT_NAMES, SHOP_ITEMS, PREPARED_SLOTS,
+  xpToNext, effectiveStats, statsWith, regionDrops, patrolKey, regionName, sellPrice, spriteOf, portraitOf as portraitName,
+  LIA_PRICE, liaStats, ATTRS, ATTR_INFO, attrPointsAt, talentPointsAt, TALENTS, TALENT_TIERS, TALENT_BY_ID, RECIPES, sourcesOf,
+  firstClearItems, firstClearLearn, PISTA_REGIONS, canEquip,
+  type Character, type SpellId, type RegionId, type Slot, type Look, type Classe, type Tutorial, type Attrs, type Stats,
 } from '../../shared/data.ts'
-import type { RoomState, ChatMsg, Reward, PatrolSummary, ClientMsg, HeroCard } from '../../shared/hub.ts'
+import { MAX_PARTY, type RoomState, type ChatMsg, type Reward, type PatrolSummary, type ClientMsg, type HeroCard, type Party } from '../../shared/hub.ts'
 import {
   current, reachable, pathTo, evaluate, rangeCells, areaCells, unitAt, key, dist, foesOf, previewDamage, guarded, encounterFor,
+  spellRange, spellCost, healOf, shieldOf, tauntTurns, sealAt, canUse, liaUnit,
   type Battle, type Unit, type XY, type Ev,
 } from '../../shared/rules.ts'
 import { N } from '../../shared/layout.ts'
@@ -27,7 +30,7 @@ const store = {
 }
 const VILA = MAPS.vila
 
-type Panel = null | 'sheet' | 'chat' | 'result' | 'patrol' | 'name' | 'shop' | 'hunts' | 'talk'
+type Panel = null | 'sheet' | 'chat' | 'result' | 'patrol' | 'name' | 'shop' | 'hunts' | 'talk' | 'company' | 'craft'
 interface Sel { spell: SpellId | null; item: string | null; target: XY | null; showRange: boolean; move: { x: number; y: number; path: XY[] } | null; markMode: boolean }
 const st = {
   mode: 'boot' as 'boot' | 'select' | 'village' | 'battle',
@@ -36,15 +39,26 @@ const st = {
   card: '', // personagem destacado na seleção
   creating: false,
   newLook: 'violeta' as Look,
+  newClass: 'mago' as Classe,
   room: null as RoomState | null,
   me: '',
   char: null as Character | null,
   coop: false,
+  turnLimit: 0, // grupo: segundos por turno antes da jogada automática
   sel: { spell: 'tempestade', item: null, target: null, showRange: false, move: null, markMode: false } as Sel,
   turnKey: '',
   dismissed: '',
   panel: null as Panel,
-  tab: 'ficha' as 'ficha' | 'mochila' | 'grimorio',
+  tab: 'ficha' as 'ficha' | 'mochila' | 'grimorio' | 'pontos',
+  attrDraft: null as Attrs | null, // pontos ainda não confirmados
+  talentDraft: null as string[] | null,
+  hireAsk: false,
+  craftSel: '' as string,
+  crafted: '' as string,
+  ivoIntro: false, // peça recém-feita na oficina (comparação Equipar/Guardar)
+  kept: new Set<string>(), // comparações que o jogador fechou com “Guardar”
+  chapterHidden: '' as string,
+  classTipShown: '' as string,
   bagSel: null as string | null,
   slotSel: null as Slot | null,
   shopTab: 'buy' as 'buy' | 'sell',
@@ -94,6 +108,7 @@ function onMessage(m: ServerMsg) {
     store.set(TOKEN_KEY, m.token)
     st.heroes = m.heroes
     st.coop = m.coop
+    st.turnLimit = m.turnLimit ?? 0
     // reconexão: volta direto para o herói que estava em jogo
     if (st.heroId && st.heroes.some((h) => h.id === st.heroId)) { st.reselect = true; send({ t: 'select', hero: st.heroId }) }
     else showSelect()
@@ -104,12 +119,21 @@ function onMessage(m: ServerMsg) {
     showSelect()
   } else if (m.t === 'char') {
     if (m.hero) { st.heroId = m.hero; st.me = m.hero }
+    const prevStep = st.char?.chapter?.step
     st.char = m.character
+    st.attrDraft = null
+    st.talentDraft = null
+    const step = st.char?.chapter?.step
+    if (st.mode === 'village' && step !== prevStep) { villageBeacon(); scene.setBellFixed(step === 'fim') }
     renderCard()
     renderTutorial()
     if (st.mode === 'battle') render()
     if (st.panel === 'sheet') openSheet(st.tab)
     if (st.panel === 'shop') openShop()
+    if (st.panel === 'craft') openWorkshop()
+    if (st.panel === 'company') openCompany()
+    if (st.panel === 'hunts') openHunts()
+    if (st.panel === 'result' && st.room?.result) openResult(st.room.result, st.room.region)
   } else if (m.t === 'village') {
     enterVillage(m.at, m.patrol)
   } else if (m.t === 'room') {
@@ -123,6 +147,17 @@ function onMessage(m: ServerMsg) {
     if (m.patrol) openPatrolSummary(m.patrol)
     else if (m.result) openResult(m.result, m.region)
     else toast('Nenhuma caçada registrada ainda.')
+  } else if (m.t === 'hired') {
+    st.hireAsk = false
+    setParty('lia')
+    toast(`Lia contratada. Ela vai junto nas caçadas que você escolher.`)
+    if (st.panel === 'company') openCompany()
+    else if (st.panel === 'talk') interact({ kind: 'npc', npc: NPCS.find((n) => n.id === 'lia')! })
+  } else if (m.t === 'crafted') {
+    st.crafted = m.item
+    st.kept.delete(m.item)
+    toast(`${ITEMS[m.item].name} pronta na oficina`)
+    openWorkshop()
   } else if (m.t === 'error') {
     toast(m.msg, true)
   } else if (m.t === 'notice') {
@@ -131,7 +166,16 @@ function onMessage(m: ServerMsg) {
 }
 
 // ------------------------------------------------------------------ seleção de personagem
-const portraitOf = (look: Look | undefined) => ASSET + (LOOKS[look ?? 'violeta']?.portrait ?? 'portrait') + '.png'
+const portraitOf = (classe: Classe | undefined, look: Look | undefined) => ASSET + portraitName(classe, look) + '.png'
+const heroSprite = (c: { classe?: Classe; look?: Look } | null | undefined) => spriteOf(c?.classe, c?.look)
+// companhia preferida de cada herói (solo ou Lia), guardada no aparelho
+const partyKey = () => 'mds:party:' + (st.heroId || 'x')
+function partyPref(): Party {
+  const c = st.char
+  if (!c || c.tutorial || !c.hired?.includes('lia')) return 'solo'
+  return store.get(partyKey()) === 'lia' ? 'lia' : 'solo'
+}
+function setParty(p: Party) { store.set(partyKey(), p) }
 function showSelect() {
   st.mode = 'select'
   document.body.className = 'mode-select'
@@ -144,7 +188,7 @@ function showSelect() {
   el.hidden = false
   const list = st.heroes.map((h) => `
     <button class="hero-card ${h.id === st.card && !st.creating ? 'on' : ''}" data-hero="${h.id}">
-      <img alt="" src="${portraitOf(h.look)}"><span class="grow"><b>${esc(h.name)}</b><small>${CLASSES[h.classe]?.name ?? h.classe} · Nível ${h.level}</small>
+      <img alt="" src="${portraitOf(h.classe, h.look)}"><span class="grow"><b>${esc(h.name)}</b><small>${CLASSES[h.classe]?.name ?? h.classe} · Nível ${h.level}</small>
       ${h.battle ? `<em class="live">${h.battle.patrol ? 'patrulhando' : 'em batalha'} · ${esc(REGIONS[h.battle.region]?.name ?? '')}</em>` : ''}</span>
     </button>`).join('')
   let detail = ''
@@ -153,13 +197,13 @@ function showSelect() {
       ${empty ? '<p>A Vila do Sino precisa de alguém para descer à Cripta. Dê um nome ao seu herói.</p>' : ''}
       <label>Nome<input id="newName" maxlength="16" placeholder="Nome do herói" autocomplete="off"></label>
       <h3>Classe</h3>
-      ${(Object.keys(CLASSES) as Classe[]).map((id) => `<div class="row class-pick on"><span class="class-art" data-sprite="${LOOKS[st.newLook].sprite}"></span><div class="grow"><b>${CLASSES[id].name}</b><small>${esc(CLASS_PITCH[id])}</small></div></div>`).join('')}
-      <h3>Aparência</h3><div class="looks">${(Object.keys(LOOKS) as Look[]).map((l) => `<button class="look ${st.newLook === l ? 'on' : ''}" data-look="${l}"><span data-sprite="${LOOKS[l].sprite}"></span><small>${LOOKS[l].name}</small></button>`).join('')}</div>
-      <p class="muted">Começa no nível 1, com cajado, túnica, 2 Poções de Vida e 60 de ouro.</p>
+      <div class="classes">${CLASS_ORDER.map((id) => { const d = CLASSES[id], bs = SPELLS[d.basic]; return `<button class="row class-pick ${st.newClass === id ? 'on' : ''}" data-cls="${id}" aria-pressed="${st.newClass === id}"><span class="class-art" data-sprite="${spriteOf(id, st.newLook)}"></span><div class="grow"><b>${d.name} <span class="tag">${esc(d.role)}</span></b><small>${esc(d.pitch)}</small><small class="basic">${icon(bs.icon)} Ação básica: <b>${esc(bs.name)}</b> · ${esc(bs.verb)}</small></div></button>` }).join('')}</div>
+      ${classStart(st.newClass)}
+      <h3>Aparência</h3><div class="looks">${(Object.keys(LOOKS) as Look[]).map((l) => `<button class="look ${st.newLook === l ? 'on' : ''}" data-look="${l}"><span data-sprite="${spriteOf(st.newClass, l)}"></span><small>${LOOKS[l].name}</small></button>`).join('')}</div>
       <div class="btns">${empty ? '' : '<button class="btn alt" data-sel="cancel">Voltar</button>'}<button class="btn big" data-sel="create">Começar aventura</button></div></div>`
   } else {
     const h = st.heroes.find((x) => x.id === st.card)
-    if (h) detail = `<div class="pv"><div class="pv-art"><span data-sprite="${LOOKS[h.look]?.sprite ?? 'mage'}" data-scale="4"></span></div>
+    if (h) detail = `<div class="pv"><div class="pv-art"><span data-sprite="${heroSprite(h)}" data-scale="4"></span></div>
       <h2>${esc(h.name)}</h2><p>${CLASSES[h.classe]?.name ?? h.classe} · Nível ${h.level} · ${h.gold} de ouro</p>
       ${h.battle ? `<p class="live">${h.battle.patrol ? 'Patrulha em andamento' : 'Batalha em andamento'} em ${esc(REGIONS[h.battle.region]?.name ?? '')}.</p>` : `<p>${h.tutorial ? 'Aventura começando: ' + esc(TUTORIAL_GOAL[h.tutorial]) + '.' : 'Está na Vila do Sino.'}</p>`}
       ${inviteCode ? `<p class="live">Convite para a sala ${esc(inviteCode)}: este herói entra com a própria ficha.</p>` : ''}
@@ -177,6 +221,8 @@ function bindSelect() {
     if (hero) { st.card = hero.dataset.hero!; st.creating = false; return showSelect() }
     const look = t.closest<HTMLElement>('[data-look]')
     if (look) { st.newLook = look.dataset.look as Look; const n = ($('newName') as HTMLInputElement).value; showSelect(); ($('newName') as HTMLInputElement).value = n; return }
+    const cls = t.closest<HTMLElement>('[data-cls]')
+    if (cls) { st.newClass = cls.dataset.cls as Classe; const n = ($('newName') as HTMLInputElement).value; const sc = $('select').querySelector('.sel-body')?.scrollTop ?? 0; showSelect(); ($('newName') as HTMLInputElement).value = n; const b = $('select').querySelector('.sel-body'); if (b) b.scrollTop = sc; return }
     const a = t.closest<HTMLElement>('[data-sel]')?.dataset.sel
     if (a === 'new') { st.creating = true; return showSelect() }
     if (a === 'cancel') { st.creating = false; return showSelect() }
@@ -192,18 +238,45 @@ function bindSelect() {
 function createHero() {
   const name = ($('newName') as HTMLInputElement).value.trim()
   if (name.length < 2) return toast('Escolha um nome com pelo menos 2 letras', true)
-  send({ t: 'create', name, classe: 'mago' as Classe, look: st.newLook })
+  send({ t: 'create', name, classe: st.newClass, look: st.newLook })
+}
+// equipamento e habilidades iniciais da classe escolhida
+function classStart(id: Classe) {
+  const d = CLASSES[id]
+  const gear = [d.equipment.arma, d.equipment.armadura].map((it) => `<span class="chip">${icon('item_' + it)} ${esc(ITEMS[it].name)} <em>${esc(ITEMS[it].desc)}</em></span>`).join('')
+  const sk = [d.basic, ...d.start].map((sp) => `<span class="chip">${icon(SPELLS[sp].icon)} <b>${esc(SPELLS[sp].verb)}</b> ${esc(SPELLS[sp].name)}</span>`).join('')
+  return `<div class="class-start"><small>Começa no nível 1 com</small><div class="chips">${gear}<span class="chip">${icon('item_pocao_vida')} 2 Poções de Vida</span><span class="chip">${icon('item_ouro')} 60 de ouro</span></div>
+    <small>Habilidades · recurso: ${esc(d.res)}</small><div class="chips">${sk}</div><small class="muted">Patrulha: ${esc(d.patrol)}</small></div>`
 }
 
 // ------------------------------------------------------------------ tutorial (etapa salva por personagem no servidor)
 type Step = NonNullable<Tutorial>
-const CLASS_PITCH: Record<Classe, string> = {
-  mago: 'Luta de longe: raios em área acertam vários inimigos de uma vez e escudos protegem os aliados. Fica atrás da linha de frente.',
+// dica de combate considerando o talento escolhido (a área muda no tabuleiro)
+function classTip(cls: Classe): string {
+  if (cls === 'mago' && st.char?.talents?.includes('mago_tempestade_ampla')) return 'Mago: com Tempestade Ampla a área é um quadrado de 9 casas. Mire entre dois inimigos.'
+  return CLASS_TIP[cls].tip
 }
-const CLASS_TIP: Record<Classe, { cast: string; move: string }> = {
+// dicas da primeira caça (sempre solo) e dica de combate de cada classe
+const CLASS_TIP: Record<Classe, { cast: string; move: string; tip: string }> = {
   mago: {
     cast: 'Toque no esqueleto para escolher o alvo e depois em Conjurar.',
-    move: 'Os esqueletos ainda estão longe. Toque numa casa à frente para andar e confirme em Mover. Fique atrás da Lia.',
+    move: 'Os esqueletos ainda estão longe. Toque numa casa para andar e confirme em Mover. Deixe a água entre vocês.',
+    tip: 'Mago: a Tempestade cobre uma cruz de casas. Espere dois inimigos juntos e acerte os dois.',
+  },
+  paladino: {
+    cast: 'Toque no esqueleto ao seu lado e em Atacar. Cercado? Proteger ergue o escudo.',
+    move: 'Avance pela ponte: toque numa casa e confirme em Mover. Na ponte só passa um de cada vez.',
+    tip: 'Paladino: Provocar prende em você quem está a até 2 casas. Chefe preparando golpe resiste.',
+  },
+  arqueiro: {
+    cast: 'Toque no esqueleto e em Disparar. A flecha precisa de linha de visão.',
+    move: 'Mantenha distância: fique deste lado da água e atire quando eles entrarem na ponte.',
+    tip: 'Arqueiro: o Tiro Perfurante mostra a linha até o primeiro pilar. Passo Ágil não gasta a ação.',
+  },
+  clerigo: {
+    cast: 'Toque no esqueleto e em Atacar: o Raio de Luz alcança 3 casas. Ferido? Use Curar.',
+    move: 'Consagre o Selo onde vai lutar e deixe os esqueletos virem até você.',
+    tip: 'Clérigo: dentro do Selo vocês sofrem 30% menos dano e o Raio de Luz fica mais forte.',
   },
 }
 const TUTORIAL_GOAL: Record<Step, string> = { portao: 'vá até o portão de caçadas', caca: 'vença a primeira caça na Cripta do Sino', odete: 'visite a Banca da Odete' }
@@ -225,19 +298,33 @@ function battleTip(): { text: string; cast: boolean } | null {
   if (!b || !me || b.status !== 'active' || tut.battleTipDone || !isMyTurn()) return null
   const tips = CLASS_TIP[st.char?.classe ?? 'mago']
   if (st.sel.move) return { text: 'Toque de novo na casa marcada, ou em Mover, para andar até lá.', cast: false }
-  const aimed = !!st.sel.spell && !!st.sel.target && evaluate(b, me, st.sel.spell, st.sel.target[0], st.sel.target[1]).ok
-  const canHit = [...me.spells, me.basic].some((sp) => foesOf(b, me).some((f) => evaluate(b, me, sp, f.x, f.y).ok))
+  const aimed = !!st.sel.spell && SPELLS[st.sel.spell].effect !== 'seal' && !!st.sel.target && evaluate(b, me, st.sel.spell, st.sel.target[0], st.sel.target[1]).ok
+  const canHit = [...me.spells, me.basic].some((sp) => foesOf(b, me).some((f) => SPELLS[sp].target === 'enemy' && evaluate(b, me, sp, f.x, f.y).ok))
   if (aimed || canHit) return { text: tips.cast, cast: aimed }
   if (!b.moved) return { text: tips.move, cast: false }
-  return { text: 'Nenhum esqueleto ao alcance agora. Toque em “passar turno”: a Lia segura a ponte.', cast: false }
+  return { text: 'Nenhum esqueleto ao alcance agora. Toque em “passar turno” e deixe que venham até você.', cast: false }
 }
 
+// capítulo “O sino que toca sozinho”: objetivo da vez e quem fala
+function chapterCoach(): { goal: string; text: string; art: string } | null {
+  const cp = st.char?.chapter
+  if (!cp || st.char?.tutorial || cp.step === 'fim') return null
+  const key = cp.step + ':' + cp.pistas.length
+  if (st.chapterHidden === key) return null
+  if (cp.step === 'sino') return { goal: 'Capítulo · fale com a Lia na praça', text: 'O sino da praça tocou sozinho, sem ninguém por perto. A Lia está olhando para ele.', art: 'warrior' }
+  if (cp.step === 'oficina') return { goal: 'Capítulo · leve a marca ao Ivo, na oficina', text: 'Lia: “Essa marca no bronze é a mesma do sino da Cripta. O Ivo, da oficina, sabe ler isso.”', art: 'warrior' }
+  if (cp.step === 'pistas') return { goal: `Capítulo · pistas da marca ${cp.pistas.length}/4`, text: PISTA_REGIONS.map((r) => (cp.pistas.includes(r) ? '✓ ' : '· ') + REGIONS[r].name).join('   '), art: 'smith' }
+  return { goal: 'Capítulo · a Fundição do Sino Partido foi revelada', text: 'Ivo: “A marca vem da Fundição. Lá os pisos acendem antes de descarregar: saia das casas listradas ou puxe uma alavanca.”', art: 'smith' }
+}
 function renderTutorial() {
   const step = st.mode === 'select' ? null : tutStep()
-  let goal = '', text = '', pulse = false
+  let goal = '', text = '', pulse = false, art = ''
   if (step && st.mode === 'village') {
     goal = 'Objetivo: ' + (step === 'caca' ? 'abra as Caçadas no portão' : TUTORIAL_GOAL[step])
     text = liaLine(step)
+  } else if (!step && st.mode === 'village') {
+    const cc = chapterCoach()
+    if (cc) { goal = cc.goal; text = cc.text; art = cc.art }
   } else if (step === 'caca' && st.mode === 'battle' && st.room?.kind === 'solo' && st.room.region === 'cripta') {
     const b = battle()
     if (b && b.id !== tut.battleId) { tut.battleId = b.id; tut.battleTipDone = false }
@@ -246,10 +333,11 @@ function renderTutorial() {
   }
   $('coach').hidden = !text
   $('chat').hidden = !!text
+  $('coachSkip').textContent = step ? 'Pular tutorial' : 'Ocultar'
   if (text) {
     $('coachGoal').textContent = goal
     $('coachText').textContent = text
-    const art = st.mode === 'village' ? 'warrior' : LOOKS[st.char?.look ?? 'violeta']?.sprite ?? 'mage'
+    art ||= st.mode === 'village' ? 'warrior' : heroSprite(st.char)
     const box = $('coachArt')
     if (box.dataset.sprite !== art) { box.dataset.sprite = art; box.replaceChildren(scene.still(art, 'idle0', 1)) }
   }
@@ -261,11 +349,14 @@ function renderTutorial() {
 
 function villageBeacon() {
   const step = tutStep()
+  const cp = !step ? st.char?.chapter?.step : null
   if (step === 'portao' || step === 'caca') scene.setBeacon(GATE_CELLS, [6.5, 0])
   else if (step === 'odete') scene.setBeacon(ODETE_CELLS, [8, 2]) // seta dourada sobre a Odete
+  else if (cp === 'sino') scene.setBeacon([[4, 4]], [3, 4]) // a Lia, ao lado do sino
+  else if (cp === 'oficina') scene.setBeacon([[3, 2]], [2, 2]) // o Ivo, na forja
   else scene.setBeacon([])
   // durante o tutorial só o destino da vez fica marcado; depois, os NPCs de serviço voltam a ter a seta
-  for (const [id, a] of npcActors) if (a.marker) a.marker.visible = !step && id !== 'lia'
+  for (const [id, a] of npcActors) if (a.marker) a.marker.visible = !step && !(cp === 'sino' && id === 'lia') && !(cp === 'oficina' && id === 'ivo')
 }
 
 // ------------------------------------------------------------------ vila
@@ -279,15 +370,19 @@ function enterVillage(at: 'spawn' | 'gate', patrol: PatrolSummary | null) {
   if (st.panel !== 'sheet' && st.panel !== 'shop' && st.panel !== 'hunts') closePanel(false)
   scene.setHighlights({})
   hideTip()
+  scene.setBellFixed(st.char?.chapter?.step === 'fim')
   scene.setMap('vila')
   scene.clearUnits()
   npcActors.clear()
   for (const n of NPCS) npcActors.set(n.id, scene.actor(n.sprite, n.x, n.y, { marker: true, facing: n.facing }))
   if (!keepPos) vil.pos = at === 'gate' ? VILA_RETURN : VILA_SPAWN
-  vil.hero = scene.actor(LOOKS[st.char?.look ?? 'violeta']?.sprite ?? 'mage', vil.pos[0], vil.pos[1], { base: true, facing: at === 'spawn' && st.char?.tutorial ? -1 : 1 })
+  vil.hero = scene.actor(heroSprite(st.char), vil.pos[0], vil.pos[1], { base: true, facing: at === 'spawn' && st.char?.tutorial ? -1 : 1 })
   vil.walking = false
   vil.token++
   $('title').textContent = 'Vila do Sino'
+  $('title').classList.remove('long')
+  const gc = document.getElementById('goal')
+  if (gc) gc.hidden = true
   const badge = $('turn')
   badge.textContent = 'VILA'
   badge.className = 'badge village'
@@ -297,8 +392,12 @@ function enterVillage(at: 'spawn' | 'gate', patrol: PatrolSummary | null) {
   villageHint()
   renderTutorial()
   if (patrol) { st.patrolShown = patrol; openPatrolSummary(patrol) }
+  // capítulo: o sino da praça toca sozinho depois da primeira caça
+  if (st.char?.chapter?.step === 'sino' && !st.char.tutorial) { setTimeout(() => scene.ringVillageBell(0.3), 400); setTimeout(() => toast('O sino da praça tocou sozinho…'), 600) }
+  if (st.char?.chapter?.step === 'fim') scene.ringVillageBell(0.08)
 }
 const npcAt = (x: number, y: number) => NPCS.find((n) => n.x === x && n.y === y)
+const npcTap = (x: number, y: number) => npcAt(x, y) ?? NPCS.find((n) => n.tap?.some(([tx, ty]) => tx === x && ty === y))
 const walkable = (x: number, y: number) => standable(VILA, x, y) && !npcAt(x, y)
 function villagePath(from: XY, goals: XY[]): XY[] | null {
   const want = new Set(goals.map(([x, y]) => key(x, y)))
@@ -324,7 +423,7 @@ function villagePath(from: XY, goals: XY[]): XY[] | null {
 }
 type Target = { kind: 'npc'; npc: Npc } | { kind: 'gate' } | { kind: 'spot'; id: string } | null
 function targetAt(x: number, y: number): Target {
-  const n = npcAt(x, y)
+  const n = npcTap(x, y)
   if (n) return { kind: 'npc', npc: n }
   if (GATE_CELLS.some(([gx, gy]) => gx === x && gy === y)) return { kind: 'gate' }
   const s = SPOTS.find((sp) => sp.cells.some(([sx, sy]) => sx === x && sy === y))
@@ -336,7 +435,7 @@ function villageTap(c: XY) {
   const [x, y] = c
   const t = targetAt(x, y)
   let goals: XY[]
-  if (t?.kind === 'npc') goals = t.npc.facing < 0 ? [[x - 1, y], [x, y + 1], [x + 1, y], [x, y - 1]] : [[x + 1, y], [x, y + 1], [x - 1, y], [x, y - 1]]
+  if (t?.kind === 'npc') { const n = t.npc; goals = [n.stand, ...(n.facing < 0 ? [[n.x - 1, n.y], [n.x, n.y + 1], [n.x + 1, n.y], [n.x, n.y - 1]] : [[n.x + 1, n.y], [n.x, n.y + 1], [n.x - 1, n.y], [n.x, n.y - 1]]) as XY[]] }
   else if (t?.kind === 'spot' && !walkable(x, y)) {
     const cells = SPOTS.find((s) => s.id === t.id)!.cells
     goals = cells.flatMap(([cx, cy]) => [[cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]] as XY[])
@@ -350,7 +449,7 @@ function villageTap(c: XY) {
   }
   if (!path) { hint('Não dá para chegar ali'); return }
   if (!t) { const tc = scene.g.top(x, y); void tc; scene.setHighlights({ move: [x, y] }) }
-  void walk(path, t, [x, y])
+  void walk(path, t, t?.kind === 'npc' ? [t.npc.x, t.npc.y] : [x, y])
 }
 async function walk(path: XY[], t: Target, look: XY) {
   const my = ++vil.token
@@ -380,13 +479,24 @@ function interact(t: NonNullable<Target>) {
   if (t.kind === 'gate') return openHuntsFromVillage()
   if (t.kind === 'npc' && t.npc.id === 'lia') {
     const step = tutStep()
-    const line = step ? liaLine(step) : 'Quando quiser, a gente desce de novo. Eu seguro a linha de frente; você cuida dos raios.'
-    return showModal(`<div class="sheet talk"><div class="npc-head"><span data-sprite="warrior"></span><div><h2>Lia</h2><p>“${esc(line)}”</p></div></div>${sheetFoot()}</div>`, 'talk'), stills()
+    const cp = st.char?.chapter?.step
+    let line = step ? liaLine(step) : 'Quando quiser companhia, é só me chamar no portão. Eu seguro a linha de frente e protejo quem estiver ferido do meu lado.'
+    if (!step && cp === 'sino') {
+      line = 'Você ouviu? O sino da praça tocou sozinho. Chega perto: essa marca no bronze é a mesma do sino da Cripta. Leva isso ao Ivo, na oficina.'
+      send({ t: 'chapter', step: 'lia' })
+    } else if (!step && cp === 'oficina') line = 'O Ivo está na forja, ali na oficina. Ele vai saber de onde vem essa marca.'
+    return showModal(`<div class="sheet talk"><div class="npc-head"><span data-sprite="warrior"></span><div><h2>Lia</h2><p>“${esc(line)}”</p></div></div>${liaOffer()}${sheetFoot()}</div>`, 'talk'), stills()
   }
+  if (t.kind === 'npc' && t.npc.id === 'ivo') return openWorkshop(true)
   if (t.kind === 'npc') return t.npc.id === 'mercador' ? openShop() : openHuntsFromVillage(true)
   if (t.id === 'banca') return openShop()
+  if (t.id === 'oficina') return openWorkshop(true)
   const s = SPOTS.find((x) => x.id === t.id)!
-  showModal(`<div class="sheet talk"><h2>${esc(s.name)}</h2><p>${esc(s.text)}</p>${sheetFoot()}</div>`, 'talk')
+  const cp = st.char?.chapter?.step
+  const text = t.id !== 'sino' ? s.text
+    : cp === 'fim' ? 'Refundido com o bronze do Sino Partido, com fita azul nova. Agora só toca quando alguém volta da caça.'
+    : cp && !st.char?.tutorial ? 'O sino tocou sozinho. No bronze há uma marca riscada que não estava aqui antes: um sino rachado ao meio.' : s.text
+  showModal(`<div class="sheet talk"><h2>${esc(s.name)}</h2><p>${esc(text)}</p>${sheetFoot()}</div>`, 'talk')
 }
 function nearbyTarget(): Target {
   const [x, y] = vil.pos
@@ -395,7 +505,7 @@ function nearbyTarget(): Target {
 }
 function villageHint() {
   const t = nearbyTarget()
-  const line = t?.kind === 'npc' ? `${t.npc.name} · toque para ${t.npc.id === 'mercador' ? 'negociar' : t.npc.id === 'lia' ? 'conversar' : 'ver as caçadas'}`
+  const line = t?.kind === 'npc' ? `${t.npc.name} · toque para ${t.npc.id === 'mercador' ? 'negociar' : t.npc.id === 'lia' ? 'conversar ou contratar' : t.npc.id === 'ivo' ? 'abrir a oficina' : 'ver as caçadas'}`
     : t?.kind === 'gate' ? 'Portão da vila · toque para escolher uma caçada'
     : t?.kind === 'spot' ? SPOTS.find((s) => s.id === t.id)!.name
     : 'Toque no chão para andar · teclado: WASD ou setas'
@@ -429,7 +539,7 @@ function enterBattle() {
   st.mode = 'battle'
   document.body.className = 'mode-battle'
   $('select').hidden = true
-  if (st.panel === 'shop' || st.panel === 'hunts' || st.panel === 'talk') closePanel(false)
+  if (st.panel === 'shop' || st.panel === 'hunts' || st.panel === 'talk' || st.panel === 'craft' || st.panel === 'company') closePanel(false)
   scene.clearUnits()
   st.turnKey = ''
 }
@@ -482,18 +592,22 @@ function afterState(events: Ev[]) {
     st.turnKey = tk
     const me = mine()!
     st.sel.item = null
-    if (!st.sel.spell || !(me.spells.includes(st.sel.spell) || me.basic === st.sel.spell)) st.sel.spell = me.spells.includes('tempestade') ? 'tempestade' : me.spells[0] ?? me.basic
+    // padrão: o mago mira a Tempestade; as outras classes, a ação básica. Escudo, cura, selo e salto ficam para o jogador escolher
+    const attacks = [...(me.cls === 'mago' || !me.cls ? [...me.spells, me.basic] : [me.basic, ...me.spells])].filter((sp) => SPELLS[sp].target === 'enemy' || (SPELLS[sp].target === 'cell' && ['damage', 'freeze'].includes(SPELLS[sp].effect)))
+    if (!st.sel.spell || !canUse(me, st.sel.spell, b) || !attacks.includes(st.sel.spell)) st.sel.spell = attacks[0] ?? me.basic
     st.sel.move = null
     st.sel.showRange = false
     st.sel.target = autoTarget(st.sel.spell)
-    // a magia mantida do turno anterior ficou sem alvo? tenta as outras preparadas
-    if (!st.sel.target) for (const sp of [...me.spells, me.basic]) { const t = autoTarget(sp); if (t) { st.sel.spell = sp; st.sel.target = t; break } }
+    // a habilidade mantida do turno anterior ficou sem alvo? tenta os outros ataques
+    if (!st.sel.target) for (const sp of attacks) { const t = autoTarget(sp); if (t) { st.sel.spell = sp; st.sel.target = t; break } }
+    // dica de combate da classe, uma vez por batalha
+    if (b.id !== st.classTipShown && !st.char?.tutorial && me.cls) { st.classTipShown = b.id; hint(classTip(me.cls), 5200) }
   } else if (isMyTurn()) {
     const me = mine()!
     if (st.sel.spell && (!st.sel.target || !evaluate(b, me, st.sel.spell, st.sel.target[0], st.sel.target[1]).ok)) st.sel.target = autoTarget(st.sel.spell)
     st.sel.move = null
   }
-  if (st.room?.kind === 'coop' && st.char && !st.askedName && st.room.guestId === st.me && st.char.name === st.room.names[st.room.hostId]) {
+  if (st.room?.kind === 'coop' && st.char && !st.askedName && st.room.guests?.includes(st.me) && st.char.name === st.room.names[st.room.hostId]) {
     st.askedName = true
     openName()
   }
@@ -506,7 +620,9 @@ function autoTarget(spell: SpellId | null): XY | null {
   const b = battle(), me = mine()
   if (!b || !me || !spell) return null
   const s = SPELLS[spell]
-  if (s.target === 'ally') return [me.x, me.y]
+  if (s.target === 'ally' || s.target === 'self') return [me.x, me.y]
+  if (s.effect === 'dash') return null // o jogador escolhe para onde saltar
+  if (s.effect === 'seal') return evaluate(b, me, spell, me.x, me.y).ok ? [me.x, me.y] : null
   let best: { n: number; c: XY; onFoe: boolean; hp: number } | null = null
   for (let y = 0; y < N; y++)
     for (let x = 0; x < N; x++) {
@@ -542,25 +658,32 @@ function onTap(c: XY) {
   if (u && u.team !== me.team) {
     st.sel.move = null
     st.sel.item = null
-    if (!s || s.target === 'ally') st.sel.spell = me.basic
+    if (!s || !(s.target === 'enemy' || (s.target === 'cell' && ['damage', 'freeze'].includes(s.effect)))) st.sel.spell = me.basic
     const sp = SPELLS[st.sel.spell!]
-    const inArea = sp.area && st.sel.target && areaCells(st.sel.spell!, st.sel.target[0], st.sel.target[1]).some(([ax, ay]) => ax === x && ay === y)
+    const cur = st.sel.target ? evaluate(b, me, st.sel.spell!, st.sel.target[0], st.sel.target[1]) : null
+    const inArea = (sp.area || sp.shape === 'line') && cur?.ok && cur.cells.some(([ax, ay]) => ax === x && ay === y)
+    const ev = evaluate(b, me, st.sel.spell!, x, y)
     if (inArea) { /* só consulta: mantém a mira que já pega esse inimigo */ }
-    else if (dist(me.x, me.y, x, y) <= sp.range) st.sel.target = [x, y]
-    else hint(`${u.name} está fora do alcance de ${sp.name} (${sp.range})`)
+    else if (ev.ok) st.sel.target = [x, y]
+    else hint(`${u.name}: ${ev.reason ?? 'fora do alcance'} (${sp.name}, alcance ${spellRange(me, st.sel.spell!)})`)
   } else if (u) {
     st.sel.move = null
     if (s?.target === 'ally') {
-      if (dist(me.x, me.y, x, y) <= s.range) st.sel.target = [x, y]
+      if (dist(me.x, me.y, x, y) <= spellRange(me, st.sel.spell!)) st.sel.target = [x, y]
       else hint('Aliado fora do alcance')
     }
   } else {
     const reach = b.moved ? null : reachable(b, me)
     const node = reach?.get(key(x, y))
     const path = node && node.d > 0 ? pathTo(reach!, x, y) : null
-    if (path) {
+    // salto, alavanca, selo e tiro em linha: tocar numa casa mira (em vez de andar)
+    const aimFirst = !!s && s.target === 'cell' && (s.effect !== 'damage' || s.shape === 'line') && evaluate(b, me, st.sel.spell!, x, y).ok
+    if (aimFirst) {
+      st.sel.move = null
+      st.sel.target = [x, y]
+    } else if (path) {
       st.sel.move = { x, y, path }
-    } else if (s && s.target === 'cell' && dist(me.x, me.y, x, y) <= s.range) {
+    } else if (s && s.target === 'cell' && dist(me.x, me.y, x, y) <= spellRange(me, st.sel.spell!)) {
       st.sel.move = null
       st.sel.target = [x, y]
     } else {
@@ -576,7 +699,7 @@ function onConfirm() {
   const b = battle()
   const r = st.room
   if (!b || !r) return
-  if (b.status === 'lobby') { if (r.hostId === st.me) send({ t: 'coop', cmd: 'start' }); return }
+  if (b.status === 'lobby') { if (r.hostId === st.me) send({ t: 'coop', cmd: 'start' }); else send({ t: 'coop', cmd: 'ready', ready: !r.ready[st.me] }); return }
   if (b.status !== 'active') { if (r.hostId === st.me) send({ t: 'next' }); return }
   if (!isMyTurn()) return
   const me = mine()!
@@ -595,7 +718,7 @@ function onConfirm() {
 }
 
 function selectSpell(id: SpellId) {
-  if (!isMyTurn()) { toast(SPELLS[id].name + ': ' + SPELLS[id].desc); return }
+  if (!isMyTurn()) { toast(SPELLS[id].name + ': ' + spellDesc(id)); return }
   st.sel.item = null
   if (st.sel.spell === id) { st.sel.spell = null; st.sel.target = null }
   else { st.sel.spell = id; st.sel.target = autoTarget(id); st.sel.move = null; st.sel.showRange = true }
@@ -616,9 +739,12 @@ function renderCard() {
   const me = st.mode === 'battle' ? mine() : undefined
   const hp = me ? me.hp : es.hpMax, hpMax = me ? me.hpMax : es.hpMax
   const mp = me ? me.mp : es.mpMax, mpMax = me ? me.mpMax : es.mpMax
-  ;($('portraitImg') as HTMLImageElement).src = portraitOf(ch.look)
+  ;($('portraitImg') as HTMLImageElement).src = portraitOf(ch.classe, ch.look)
   $('heroName').textContent = ch.name
-  $('heroSub').textContent = `${CLASSES[ch.classe]?.name ?? 'Mago'} · Nv. ${ch.level} · ${ch.gold} ouro`
+  const free = st.mode !== 'battle' ? attrPointsAt(ch.level) - ATTRS.reduce((a, k) => a + (ch.attrs?.[k] ?? 0), 0) + (talentPointsAt(ch.level) - (ch.talents?.length ?? 0)) : 0
+  $('heroSub').textContent = `${CLASSES[ch.classe]?.name ?? 'Mago'} · Nv. ${ch.level} · ${ch.gold} ouro${free > 0 ? ' · ' + free + ' ponto' + (free > 1 ? 's' : '') + ' livre' + (free > 1 ? 's' : '') : ''}`
+  $('portrait').classList.toggle('pulse', free > 0)
+  $('mpTxt').title = CLASSES[ch.classe]?.res ?? 'Mana'
   $('hpFill').style.width = (100 * hp) / hpMax + '%'
   $('mpFill').style.width = (100 * mp) / mpMax + '%'
   $('hpTxt').textContent = `${hp} / ${hpMax}`
@@ -633,7 +759,11 @@ function render() {
   const cur = current(b)
   const me = mine()
   const my = isMyTurn()
-  $('title').textContent = REGIONS[regionOf()]?.name ?? 'Cripta do Sino'
+  const rname = REGIONS[regionOf()]?.name ?? 'Cripta do Sino'
+  const ttl = (rname.length > 18 && innerWidth < 520 ? rname.split(' ')[0] : rname) + (r.variant === 'desafio' ? ' · Desafio' : b.stages && b.stages > 1 ? ` · ${b.stage}/${b.stages}` : '')
+  $('title').textContent = ttl
+  $('title').classList.toggle('long', ttl.length > 18)
+  renderGoal(b)
 
   const badge = $('turn')
   let bt = 'SEU TURNO', bc = ''
@@ -657,6 +787,7 @@ function render() {
 
   const last = r.chat.at(-1)
   if (last) setChatLine(last)
+  else setChatLine({ who: '', text: r.kind === 'solo' ? (r.companion === 'lia' ? 'Lia está com você nesta caçada.' : 'Caçada solo.') : 'Toque para conversar com o grupo.', kind: 'system' })
   const unread = r.chat.filter((m) => m.kind === 'player' && m.pid !== st.me && m.id > st.chatSeen).length
   const cb = $('chatBadge')
   cb.hidden = !unread || st.panel === 'chat'
@@ -682,10 +813,16 @@ function render() {
       h.ally = [[me.x, me.y]]
     } else if (st.sel.spell) {
       const s = SPELLS[st.sel.spell]
-      if (st.sel.showRange) h.range = rangeCells(me, st.sel.spell, b)
+      // o salto é escolha de destino, como o Mover: casas em azul bem visíveis
+      if (s.effect === 'dash') h.reach = rangeCells(me, st.sel.spell, b)
+      else if (st.sel.showRange || s.shape === 'line' || s.effect === 'lever') h.range = rangeCells(me, st.sel.spell, b)
       if (st.sel.target) {
-        if (s.target === 'ally') h.ally = [st.sel.target]
-        else h.aoe = s.area ? areaCells(st.sel.spell, st.sel.target[0], st.sel.target[1]) : [st.sel.target]
+        const ev = evaluate(b, me, st.sel.spell, st.sel.target[0], st.sel.target[1])
+        if (s.target === 'ally') h.ally = [st.sel.target, ...ev.targets.filter((t) => t.x !== st.sel.target![0] || t.y !== st.sel.target![1]).map((t) => [t.x, t.y] as XY)]
+        else if (s.effect === 'shield' || s.effect === 'dash') h.ally = s.effect === 'dash' ? [st.sel.target] : ev.targets.map((t) => [t.x, t.y] as XY)
+        else if (s.effect === 'seal') h.ally = ev.cells.length ? ev.cells : areaCells(st.sel.spell, st.sel.target[0], st.sel.target[1], me)
+        // a prévia mostra exatamente as casas que a habilidade pega (cruz, quadrado com talento, linha até o pilar)
+        else h.aoe = ev.cells.length ? ev.cells : s.area ? areaCells(st.sel.spell, st.sel.target[0], st.sel.target[1], me) : [st.sel.target]
       }
     }
     scene.setHighlights(h)
@@ -699,20 +836,27 @@ function render() {
   positionTip()
 }
 
+function spellDesc(id: SpellId) {
+  const s = SPELLS[id]
+  return s.desc
+}
 function renderActions(r: RoomState, b: Battle, me: Unit | undefined, my: boolean) {
   const actions = $('actions')
   actions.classList.toggle('mine', my)
   const spells: SpellId[] = me ? [...me.spells] : [...(st.char?.prepared ?? [])]
-  const basic: SpellId = me?.basic ?? 'dardo'
+  const basic: SpellId = me?.basic ?? CLASSES[st.char?.classe ?? 'mago'].basic
+  const list: SpellId[] = [...spells, basic]
+  if (me && b.forge && b.status === 'active') list.push('alavanca') // Fundição: qualquer herói pode operar a alavanca
   const skills = $('skills')
   skills.innerHTML = ''
-  for (const id of [...spells, basic]) {
+  for (const id of list) {
     const s = SPELLS[id]
+    const cost = spellCost(me, id)
     const btn = document.createElement('button')
-    btn.className = 'skill' + (st.sel.spell === id && !st.sel.item && my ? ' sel' : '') + (s.basic ? ' basic' : '') + (me && me.mp < s.cost ? ' off' : '')
-    btn.title = `${s.name} — ${s.desc}`
-    btn.setAttribute('aria-label', s.name)
-    btn.innerHTML = `<img alt="" src="${ASSET}${s.icon}.png">` + (s.cost ? `<span class="cost">${s.cost}</span>` : '')
+    btn.className = 'skill' + (st.sel.spell === id && !st.sel.item && my ? ' sel' : '') + (s.basic ? ' basic' : '') + (me && me.mp < cost ? ' off' : '') + (s.free && b.dashed ? ' off' : '')
+    btn.title = `${s.name} — ${spellDesc(id)}`
+    btn.setAttribute('aria-label', `${s.verb}: ${s.name}`)
+    btn.innerHTML = `<img alt="" src="${ASSET}${s.icon}.png">` + (cost ? `<span class="cost">${cost}</span>` : '') + `<span class="verb">${esc(s.verb)}</span>`
     btn.onclick = () => selectSpell(id)
     skills.appendChild(btn)
   }
@@ -722,33 +866,37 @@ function renderActions(r: RoomState, b: Battle, me: Unit | undefined, my: boolea
     btn.className = 'skill potion' + (st.sel.item === id && my ? ' sel' : '')
     btn.title = `${ITEMS[id].name} — ${ITEMS[id].desc}`
     btn.setAttribute('aria-label', ITEMS[id].name)
-    btn.innerHTML = `<img alt="" src="${ASSET}item_${id}.png"><span class="cost">×${q}</span>`
+    btn.innerHTML = `<img alt="" src="${ASSET}item_${id}.png"><span class="cost">×${q}</span><span class="verb">Beber</span>`
     btn.onclick = () => selectItem(id)
     skills.appendChild(btn)
   }
+  // muitos botões (alavanca, poções): o texto da ação sobe para uma linha própria no celular
+  actions.classList.toggle('many', skills.children.length >= 5)
   const name = $('spellName'), meta = $('spellMeta'), btn = $<HTMLButtonElement>('confirm')
   btn.className = 'confirm'
   btn.disabled = false
-  if (b.status === 'lobby') {
-    name.textContent = 'Sala cooperativa · ' + (REGIONS[regionOf()]?.name ?? '')
-    meta.innerHTML = r.guestId ? `${esc(r.names[r.guestId] ?? 'Parceiro')} está na vaga da Lia.` : `Código <b>${r.code}</b> · toque em Grupo para convidar`
-    btn.textContent = r.hostId === st.me ? 'Começar' : 'Aguarde'
-    btn.disabled = r.hostId !== st.me
-    return
-  }
+  if (b.status === 'lobby') return renderLobby(r, name, meta, btn)
   if (b.status !== 'active') {
-    name.textContent = b.status === 'victory' ? 'Região limpa' : r.result?.retreat ? 'Você recuou' : 'Derrota'
-    meta.textContent = r.hostId === st.me ? 'Caçar de novo ou voltar à vila' : 'Aguardando o anfitrião'
+    const more = r.result?.status === 'victory' && (r.result.stage ?? 1) < (r.result.stages ?? 1)
+    name.textContent = b.status === 'victory' ? (more ? `Encontro ${r.result!.stage} de ${r.result!.stages} vencido` : 'Região limpa') : r.result?.retreat ? 'Você recuou' : 'Derrota'
+    meta.textContent = r.hostId === st.me ? (more ? 'Siga para o próximo encontro' : 'Caçar de novo ou voltar à vila') : 'Aguardando o anfitrião'
     btn.textContent = 'Voltar à vila'
     btn.className = 'confirm move'
     btn.onclick = () => send({ t: 'leave' })
     btn.disabled = !!r.result?.story && r.hostId === st.me
+    if (r.kind === 'coop' && r.hostId !== st.me) {
+      // no grupo, o convidado marca Pronto para a próxima incursão (ou sai pelo painel do resultado)
+      btn.textContent = r.ready[st.me] ? 'Pronto ✓' : 'Pronto p/ próxima'
+      btn.className = 'confirm' + (r.ready[st.me] ? ' move' : '')
+      btn.onclick = () => send({ t: 'coop', cmd: 'ready', ready: !r.ready[st.me] })
+      btn.disabled = false
+    }
     return
   }
   btn.onclick = onConfirm
   if (my && st.sel.move) {
     name.textContent = 'Mover'
-    meta.textContent = `${st.sel.move.path.length} casa(s)${me?.slowed ? ' · preso na teia' : ''} · toque de novo para confirmar`
+    meta.textContent = `${st.sel.move.path.length} casa(s)${me?.slowed ? ' · preso na teia' : ''}${b.forge?.warn.some(([x, y]) => x === st.sel.move!.x && y === st.sel.move!.y) ? ' · ⚠ piso aceso: vai descarregar!' : ''} · toque de novo para confirmar`
     btn.textContent = 'Mover'
     btn.className = 'confirm move'
     return
@@ -769,25 +917,69 @@ function renderActions(r: RoomState, b: Battle, me: Unit | undefined, my: boolea
     return
   }
   const s = SPELLS[spell]
+  const res = CLASSES[me?.cls ?? st.char?.classe ?? 'mago']?.res ?? 'Mana'
   name.textContent = s.name
   btn.textContent = s.verb
-  let info = `${s.cost ? s.cost + ' MP' : 'sem custo'} · alcance ${s.range}`
+  const cost = spellCost(me, spell)
+  let info = `${cost ? cost + ' de ' + res.toLowerCase() : 'sem custo'}${s.free ? ' · não gasta a ação' : ''} · alcance ${s.target === 'self' ? 'você' : spellRange(me, spell)}`
   if (my && me) {
     const t = st.sel.target
     const ev = t ? evaluate(b, me, spell, t[0], t[1]) : null
     if (!ev?.ok) {
       btn.disabled = true
-      info = `<span class="warn">${esc(ev?.reason ?? (foesOf(b, me).length ? 'Sem alvo ao alcance' : 'Sem alvo'))}</span>`
-    } else if (s.effect !== 'shield') {
-      // a prévia usa a mesma conta da batalha (atributos com equipamento, defesa, proteção da sentinela)
-      const dmg = ev.targets.map((u) => previewDamage(b, me, spell, u))
-      info += ` · ${ev.targets.length > 1 ? ev.targets.length + ' alvos · ' : ''}dano ${dmg.join(' + ')}${ev.targets.some((u) => guarded(b, u)) ? ' (protegido)' : ''}`
-    }
-    meta.innerHTML = info + (b.moved || !ev?.ok ? `<br><button id="pass">passar turno</button>` : '')
+      const why = ev?.reason ?? (s.effect === 'dash' ? 'Toque numa casa a até ' + spellRange(me, spell) + ' de distância' : s.effect === 'lever' ? 'Fique ao lado de uma alavanca' : foesOf(b, me).length ? 'Sem alvo ao alcance' : 'Sem alvo')
+      info = `<span class="warn">${esc(why)}</span>`
+    } else info += ' · ' + effectPreview(b, me, spell, ev)
+    meta.innerHTML = info + (b.moved || b.acted || !ev?.ok ? `<br><button id="pass">passar turno</button>` : '')
     $('pass')?.addEventListener('click', () => send({ t: 'act', a: { type: 'end' } }))
   } else {
     btn.disabled = true
     meta.textContent = info
+  }
+}
+
+// o que a habilidade vai fazer, com as mesmas contas do combate
+function effectPreview(b: Battle, me: Unit, spell: SpellId, ev: ReturnType<typeof evaluate>) {
+  const s = SPELLS[spell]
+  if (s.effect === 'shield') return `escudo de ${shieldOf(me, spell)}${ev.targets.length > 1 ? ' em ' + ev.targets.length + ' aliados' : ''} por ${s.turns ?? 2} turnos`
+  if (s.effect === 'heal') { const t = ev.targets[0]; const v = healOf(me, spell); return `cura ${t ? Math.min(v, t.hpMax - t.hp) : v}${t && t.hp >= t.hpMax ? ' (vida cheia)' : ''} em ${esc(t?.id === me.id ? 'você' : t?.name ?? '')}` }
+  if (s.effect === 'taunt') {
+    const res = (ev.resisted ?? []).map((u) => `${u.name} resiste (preparando golpe)`)
+    return `provoca ${ev.targets.length} inimigo${ev.targets.length === 1 ? '' : 's'} por ${tauntTurns(me)} turnos${res.length ? ' · <span class="warn">' + esc(res.join(', ')) + '</span>' : ''}`
+  }
+  if (s.effect === 'seal') return `${ev.cells.length} casas por ${s.turns ?? 3} rodadas: −30% de dano e cura no turno`
+  if (s.effect === 'dash') return 'salta sem perder a ação'
+  if (s.effect === 'lever') return 'abre uma faixa segura e expõe o chefe (+50% de dano)'
+  const dmg = ev.targets.map((u, i) => previewDamage(b, me, spell, u, i, ev.targets.length))
+  const notes = [
+    ev.targets.some((u) => guarded(b, u)) ? 'protegido' : '',
+    ev.targets.some((u) => u.armor !== undefined && !u.exposed) ? 'couraça: use a alavanca' : '',
+    ev.targets.some((u) => u.armor !== undefined && u.exposed) ? 'exposto +50%' : '',
+    ev.targets.some((u) => u.taunt?.by === me.id) && me.talents?.includes('pal_golpe_firme') ? 'provocado +40%' : '',
+    s.effect === 'freeze' ? 'congela' : '',
+    sealAt(b, me.x, me.y)?.owner === me.id && spell === 'luz' ? 'dentro do Selo +2' : '',
+  ].filter(Boolean)
+  return `${ev.targets.length > 1 ? ev.targets.length + ' alvos · ' : ''}dano ${dmg.join(' + ') || '—'}${notes.length ? ' (' + notes.join(', ') + ')' : ''}`
+}
+
+// sala de grupo: quem está, com que classe, e quem marcou Pronto
+function renderLobby(r: RoomState, name: HTMLElement, meta: HTMLElement, btn: HTMLButtonElement) {
+  const ids = [r.hostId, ...(r.guests ?? [])]
+  const units = r.battle.units
+  name.textContent = (r.variant === 'desafio' ? 'Desafio da Fundição' : 'Sala · ' + (REGIONS[regionOf()]?.name ?? '')) + ` · ${ids.length}/${MAX_PARTY}`
+  meta.innerHTML = ids.map((pid) => {
+    const u = units.find((x) => x.owner === pid)
+    const ok = pid === r.hostId || r.ready[pid]
+    return `<span class="seat ${ok ? 'ok' : ''}">${esc(r.names[pid] ?? '?')} · ${esc(CLASSES[u?.cls ?? 'mago']?.name ?? '')} ${u?.level ?? ''}${pid === r.hostId ? ' · anfitrião' : ok ? ' · Pronto ✓' : ' · aguardando'}${r.online[pid] === false ? ' · offline' : ''}</span>`
+  }).join('') + (ids.length < 2 ? `<br><small>Código <b>${r.code}</b> · toque em Grupo para convidar</small>` : '') + (st.turnLimit ? `<br><small>${Math.round(st.turnLimit / 1000)} s por turno; depois disso, a jogada automática age por você.</small>` : '')
+  if (r.hostId === st.me) {
+    const waiting = (r.guests ?? []).filter((g) => !r.ready[g])
+    const few = r.variant === 'desafio' && ids.length < 2
+    btn.textContent = few ? 'Faltam jogadores' : waiting.length ? 'Aguardando Pronto' : 'Começar'
+    btn.disabled = few || waiting.length > 0
+  } else {
+    btn.textContent = r.ready[st.me] ? 'Pronto ✓' : 'Marcar Pronto'
+    btn.className = 'confirm' + (r.ready[st.me] ? ' move' : '')
   }
 }
 
@@ -818,11 +1010,17 @@ function showTip(u: Unit) {
   const me = mine()
   const s = st.sel.spell ? SPELLS[st.sel.spell] : null
   const d = me ? dist(me.x, me.y, u.x, u.y) : 0
-  const sight = me && s && s.target !== 'ally' && u.team === 'enemy' ? evaluate(b, me, st.sel.spell!, u.x, u.y) : null
+  const sight = me && s && s.target === 'enemy' && u.team === 'enemy' ? evaluate(b, me, st.sel.spell!, u.x, u.y) : null
+  const by = u.taunt ? b.units.find((x) => x.id === u.taunt!.by) : null
   const extra = [
+    u.cls ? CLASSES[u.cls].name + ' · nível ' + u.level : '',
     u.frozen ? 'congelado' : '', u.shield ? `escudo ${u.shield}` : '', u.webbed || u.slowed ? 'preso na teia' : '',
-    u.charge?.length ? 'marcou uma investida!' : '', guarded(b, u) ? 'protegido pela sentinela (metade do dano)' : '',
-    sight ? (sight.ok ? `ao alcance (${d})` : sight.reason === 'Fora de alcance' ? `fora de alcance (${d}/${s!.range})` : sight.reason ?? '') : '',
+    u.taunt && by ? `provocado por ${by.name} · ${u.taunt.turns} turno${u.taunt.turns > 1 ? 's' : ''}` : '',
+    u.charge?.length ? (u.behavior === 'bell' ? 'prepara a Badalada: saia das casas marcadas (resiste à provocação)' : 'marcou uma investida!') : '',
+    u.armor !== undefined ? (u.exposed ? `exposto: dano cheio +50% (${u.exposed} rodada${u.exposed > 1 ? 's' : ''})` : 'couraça: só ' + Math.round(u.armor * 100) + '% do dano passa · use a alavanca') : '',
+    guarded(b, u) ? 'protegido pela sentinela (metade do dano)' : '',
+    sealAt(b, u.x, u.y) && u.team === 'ally' ? 'dentro do Selo (−30% de dano)' : '',
+    sight ? (sight.ok ? `ao alcance (${d})` : sight.reason === 'Fora de alcance' ? `fora de alcance (${d}/${spellRange(me, st.sel.spell!)})` : sight.reason ?? '') : '',
   ].filter(Boolean).join(' · ')
   const hintTxt = u.enemy ? ENEMIES[u.enemy]?.hint : ''
   el.className = 'tip' + (u.team === 'ally' ? ' ally' : '')
@@ -841,12 +1039,23 @@ function positionTip() {
 }
 function hideTip() { tipUnit = null; $('tip').hidden = true }
 let hintTimer: ReturnType<typeof setTimeout> | null = null
-function hint(text: string) {
+function hint(text: string, ms = 2600) {
   const el = $('hint')
   el.textContent = text
   el.hidden = !text
   if (hintTimer) clearTimeout(hintTimer)
-  if (text && !st.sel.markMode) hintTimer = setTimeout(() => (el.hidden = true), 2600)
+  if (text && !st.sel.markMode) hintTimer = setTimeout(() => (el.hidden = true), ms)
+}
+// objetivo da região (pista do capítulo) e aviso do piso da Fundição, no canto do tabuleiro
+function renderGoal(b: Battle) {
+  let el = document.getElementById('goal')
+  if (!el) { el = document.createElement('div'); el.id = 'goal'; el.className = 'goalchip'; $('board').appendChild(el) }
+  const parts: string[] = []
+  const g = b.goal
+  if (g) parts.push(`<span class="${g.done ? 'ok' : g.failed ? 'bad' : ''}">${g.done ? '✓' : g.failed ? '✗' : '◆'} ${esc(g.text)}</span>`)
+  if (b.forge?.warn.length && b.status === 'active') parts.push('<span class="hot">⚠ Casas listradas descarregam na próxima rodada: saia delas ou puxe uma alavanca</span>')
+  el.innerHTML = parts.join('')
+  el.hidden = !parts.length || st.mode !== 'battle'
 }
 function toast(text: string, err = false) {
   const d = document.createElement('div')
@@ -871,6 +1080,8 @@ function bindUI() {
   $('ptake').onclick = () => send({ t: 'patrol', cmd: 'takeover' })
   $('pstop').onclick = () => send({ t: 'patrol', cmd: st.room?.patrol.stopAfter ? 'cancelStop' : 'stopAfter' })
   $('coachSkip').onclick = () => {
+    const cp = st.char?.chapter
+    if (!st.char?.tutorial && cp) { st.chapterHidden = cp.step + ':' + cp.pistas.length; return renderTutorial() }
     if (!st.char?.tutorial) return
     st.char.tutorial = null
     tut.battleTipDone = true
@@ -888,6 +1099,7 @@ function bindUI() {
   }
   $('vshop').onclick = () => villageTap([NPCS[0].x, NPCS[0].y])
   $('vswitch').onclick = () => send({ t: 'switch' })
+  $('vcraft').onclick = () => villageTap([2, 2]) // anda até o Ivo, na forja
   $('modal').addEventListener('click', (e) => {
     const t = e.target as HTMLElement
     if (t === $('modal') && st.panel !== 'name') return closePanel()
@@ -897,10 +1109,10 @@ function bindUI() {
     const arg = a.dataset.arg ?? ''
     switch (act) {
       case 'close': return closePanel()
-      case 'tab': st.bagSel = null; st.slotSel = null; return openSheet(arg as typeof st.tab)
+      case 'tab': st.bagSel = null; st.slotSel = null; st.attrDraft = null; st.talentDraft = null; return openSheet(arg as typeof st.tab)
       case 'bagSel': st.bagSel = st.bagSel === arg ? null : arg; st.slotSel = null; return openSheet('mochila')
       case 'slotSel': st.slotSel = st.slotSel === arg ? null : (arg as Slot); st.bagSel = null; return openSheet('mochila')
-      case 'equip': st.bagSel = null; return send({ t: 'equip', item: arg })
+      case 'equip': st.bagSel = null; if (st.crafted === arg) st.crafted = ''; st.kept.add(arg); return send({ t: 'equip', item: arg })
       case 'unequip': st.slotSel = null; return send({ t: 'unequip', slot: arg as Slot })
       case 'compare': st.tab = 'mochila'; st.bagSel = arg; return openSheet('mochila')
       case 'prep': return togglePrepared(arg as SpellId)
@@ -927,9 +1139,25 @@ function bindUI() {
       case 'huntSel': st.hunt = arg as RegionId; return openHunts()
       case 'huntBack': st.hunt = null; return openHunts()
       case 'drop': st.dropOpen = st.dropOpen === arg ? '' : arg; return openHunts()
-      case 'huntGo': closePanel(false); return send({ t: 'hunt', region: arg as RegionId })
-      case 'huntPatrol': closePanel(false); send({ t: 'hunt', region: arg as RegionId }); return send({ t: 'patrol', cmd: 'start' })
-      case 'patrolAgain': { st.patrolShown = null; closePanel(false); const reg = (arg || regionOf()) as RegionId; send({ t: 'hunt', region: reg }); return send({ t: 'patrol', cmd: 'start' }) }
+      case 'huntGo': closePanel(false); return send({ t: 'hunt', region: arg as RegionId, party: partyPref() })
+      case 'huntPatrol': closePanel(false); send({ t: 'hunt', region: arg as RegionId, party: partyPref() }); return send({ t: 'patrol', cmd: 'start' })
+      case 'patrolAgain': { st.patrolShown = null; closePanel(false); const reg = (arg || regionOf()) as RegionId; send({ t: 'hunt', region: reg, party: partyPref() }); return send({ t: 'patrol', cmd: 'start' }) }
+      case 'company': return openCompany()
+      case 'party': setParty(arg as Party); toast(arg === 'lia' ? 'A Lia vai junto nesta saída' : 'Você vai solo nesta saída'); return openCompany()
+      case 'hireAsk': st.hireAsk = true; return st.panel === 'company' ? openCompany() : interact({ kind: 'npc', npc: NPCS.find((n) => n.id === 'lia')! })
+      case 'hireNo': st.hireAsk = false; return st.panel === 'company' ? openCompany() : interact({ kind: 'npc', npc: NPCS.find((n) => n.id === 'lia')! })
+      case 'hireYes': return send({ t: 'hire', who: 'lia' })
+      case 'coopDesafio': closePanel(false); return send({ t: 'coop', cmd: 'create', variant: 'desafio' })
+      case 'coopReady': return send({ t: 'coop', cmd: 'ready', ready: !st.room?.ready[st.me] })
+      case 'keep': st.kept.add(arg); if (st.crafted === arg) st.crafted = ''; toast(ITEMS[arg].name + ' guardada na mochila'); return st.panel === 'craft' ? openWorkshop() : st.panel === 'result' && st.room?.result ? openResult(st.room.result, st.room.region) : openSheet('mochila')
+      case 'attr': { const [k, d] = arg.split(':'); return changeAttr(k, Number(d)) }
+      case 'attrSave': { const a = st.attrDraft; if (a) send({ t: 'attrs', attrs: a }); return }
+      case 'attrUndo': st.attrDraft = null; return openSheet('pontos')
+      case 'attrReset': st.attrDraft = zeroAttrs(); return openSheet('pontos')
+      case 'talent': return toggleTalent(arg)
+      case 'talentSave': { const t = st.talentDraft; if (t) send({ t: 'talents', talents: t }); return }
+      case 'talentUndo': st.talentDraft = null; return openSheet('pontos')
+      case 'craft': return send({ t: 'craft', recipe: arg })
     }
   })
   $('modal').addEventListener('keydown', (e) => {
@@ -942,7 +1170,7 @@ function bindUI() {
 }
 
 // no computador, ficha, banca e caçadas abrem num painel lateral e o herói continua visível
-const SIDE_PANELS: Panel[] = ['sheet', 'shop', 'hunts']
+const SIDE_PANELS: Panel[] = ['sheet', 'shop', 'hunts', 'craft', 'company']
 const sideOpen = () => !$('modal').hidden && $('modal').classList.contains('side')
 function sidePanel() {
   const side = window.innerWidth >= 1000 && SIDE_PANELS.includes(st.panel) && st.mode !== 'select'
@@ -952,18 +1180,26 @@ function sidePanel() {
 }
 function showModal(html: string, panel: Panel) {
   const m = $('modal')
-  const keepScroll = st.panel === panel ? m.querySelector('.sheet')?.scrollTop ?? 0 : 0
+  const same = st.panel === panel && !m.hidden
+  const keepScroll = same ? m.querySelector('.sheet')?.scrollTop ?? 0 : 0
   st.panel = panel
   m.innerHTML = html
   m.hidden = false
   sidePanel()
   const sh = m.querySelector('.sheet')
+  if (sh && same) sh.classList.add('still') // redesenho do mesmo painel: sem animar de novo
   if (sh && keepScroll) sh.scrollTop = keepScroll
 }
 function closePanel(markDismissed = true) {
   if (st.panel === 'result' && markDismissed && st.room) st.dismissed = st.room.battle.id
-  if (st.panel === 'shop' && tut.shopIntro) { tut.shopIntro = false; setTimeout(() => toast('Tutorial concluído. A vila é sua: Caçadas, Banca e Mochila ficam na barra de baixo.'), 50) }
+  if (st.panel === 'shop' && tut.shopIntro) {
+    tut.shopIntro = false
+    setTimeout(() => toast('Tutorial concluído. A vila é sua: Caçadas, Banca, Oficina e Mochila ficam na barra de baixo.'), 50)
+    // logo depois da primeira caça, o sino da praça toca sozinho: começa o capítulo
+    if (st.char?.chapter?.step === 'sino') { setTimeout(() => { scene.ringVillageBell(0.3); toast('O sino da praça tocou sozinho…'); renderTutorial() }, 3000) }
+  }
   st.panel = null
+  st.ivoIntro = false
   $('modal').hidden = true
   $('modal').innerHTML = ''
   $('modal').classList.remove('side')
@@ -983,17 +1219,26 @@ const itemRow = (id: string, qty: number, extra = '', act = '') => {
 }
 
 // diferença exata de atributos ao trocar a peça do espaço
-function diffHtml(c: Character, itemId: string) {
+// linhas de atributos que mudam (mesma conta da ficha, da loja, da oficina e do combate)
+function statRows(c: Character, now: Stats, next: Stats): [string, number, number][] {
+  const res = CLASSES[c.classe]?.res ?? 'Mana'
+  const rows: [string, number, number][] = [['Vida', now.hpMax, next.hpMax], [res, now.mpMax, next.mpMax], ['Ataque', now.atk, next.atk], ['Defesa', now.def, next.def], ['Potência', now.pot, next.pot], ['Resistência à teia', now.webResist, next.webResist], [res + ' do anel', now.ringMana, next.ringMana], ['Escudo de escolta', now.allyGuard, next.allyGuard]]
+  return rows.filter(([, a, b]) => a !== b)
+}
+const cmpRow = ([n, a, b]: [string, number, number]) => `<div class="cmp"><span>${esc(n)}</span><span>${a} → <b>${b}</b></span><em class="${b > a ? 'up' : 'down'}">${b > a ? '+' : ''}${b - a}</em></div>`
+// diferença exata ao trocar a peça do espaço, com Equipar / Guardar
+function diffHtml(c: Character, itemId: string, keep = true) {
   const it = ITEMS[itemId]
   if (!it.slot) return ''
+  if (!canEquip(c.classe, itemId)) return `<div class="compare"><p class="warn">${esc(it.name)} não serve para ${CLASSES[c.classe].name.toLowerCase()}: ${esc((it.classes ?? []).map((k) => CLASSES[k].name).join(', '))}.</p></div>`
   const now = effectiveStats(c)
   const next = statsWith(c, { ...c.equipment, [it.slot]: itemId })
-  const rows: [string, number, number][] = [['Vida', now.hpMax, next.hpMax], ['Mana', now.mpMax, next.mpMax], ['Ataque', now.atk, next.atk], ['Defesa', now.def, next.def], ['Resistência à teia', now.webResist, next.webResist], ['Mana do anel', now.ringMana, next.ringMana]]
-  const changed = rows.filter(([, a, b]) => a !== b)
+  const changed = statRows(c, now, next)
   const cur = c.equipment[it.slot]
+  if (cur === itemId) return `<div class="compare"><p>Equipado.</p></div>`
   return `<div class="compare"><div class="cmp-head"><span>${cur ? `${icon('item_' + cur)} Equipado: <b>${esc(ITEMS[cur].name)}</b>` : `Espaço de ${SLOT_NAMES[it.slot].toLowerCase()} vazio`}</span></div>
-    ${changed.length ? changed.map(([n, a, b]) => `<div class="cmp"><span>${n}</span><span>${a} → <b>${b}</b></span><em class="${b > a ? 'up' : 'down'}">${b > a ? '+' : ''}${b - a}</em></div>`).join('') : '<p>Mesmos atributos.</p>'}
-    <div class="btns"><button class="btn" data-act="equip" data-arg="${itemId}">Equipar${cur ? ' (o atual volta para a mochila)' : ''}</button></div></div>`
+    ${changed.length ? changed.map(cmpRow).join('') : '<p>Mesmos atributos.</p>'}
+    <div class="btns"><button class="btn" data-act="equip" data-arg="${itemId}">Equipar${cur ? ' (o atual volta para a mochila)' : ''}</button>${keep ? `<button class="btn alt" data-act="keep" data-arg="${itemId}">Guardar</button>` : ''}</div></div>`
 }
 
 function openSheet(tab: typeof st.tab) {
@@ -1002,26 +1247,30 @@ function openSheet(tab: typeof st.tab) {
   if (!c) return
   const es = effectiveStats(c)
   const inBattle = st.mode === 'battle' && st.room?.battle.status === 'active'
-  const tabs = `<div class="tabs">${(['ficha', 'mochila', 'grimorio'] as const).map((t) => `<button data-act="tab" data-arg="${t}" class="${t === tab ? 'on' : ''}">${{ ficha: 'Ficha', mochila: 'Mochila', grimorio: 'Grimório' }[t]}</button>`).join('')}</div>`
+  const free = attrPointsAt(c.level) - ATTRS.reduce((a, k) => a + (c.attrs?.[k] ?? 0), 0) + talentPointsAt(c.level) - (c.talents?.length ?? 0)
+  const tabs = `<div class="tabs">${(['ficha', 'mochila', 'grimorio', 'pontos'] as const).map((t) => `<button data-act="tab" data-arg="${t}" class="${t === tab ? 'on' : ''}">${{ ficha: 'Ficha', mochila: 'Mochila', grimorio: c.classe === 'mago' ? 'Grimório' : 'Habilidades', pontos: 'Pontos' + (free > 0 ? ` <em class="dot">${free}</em>` : '') }[t]}</button>`).join('')}</div>`
   let body = ''
   if (tab === 'ficha') {
     const camp = st.room?.hostId === st.me ? st.room?.campaign.choices.sino : undefined
-    const spells = [...c.prepared.map((s) => SPELLS[s].name), SPELLS.dardo.name]
+    const spells = [...c.prepared.map((s) => SPELLS[s].name), SPELLS[CLASSES[c.classe].basic].name]
     body = `
-      <div class="row">${icon(LOOKS[c.look]?.portrait ?? 'portrait')}<div class="grow"><b>${esc(c.name)}</b><small>${CLASSES[c.classe].name} · Nível ${c.level} · ${c.gold} de ouro</small><div class="xpbar"><i style="width:${(100 * c.xp) / xpToNext(c.level)}%"></i></div><small>${c.xp} / ${xpToNext(c.level)} XP</small></div><button class="btn alt" data-act="rename">Renomear</button></div>
+      <div class="row">${icon(portraitName(c.classe, c.look))}<div class="grow"><b>${esc(c.name)}</b><small>${CLASSES[c.classe].name} · Nível ${c.level} · ${c.gold} de ouro</small><div class="xpbar"><i style="width:${(100 * c.xp) / xpToNext(c.level)}%"></i></div><small>${c.xp} / ${xpToNext(c.level)} XP</small></div><button class="btn alt" data-act="rename">Renomear</button></div>
       <h3>Atributos (com equipamento)</h3>
       <div class="stats">
         <div class="stat"><small>Vida</small><b>${es.hpMax}<em>${es.hpMax > c.hpMax ? '(+' + (es.hpMax - c.hpMax) + ')' : ''}</em></b></div>
-        <div class="stat"><small>Mana</small><b>${es.mpMax}<em>${es.mpMax > c.mpMax ? '(+' + (es.mpMax - c.mpMax) + ')' : ''}</em></b></div>
+        <div class="stat"><small>${CLASSES[c.classe].res}</small><b>${es.mpMax}<em>${es.mpMax > c.mpMax ? '(+' + (es.mpMax - c.mpMax) + ')' : ''}</em></b></div>
         <div class="stat"><small>Ataque</small><b>${es.atk}<em>${es.atk > c.atk ? '(+' + (es.atk - c.atk) + ')' : ''}</em></b></div>
         <div class="stat"><small>Defesa</small><b>${es.def}<em>${es.def > c.def ? '(+' + (es.def - c.def) + ')' : ''}</em></b></div>
         <div class="stat"><small>Movimento</small><b>${es.mov} casas</b></div>
-        <div class="stat"><small>Ouro</small><b>${c.gold}</b></div>
+        <div class="stat"><small>Potência</small><b>${es.pot}</b></div>
       </div>
-      <h3>Magias em uso</h3><p>${spells.map(esc).join(' · ')}</p>
+      <p class="muted">${esc(CLASSES[c.classe].role)} · ${esc(CLASSES[c.classe].desc)}</p>
+      ${(c.talents ?? []).length ? `<h3>Talentos</h3><p>${(c.talents ?? []).map((t) => esc(TALENT_BY_ID[t]?.name ?? t)).join(' · ')}</p>` : ''}
+      <h3>Patrulha</h3><p>${esc(CLASSES[c.classe].patrol)}</p>
+      <h3>${c.classe === 'mago' ? 'Magias em uso' : 'Habilidades em uso'}</h3><p>${spells.map(esc).join(' · ')}</p>
       <h3>Equipamento</h3><div class="slots mini">${SLOTS.map((s) => { const id = c.equipment[s]; return `<div class="slot">${id ? icon('item_' + id) : '<span class="empty"></span>'}<small>${SLOT_NAMES[s]}</small></div>` }).join('')}</div>
       <h3>Regiões</h3>
-      ${REGION_ORDER.filter((r) => c.regions.includes(r)).map((r) => `<div class="row"><div class="grow"><b>${esc(REGIONS[r].name)}</b><small>Níveis ${REGIONS[r].levels.join('–')} · ${c.regions.includes(patrolKey(r)) ? 'vencida · patrulha liberada' : 'ainda não vencida'}</small></div></div>`).join('')}
+      ${REGION_ORDER.filter((r) => c.regions.includes(r)).map((r) => `<div class="row"><div class="grow"><b>${esc(REGIONS[r].name)}${c.chapter?.pistas.includes(r) ? ' <span class="tag eq">pista</span>' : ''}</b><small>Níveis ${REGIONS[r].levels.join('–')} · ${c.regions.includes(patrolKey(r)) ? 'vencida · patrulha liberada' : 'ainda não vencida'}</small></div></div>`).join('')}
       ${camp ? `<h3>Campanha</h3><p>O sino da cripta foi ${camp === 'tocar' ? 'tocado' : 'silenciado'}.</p>` : ''}
       <div class="btns"><button class="btn alt" data-act="report">Último resultado</button></div>`
   } else if (tab === 'mochila') {
@@ -1036,16 +1285,19 @@ function openSheet(tab: typeof st.tab) {
     const rest = inv.filter(([id]) => !ITEMS[id]?.slot)
     body = `<div class="slots">${slots}</div>${slotInfo}
       <h3>Mochila</h3>
-      ${equipables.length ? equipables.map(([id, q]) => itemRow(id, q, `<span class="tag">${SLOT_NAMES[ITEMS[id].slot!]}</span>`, `data-act="bagSel" data-arg="${id}"`) + (st.bagSel === id ? diffHtml(c, id) : '')).join('') : '<p>Nenhum equipamento sobrando. Caçadas e a banca da Odete têm peças novas.</p>'}
+      ${equipables.length ? equipables.map(([id, q]) => itemRow(id, q, `<span class="tag${canEquip(c.classe, id) ? '' : ' lock'}">${canEquip(c.classe, id) ? SLOT_NAMES[ITEMS[id].slot!] : 'outra classe'}</span>`, `data-act="bagSel" data-arg="${id}"`) + (st.bagSel === id ? diffHtml(c, id, false) : '')).join('') : '<p>Nenhum equipamento sobrando. Caçadas, a banca da Odete e a oficina têm peças novas.</p>'}
       ${rest.map(([id, q]) => itemRow(id, q, ITEMS[id].kind === 'potion' ? '<span class="tag eq">combate</span>' : '')).join('')}
       ${inBattle ? '<p>Em combate: equipamentos só trocam fora da batalha.</p>' : ''}`
+  } else if (tab === 'pontos') {
+    body = pointsHtml(c, inBattle)
   } else {
-    body = `<p>Escolha até ${PREPARED_SLOTS} magias. As preparadas entram na próxima caçada; o Dardo Arcano está sempre disponível.</p>
+    const basic = SPELLS[CLASSES[c.classe].basic]
+    body = `<p>Escolha até ${PREPARED_SLOTS} habilidades. As preparadas entram na próxima caçada; ${esc(basic.name)} (${esc(basic.verb)}) está sempre disponível.</p>
       ${CLASSES[c.classe].spells.map((id) => {
         const s = SPELLS[id]
         const learned = c.learned.includes(id)
         const prep = c.prepared.includes(id)
-        return `<div class="row ${prep ? 'epico' : ''}">${icon(s.icon)}<div class="grow"><b>${esc(s.name)}${prep ? '<span class="tag">preparada</span>' : ''}</b><small>${learned ? `${s.cost} MP · alcance ${s.range} · ${esc(s.desc)}` : 'Aprendida na primeira vitória na Cripta do Sino'}</small></div>${learned ? `<button class="btn ${prep ? 'alt' : ''}" data-act="prep" data-arg="${id}">${prep ? 'Remover' : 'Preparar'}</button>` : ''}</div>`
+        return `<div class="row ${prep ? 'epico' : ''}">${icon(s.icon)}<div class="grow"><b>${esc(s.verb)} · ${esc(s.name)}${prep ? '<span class="tag">preparada</span>' : ''}</b><small>${learned ? `${s.cost} de ${CLASSES[c.classe].res.toLowerCase()} · alcance ${s.target === 'self' ? 'você' : s.range} · ${esc(s.desc)}` : 'Aprendida na primeira vitória na Cripta do Sino'}</small></div>${learned ? `<button class="btn ${prep ? 'alt' : ''}" data-act="prep" data-arg="${id}">${prep ? 'Remover' : 'Preparar'}</button>` : ''}</div>`
       }).join('')}
       ${inBattle ? '<p>Você está em combate: a troca vale na próxima caçada.</p>' : ''}`
   }
@@ -1065,6 +1317,173 @@ function togglePrepared(id: SpellId) {
   send({ t: 'prepare', spells: p })
 }
 
+// ------------------------------------------------------------------ pontos de atributo e talentos
+const zeroAttrs = (): Attrs => ({ poder: 0, vigor: 0, espirito: 0 })
+// desenho pequeno de área: antes e depois do talento
+function miniArea(r: number, shape: 'cross' | 'square' | 'diamond', label: string) {
+  const n = 2 * r + 1, size = Math.max(n, 5), o = Math.floor(size / 2)
+  let cells = ''
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const dx = x - o, dy = y - o
+    const on = shape === 'square' ? Math.abs(dx) <= r && Math.abs(dy) <= r : shape === 'cross' ? (dx === 0 || dy === 0) && Math.abs(dx) + Math.abs(dy) <= r : Math.abs(dx) + Math.abs(dy) <= r
+    cells += `<i class="${on ? 'on' : ''}${dx === 0 && dy === 0 ? ' c' : ''}"></i>`
+  }
+  return `<span class="mini"><span class="grid" style="grid-template-columns:repeat(${size},7px)">${cells}</span><small>${label}</small></span>`
+}
+const TALENT_AREA: Record<string, string> = {
+  mago_tempestade_ampla: miniArea(1, 'cross', '5 casas') + '→' + miniArea(1, 'square', '9 casas'),
+  cle_selo_amplo: miniArea(1, 'cross', '5 casas') + '→' + miniArea(2, 'diamond', '13 casas'),
+  pal_provocacao_longa: miniArea(2, 'diamond', '2 casas') + '→' + miniArea(3, 'diamond', '3 casas'),
+  arq_pes_leves: miniArea(2, 'diamond', 'salto 2') + '→' + miniArea(3, 'diamond', 'salto 3'),
+}
+function pointsHtml(c: Character, inBattle: boolean) {
+  const total = attrPointsAt(c.level)
+  const saved = { ...zeroAttrs(), ...(c.attrs ?? {}) }
+  const draft = st.attrDraft ?? saved
+  const used = ATTRS.reduce((a, k) => a + draft[k], 0)
+  const dirty = ATTRS.some((k) => draft[k] !== saved[k])
+  const now = effectiveStats(c)
+  const next = statsWith(c, c.equipment, draft)
+  const changed = statRows(c, now, next)
+  const dis = inBattle ? 'disabled' : ''
+  const attrRows = ATTRS.map((k) => `<div class="row attr"><div class="grow"><b>${ATTR_INFO[k].name} <span class="price">${draft[k]}</span></b><small>${esc(attrDesc(k, c.classe))}</small></div>
+    <span class="qty"><button data-act="attr" data-arg="${k}:-1" aria-label="tirar ponto de ${ATTR_INFO[k].name}" ${dis || (draft[k] ? '' : 'disabled')}>−</button><b>${draft[k]}</b><button data-act="attr" data-arg="${k}:1" aria-label="pôr ponto em ${ATTR_INFO[k].name}" ${dis || (used < total ? '' : 'disabled')}>+</button></span></div>`).join('')
+  const tp = talentPointsAt(c.level)
+  const tdraft = st.talentDraft ?? c.talents ?? []
+  const tdirty = tdraft.join() !== (c.talents ?? []).join()
+  const tiers = TALENT_TIERS.map((tier) => {
+    const opts = TALENTS.filter((t) => t.classe === c.classe && t.tier === tier)
+    const locked = c.level < tier
+    return `<h4>Nível ${tier}${locked ? ' · <span class="muted">bloqueado</span>' : ''}</h4>${opts.map((t) => { const on = tdraft.includes(t.id); return `<button class="row talent ${on ? 'on' : ''}${locked ? ' locked' : ''}" data-act="talent" data-arg="${t.id}" ${locked || inBattle ? 'disabled' : ''} aria-pressed="${on}"><div class="grow"><b>${esc(t.name)}${on ? ' <span class="tag eq">escolhido</span>' : ''}</b><small>${esc(t.desc)}</small>${TALENT_AREA[t.id] ? `<span class="areas">${TALENT_AREA[t.id]}</span>` : ''}</div></button>` }).join('')}`
+  }).join('')
+  return `${inBattle ? '<p class="warn">Em combate: pontos e talentos se distribuem na vila.</p>' : ''}
+    <h3>Atributos · ${used}/${total} pontos${total - used > 0 ? ` · <b>${total - used} livre${total - used > 1 ? 's' : ''}</b>` : ''}</h3>
+    <p class="muted">1 ponto por nível depois do 1º. Na vila você redistribui à vontade, sem custo.</p>
+    ${attrRows}
+    <div class="compare"><div class="cmp-head"><span>${dirty ? 'Se confirmar:' : 'Atributos atuais (com equipamento)'}</span></div>
+      ${dirty ? (changed.length ? changed.map(cmpRow).join('') : '<p>Mesmos valores.</p>') : `<div class="cmp"><span>Vida</span><span><b>${now.hpMax}</b></span></div><div class="cmp"><span>${CLASSES[c.classe].res}</span><span><b>${now.mpMax}</b></span></div><div class="cmp"><span>Ataque</span><span><b>${now.atk}</b></span></div><div class="cmp"><span>Potência</span><span><b>${now.pot}</b></span></div>`}
+      <div class="btns"><button class="btn" data-act="attrSave" ${dirty && !inBattle ? '' : 'disabled'}>Confirmar pontos</button><button class="btn alt" data-act="attrUndo" ${dirty ? '' : 'disabled'}>Desfazer</button><button class="btn alt" data-act="attrReset" ${used && !inBattle ? '' : 'disabled'}>Redistribuir tudo</button></div></div>
+    <h3>Talentos · ${tdraft.length}/${tp}</h3>
+    <p class="muted">1 ponto de talento nos níveis 10, 20 e 30: um talento por faixa. Troque quando quiser na vila.</p>
+    ${tiers}
+    <div class="btns"><button class="btn" data-act="talentSave" ${tdirty && !inBattle ? '' : 'disabled'}>Confirmar talentos</button>${tdirty ? '<button class="btn alt" data-act="talentUndo">Desfazer</button>' : ''}</div>`
+}
+function attrDesc(k: keyof Attrs, classe: Character["classe"]): string {
+  const d = ATTR_INFO[k].desc
+  if (k === 'espirito') return d.replace('do recurso da classe', 'de ' + CLASSES[classe].res.toLowerCase())
+  if (k === 'vigor') return classe === 'paladino' ? '+6 de Vida máxima.' : '+4 de Vida máxima.'
+  return d
+}
+function changeAttr(k: string, d: number) {
+  const c = st.char!
+  const draft = { ...zeroAttrs(), ...(st.attrDraft ?? c.attrs ?? {}) }
+  const key = k as keyof Attrs
+  const used = ATTRS.reduce((a, x) => a + draft[x], 0)
+  if (d > 0 && used >= attrPointsAt(c.level)) return toast('Sem pontos livres. Tire de outro atributo para redistribuir.', true)
+  draft[key] = Math.max(0, draft[key] + d)
+  st.attrDraft = draft
+  openSheet('pontos')
+}
+function toggleTalent(id: string) {
+  const c = st.char!
+  const t = TALENT_BY_ID[id]
+  let list = [...(st.talentDraft ?? c.talents ?? [])]
+  if (list.includes(id)) list = list.filter((x) => x !== id)
+  else {
+    list = list.filter((x) => TALENT_BY_ID[x]?.tier !== t.tier)
+    if (list.length >= talentPointsAt(c.level)) return toast(`Você tem ${talentPointsAt(c.level)} ponto(s) de talento`, true)
+    list.push(id)
+  }
+  st.talentDraft = list
+  openSheet('pontos')
+}
+
+// ------------------------------------------------------------------ oficina do Ivo
+function openWorkshop(talk = false) {
+  const c = st.char
+  if (!c) return
+  const cp = c.chapter
+  let line = 'Traga materiais das caçadas que eu forjo. Cada receita mostra o que falta e onde encontrar.'
+  if (cp && !c.tutorial) {
+    if ((cp.step === 'oficina' && talk) || st.ivoIntro) {
+      if (!st.ivoIntro) send({ t: 'chapter', step: 'ivo' })
+      st.ivoIntro = true
+      line = 'Um sino rachado ao meio… é a marca da velha Fundição. Procure a mesma marca nas quatro regiões: no sino da Cripta, no casulo do Bosque, na investida do golem da Mina e na Lâmina do Vigia, nas Ruínas.'
+    } else if (cp.step === 'sino') line = 'O sino tocou sozinho? Fale com a Lia primeiro: ela estava na praça.'
+    else if (cp.step === 'pistas') line = `Pistas da marca: ${cp.pistas.length} de 4 (${PISTA_REGIONS.map((r) => (cp.pistas.includes(r) ? '✓ ' : '') + REGIONS[r].name).join(', ')}). O objetivo de cada região aparece no canto do tabuleiro.`
+    else if (cp.step === 'fundicao') line = 'A marca vem da Fundição do Sino Partido. O portão já leva até lá: dois encontros curtos e o chefe.'
+    else if (cp.step === 'fim') line = 'O sino da praça foi refundido com o bronze do Sino Partido. E a receita do Badalo ficou com você.'
+  }
+  const fitsR = (r: typeof RECIPES[number]) => !ITEMS[r.result].slot || canEquip(c.classe, r.result)
+  const known = RECIPES.filter((r) => r.known || c.recipes?.includes(r.id))
+  const recipes = [...known.filter(fitsR), ...known.filter((r) => !fitsR(r))] // as da própria classe primeiro
+  const locked = RECIPES.filter((r) => !r.known && !c.recipes?.includes(r.id))
+  const made = st.crafted && (c.inventory[st.crafted] ?? 0) > 0 && !st.kept.has(st.crafted) ? `<div class="coachbox"><p><b>Pronta:</b> ${esc(ITEMS[st.crafted].name)} já está na mochila.</p></div>${diffHtml(c, st.crafted)}` : ''
+  const card = (r: typeof RECIPES[number]) => {
+    const it = ITEMS[r.result]
+    const missing = Object.entries(r.mats).filter(([id, q]) => (c.inventory[id] ?? 0) < q)
+    const poor = c.gold < r.gold
+    const fits = !it.slot || canEquip(c.classe, r.result)
+    const cmp = it.slot && fits ? statRows(c, effectiveStats(c), statsWith(c, { ...c.equipment, [it.slot]: r.result })) : []
+    const mats = Object.entries(r.mats).map(([id, q]) => {
+      const have = c.inventory[id] ?? 0
+      const src = sourcesOf(id).slice(0, 2).map((x) => `${REGIONS[x.region].name} · ${x.from} ${x.chance >= 1 ? '(sempre)' : Math.round(x.chance * 100) + '%'}`).join('; ')
+      return `<div class="mat ${have >= q ? 'ok' : 'miss'}">${icon('item_' + id)}<span class="grow"><b>${esc(ITEMS[id].name)}</b> <em>${have}/${q}</em><small>${have >= q ? 'você tem o suficiente' : 'onde achar: ' + esc(src || 'banca')}</small></span></div>`
+    }).join('')
+    return `<div class="recipe ${it.rarity}">${itemRow(r.result, 1, fits ? '' : '<span class="tag lock">outra classe</span>')}
+      ${cmp.length ? `<div class="cmp-mini">vs. equipado: ${cmp.map(([n, a, b]) => `<span class="${b > a ? 'up' : 'down'}">${b > a ? '+' : ''}${b - a} ${esc(n)}</span>`).join(' ')}</div>` : ''}
+      ${r.note ? `<small class="muted">${esc(r.note)}</small>` : ''}
+      <div class="mats">${mats}<div class="mat ${poor ? 'miss' : 'ok'}">${icon('item_ouro')}<span class="grow"><b>Ouro</b> <em>${c.gold}/${r.gold}</em></span></div></div>
+      <div class="btns"><button class="btn" data-act="craft" data-arg="${r.id}" ${missing.length || poor ? 'disabled' : ''}>Forjar · ${r.gold} ouro</button>${missing.length ? `<small class="warn">falta: ${missing.map(([id, q]) => `${q - (c.inventory[id] ?? 0)} ${esc(ITEMS[id].name)}`).join(', ')}</small>` : ''}</div></div>`
+  }
+  showModal(`<div class="sheet shop craft">${closeX}<div class="npc-head"><span data-sprite="smith"></span><div><h2>Oficina do Ivo</h2><p>“${esc(line)}”</p></div></div>
+    ${made}<div class="purse">${icon('item_ouro')} <b>${c.gold}</b> de ouro</div>
+    <h3>Receitas</h3>${recipes.map(card).join('')}
+    ${locked.length ? `<h3>A descobrir</h3>${locked.map((r) => `<div class="row locked">${icon('item_' + r.result)}<div class="grow"><b>${esc(ITEMS[r.result].name)}</b><small>${esc(r.note ?? '')}</small></div></div>`).join('')}` : ''}
+    ${sheetFoot()}</div>`, 'craft')
+  stills()
+}
+
+// ------------------------------------------------------------------ companhia (solo, Lia ou amigos)
+function liaOffer() {
+  const c = st.char
+  if (!c) return ''
+  if (c.tutorial) return '<div class="offer"><p class="muted">Depois da primeira caça você pode contratar a Lia como companheira.</p></div>'
+  const ls = liaStats(c.level)
+  const what = `Guerreira nível ${c.level}: ${ls.hp} de vida, ataque ${ls.atk}, defesa ${ls.def}. Vai na frente, segura a passagem e ergue um escudo em quem estiver ferido ao lado dela.`
+  if (c.hired?.includes('lia')) return `<div class="offer"><p><span class="tag eq">contratada</span> ${esc(what)}</p><p class="muted">Você escolhe a cada saída: no quadro de caçadas, em Companhia.</p></div>`
+  const after = c.gold - LIA_PRICE
+  if (st.hireAsk) return `<div class="offer ask"><p><b>Confirmar contratação da Lia</b></p><p>Pagamento único de <b>${LIA_PRICE} de ouro</b>: saldo ${c.gold} → <b>${after}</b>. Depois disso ela pode ir junto em qualquer caçada, sem custo, quando você escolher.</p>
+    <div class="btns"><button class="btn" data-act="hireYes">Confirmar · −${LIA_PRICE} ouro</button><button class="btn alt" data-act="hireNo">Voltar</button></div></div>`
+  return `<div class="offer"><p><b>Contratar a Lia</b> · ${LIA_PRICE} de ouro, uma vez.</p><p>${esc(what)}</p><p class="muted">Ela fica com uma parte da glória, não do saque: XP e ouro continuam seus. Você decide a cada saída se ela vai.</p>
+    <div class="btns"><button class="btn" data-act="hireAsk" ${after < 0 ? 'disabled' : ''}>Contratar · ${LIA_PRICE} ouro</button>${after < 0 ? `<small class="warn">faltam ${-after} de ouro</small>` : `<small>saldo depois: ${after}</small>`}</div></div>`
+}
+function partyChips(r: RegionId) {
+  const c = st.char!
+  const m = MAPS[REGIONS[r].map]
+  const lia = partyPref() === 'lia' ? liaUnit(m.ally[0], m.ally[1], c.level) : null
+  const me = `<span class="member"><span data-sprite="${heroSprite(c)}"></span><b>${esc(c.name)}</b><small>${CLASSES[c.classe].name} · nv. ${c.level}</small></span>`
+  return `<div class="party">${me}${lia ? `<span class="member"><span data-sprite="warrior"></span><b>Lia</b><small>Guerreira · nv. ${lia.level}</small></span>` : ''}</div>`
+}
+function openCompany() {
+  const c = st.char
+  if (!c) return
+  const r = st.hunt ?? 'cripta'
+  const pref = partyPref()
+  const tutor = !!c.tutorial
+  const hired = !!c.hired?.includes('lia')
+  const opt = (id: string, title: string, body: string, btn: string, on: boolean, extra = '') => `<div class="row choice-row ${on ? 'on' : ''}"><div class="grow"><b>${title}${on ? ' <span class="tag eq">escolhida</span>' : ''}</b><small>${body}</small>${extra}</div>${btn}</div>`
+  const html = `<h2>Companhia</h2><p>Para ${esc(REGIONS[r].name)}. A escolha vale para esta saída e fica lembrada para a próxima.</p>
+    ${opt('solo', 'Solo', 'Você sozinho. Toda classe vence a primeira Cripta e cada região no nível indicado sozinha.', `<button class="btn ${pref === 'solo' ? 'alt' : ''}" data-act="party" data-arg="solo">${pref === 'solo' ? 'Escolhida' : 'Ir solo'}</button>`, pref === 'solo')}
+    ${opt('lia', 'Lia, a guerreira', tutor ? 'Disponível depois da primeira caça.' : hired ? 'Contratada. Ela segura a linha de frente e protege quem estiver ferido ao lado dela.' : `Contratação única de ${LIA_PRICE} de ouro; depois, escolha a cada saída.`,
+      hired ? `<button class="btn ${pref === 'lia' ? 'alt' : ''}" data-act="party" data-arg="lia">${pref === 'lia' ? 'Escolhida' : 'Levar a Lia'}</button>` : '', pref === 'lia', hired || tutor ? '' : liaOffer())}
+    ${opt('amigos', 'Amigos (até 4 jogadores)', st.coop ? 'Sala por código: cada um entra com a própria ficha, itens e recompensas. Mostra classe e “Pronto” de cada um antes de começar.' : '<span class="tag lock">só no servidor</span> Esta prévia roda offline no navegador. Para jogar com amigos, rode o jogo com o servidor (npm run dev) e abra pelo endereço da rede.',
+      st.coop && !tutor ? `<button class="btn" data-act="coopCreate" data-arg="${r}">Criar sala</button>` : '', false,
+      st.coop && !tutor ? `<div class="inrow" style="margin-top:8px"><input id="joinCode" maxlength="6" placeholder="Código da sala" autocapitalize="characters"><button class="btn alt" data-act="coopJoin">Entrar</button></div>` : '')}
+    <div class="btns"><button class="btn big" data-act="huntSel" data-arg="${r}">Voltar à caçada</button></div>`
+  showModal(`<div class="sheet hunts">${closeX}${html}</div>`, 'company')
+}
+
 // ------------------------------------------------------------------ banca da Odete
 function openShop() {
   const c = st.char
@@ -1077,14 +1496,17 @@ function openShop() {
   let body = ''
   if (st.shopTab === 'buy') {
     // na apresentação da Odete, a Poção de Vida vem primeiro
-    const order = tut.shopIntro ? ['pocao_vida', ...SHOP_ITEMS.filter((i) => i !== 'pocao_vida')] : SHOP_ITEMS
+    // peças da própria classe primeiro; as de outras classes ficam no fim, marcadas
+    const fits = (id: string) => !ITEMS[id].slot || canEquip(c.classe, id)
+    const base = [...SHOP_ITEMS.filter(fits), ...SHOP_ITEMS.filter((i) => !fits(i))]
+    const order = tut.shopIntro ? ['pocao_vida', ...base.filter((i) => i !== 'pocao_vida')] : base
     body = order.map((id) => {
       const it = ITEMS[id]
       const q = st.qty[id] ?? 1
       const cost = it.price * q
       const after = c.gold - cost
       const have = c.inventory[id] ?? 0
-      const cmp = it.slot ? (() => { const now = effectiveStats(c), nx = statsWith(c, { ...c.equipment, [it.slot!]: id }); const d = [['ATQ', nx.atk - now.atk], ['DEF', nx.def - now.def], ['Vida', nx.hpMax - now.hpMax], ['Mana', nx.mpMax - now.mpMax]].filter(([, v]) => v !== 0); return d.length ? `<small class="${(d[0][1] as number) > 0 ? 'up' : 'down'}">vs. equipado: ${d.map(([n, v]) => `${(v as number) > 0 ? '+' : ''}${v} ${n}`).join(', ')}</small>` : '<small>igual ao equipado</small>' })() : ''
+      const cmp = it.slot && !fits(id) ? `<small class="warn">só para ${esc((it.classes ?? []).map((k) => CLASSES[k].name).join(', '))}</small>` : it.slot ? (() => { const now = effectiveStats(c), nx = statsWith(c, { ...c.equipment, [it.slot!]: id }); const d = [['ATQ', nx.atk - now.atk], ['DEF', nx.def - now.def], ['Vida', nx.hpMax - now.hpMax], ['Mana', nx.mpMax - now.mpMax]].filter(([, v]) => v !== 0); return d.length ? `<small class="${(d[0][1] as number) > 0 ? 'up' : 'down'}">vs. equipado: ${d.map(([n, v]) => `${(v as number) > 0 ? '+' : ''}${v} ${n}`).join(', ')}</small>` : '<small>igual ao equipado</small>' })() : ''
       return `<div class="row shop ${it.rarity}${tut.shopIntro && id === 'pocao_vida' && after >= 0 ? ' pick' : ''}">${icon('item_' + id)}<div class="grow"><b>${esc(it.name)} <span class="price">${it.price} ouro</span></b><small>${esc(it.desc)}${have ? ` · você tem ${have}` : ''}</small>${cmp}</div>
         <div class="buy">${stepper(id, 20)}<button class="btn" data-act="buy" data-arg="${id}" ${after < 0 ? 'disabled' : ''}>Comprar · ${cost}</button><small>${after < 0 ? `faltam ${-after}` : `saldo depois: ${after}`}</small></div></div>`
     }).join('')
@@ -1107,7 +1529,8 @@ function openShop() {
 // ------------------------------------------------------------------ quadro de caças
 const previews = new Map<string, HTMLCanvasElement>()
 function regionPreview(r: RegionId) {
-  const k = r + (st.char?.regions.includes(patrolKey(r)) ? ':p' : ':f')
+  const lia = partyPref() === 'lia'
+  const k = r + (st.char?.regions.includes(patrolKey(r)) ? ':p' : ':f') + (lia ? ':lia' : '') + ':' + heroSprite(st.char)
   let c = previews.get(k)
   if (!c) {
     const m = MAPS[REGIONS[r].map]
@@ -1115,8 +1538,8 @@ function regionPreview(r: RegionId) {
     const rand = () => ((s = (s * 16807) % 2147483647) / 2147483647)
     const enc = encounterFor(r, rand, { first: !st.char?.regions.includes(patrolKey(r)), level: st.char?.level ?? 10 })
     c = scene.snapshot(m.id, [
-      { sprite: LOOKS[st.char?.look ?? 'violeta'].sprite, x: m.hero[0], y: m.hero[1], ally: true },
-      { sprite: 'warrior', x: m.ally[0], y: m.ally[1], ally: true },
+      { sprite: heroSprite(st.char), x: m.hero[0], y: m.hero[1], ally: true },
+      ...(lia ? [{ sprite: 'warrior', x: m.ally[0], y: m.ally[1], ally: true }] : []),
       ...enc.enemies.map((u) => ({ sprite: u.sprite, x: u.x, y: u.y })),
     ])
     previews.set(k, c)
@@ -1138,20 +1561,30 @@ function openHunts(fromScout = false) {
           <div class="grow"><b>${esc(d.name)} ${won ? '<span class="tag eq">vencida</span>' : open ? '<span class="tag">nova</span>' : '<span class="tag lock">bloqueada</span>'}</b>
           <small>Níveis ${d.levels.join('–')}${warn} · ${open ? esc(d.blurb) : esc(d.discover)}</small></div>${open ? '<span class="chev">›</span>' : ''}</button>`
       }).join('')}
-      ${st.coop ? `<h3>Com um amigo</h3><div class="inrow"><input id="joinCode" maxlength="6" placeholder="Código da sala" autocapitalize="characters"><button class="btn alt" data-act="coopJoin">Entrar</button></div>` : ''}`
+      ${st.coop ? `<h3>Com amigos</h3><div class="inrow"><input id="joinCode" maxlength="6" placeholder="Código da sala" autocapitalize="characters"><button class="btn alt" data-act="coopJoin">Entrar</button></div>` : '<p class="muted">Grupo com amigos: <span class="tag lock">só no servidor</span></p>'}`
   } else {
     const r = st.hunt, d = REGIONS[r]
     const won = c.regions.includes(patrolKey(r))
     const drops = regionDrops(r)
     const dropRow = (id: string, label: string, keyId: string) => `<button class="drop ${ITEMS[id].rarity} ${st.dropOpen === keyId ? 'open' : ''}" data-act="drop" data-arg="${keyId}">${icon('item_' + id)}<span class="grow"><b>${esc(ITEMS[id].name)}</b><small>${label}</small>${st.dropOpen === keyId ? `<small class="eff">${esc(ITEMS[id].desc)}</small>` : ''}</span></button>`
-    const guaranteed = Object.entries(d.firstClear.items).map(([id, q]) => dropRow(id, won ? 'já recebida na primeira vitória' : `garantida na primeira vitória${q > 1 ? ' ×' + q : ''}`, 'g:' + id)).join('')
-      + d.firstClear.learn.map((s) => `<div class="drop">${icon(SPELLS[s].icon)}<span class="grow"><b>${esc(SPELLS[s].name)}</b><small>magia nova · garantida na primeira vitória</small></span></div>`).join('')
+    const guaranteed = Object.entries(firstClearItems(r, c.classe)).map(([id, q]) => dropRow(id, won ? 'já recebida na primeira vitória' : `garantida na primeira vitória${q > 1 ? ' ×' + q : ''}`, 'g:' + id)).join('')
+      + firstClearLearn(r, c.classe).map((s) => `<div class="drop">${icon(SPELLS[s].icon)}<span class="grow"><b>${esc(SPELLS[s].name)}</b><small>habilidade nova · garantida na primeira vitória</small></span></div>`).join('')
+      + (d.firstClear.recipes ?? []).map((id) => `<div class="drop">${icon('item_' + id)}<span class="grow"><b>Receita: ${esc(ITEMS[id].name)}</b><small>para a oficina · primeira vitória</small></span></div>`).join('')
       + (d.firstClear.gold ? `<div class="drop">${icon('item_ouro')}<span class="grow"><b>+${d.firstClear.gold} de ouro</b><small>bônus da primeira vitória</small></span></div>` : '')
       + (d.next ? `<div class="drop">${icon('item_xp')}<span class="grow"><b>Revela ${esc(REGIONS[d.next].name)}</b><small>e libera a patrulha desta região</small></span></div>` : `<div class="drop">${icon('item_xp')}<span class="grow"><b>Libera a patrulha</b><small>última região desta etapa</small></span></div>`)
     const chance = drops.map((x) => dropRow(x.item, `${x.chance >= 1 ? 'sempre cai' : Math.round(x.chance * 100) + '%'}${x.qty > 1 ? ' · ×' + x.qty : ''} · ${x.from}`, 'c:' + x.item + ':' + x.from)).join('')
     const tutor = r === 'cripta' && tutStep() === 'caca'
+    const prize = [...Object.keys(firstClearItems(r, c.classe)).map((id) => ITEMS[id].name), ...firstClearLearn(r, c.classe).map((sp) => SPELLS[sp].name)]
+    const pref = partyPref()
+    const cp = c.chapter
+    const goalLine = cp && !c.tutorial && PISTA_REGIONS.includes(r) && cp.step !== 'sino' && cp.step !== 'oficina'
+      ? `<div class="goalrow ${cp.pistas.includes(r) ? 'ok' : ''}">${cp.pistas.includes(r) ? '✓ Pista encontrada aqui' : '◆ Pista do capítulo: ' + esc(d.goal)}</div>`
+      : r === 'fundicao' ? `<div class="goalrow">◆ ${esc(d.goal)} · pisos acendem uma rodada antes; a alavanca abre uma faixa segura</div>` : ''
     html = `<button class="back" data-act="huntBack">‹ Destinos</button><h2>${esc(d.name)}</h2>
-      ${tutor ? `<div class="coachbox"><span data-sprite="warrior"></span><p><b>Lia:</b> “Esqueletos rachados na ponte. Eu vou na frente; você ataca de longe. A primeira vitória rende ${d.firstClear.gold} de ouro, a Lança de Gelo e o Cajado do Sino.”</p></div>` : ''}
+      ${tutor ? `<div class="coachbox"><span data-sprite="warrior"></span><p><b>Lia:</b> “Esqueletos rachados na ponte. Esta primeira você faz sozinho: ${esc(CLASS_TIP[c.classe].move.split('.')[0].toLowerCase())}. A vitória rende ${d.firstClear.gold} de ouro${prize.length ? ' e ' + esc(prize.join(' e ')) : ''}.”</p></div>` : ''}
+      ${goalLine}
+      <div class="company"><span>Companhia: <b>${pref === 'lia' ? 'Lia' : 'Solo'}</b></span>${tutor ? '<small class="muted">a primeira caça é sempre solo</small>' : '<button class="btn alt sm" data-act="company">Alterar</button>'}</div>
+      ${partyChips(r)}
       <div class="preview" id="preview"></div>
       <div class="stats"><div class="stat"><small>Nível recomendado</small>${r === 'cripta' && c.level < d.levels[0]
         ? `<b>1–${d.levels[1]}</b><small>esqueletos rachados abaixo do nível ${d.levels[0]}</small>`
@@ -1160,12 +1593,15 @@ function openHunts(fromScout = false) {
       <h3>Criaturas</h3>${d.creatures.map((id) => { const e = ENEMIES[id]; return `<div class="row creature"><span data-sprite="${e.sprite}"></span><div class="grow"><b>${esc(e.name)}${e.boss ? ' <span class="tag boss">chefe</span>' : ''}</b><small>${esc(e.hint)}</small></div></div>` }).join('')}
       <h3>Recompensas garantidas</h3><div class="drops">${guaranteed}</div>
       <h3>Saque das criaturas</h3><p class="muted">Toque num item para ver o efeito. A chance vale para cada criatura derrotada.</p><div class="drops">${chance}</div>
-      <div class="btns sticky"><button class="btn big${tutor ? ' pulse' : ''}" data-act="huntGo" data-arg="${r}">Iniciar caça</button>${won ? `<button class="btn blue" data-act="huntPatrol" data-arg="${r}">Patrulhar</button>` : ''}${st.coop && !tutor ? `<button class="btn alt" data-act="coopCreate" data-arg="${r}">Em grupo</button>` : ''}<button class="btn alt" data-act="close">Fechar</button></div>`
+      ${won ? `<p class="muted">Patrulha (${esc(CLASSES[c.classe].name)}): ${esc(CLASSES[c.classe].patrol)}</p>` : ''}
+      ${r === 'fundicao' ? `<h3>Desafio da Fundição</h3><p>De 2 a 4 jogadores, sem auxiliares: o Sino Partido mais forte e escória saindo da fornalha. Uma alavanca exposta precisa de alguém cobrindo. Recompensa própria: receita da Insígnia da Fundição, Bronze Partido e 100 de ouro.</p>${st.coop ? '<div class="btns"><button class="btn alt" data-act="coopDesafio">Criar sala do Desafio</button></div>' : '<p class="muted"><span class="tag lock">só no servidor</span> precisa do jogo rodando com o servidor.</p>'}` : ''}
+      <div class="btns sticky"><button class="btn big${tutor ? ' pulse' : ''}" data-act="huntGo" data-arg="${r}">Iniciar caça${pref === 'lia' ? ' com a Lia' : ' solo'}</button>${won ? `<button class="btn blue" data-act="huntPatrol" data-arg="${r}">Patrulhar</button>` : ''}${st.coop && !tutor ? `<button class="btn alt" data-act="coopCreate" data-arg="${r}">Em grupo</button>` : ''}<button class="btn alt" data-act="close">Fechar</button></div>`
   }
   showModal(`<div class="sheet hunts">${closeX}${html}${st.hunt ? '' : sheetFoot()}</div>`, 'hunts')
   for (const s of $('modal').querySelectorAll<HTMLElement>('[data-sprite]')) s.appendChild(scene.still(s.dataset.sprite!, 'idle0', 1))
   const pv = $('preview')
   if (pv && st.hunt) pv.appendChild(regionPreview(st.hunt))
+  for (const s of $('modal').querySelectorAll<HTMLElement>('.party [data-sprite]')) { s.replaceChildren(scene.still(s.dataset.sprite!, 'idle0', 1)) }
 }
 
 // ------------------------------------------------------------------ resultado
@@ -1176,8 +1612,19 @@ function rewardHtml(rw: Reward) {
     lines.push(`<div class="reward">${icon('item_xp')} +${rw.xp} XP${rw.levelUps ? ` · <b>subiu para o nível ${rw.level}!</b>` : ''}</div>`)
     lines.push(`<div class="reward">${icon('item_ouro')} +${rw.gold} de ouro</div>`)
   }
-  for (const [id, q] of Object.entries(rw.items)) lines.push(`<div class="reward ${ITEMS[id].rarity}">${icon('item_' + id)} <span class="grow">${esc(ITEMS[id].name)}${q > 1 ? ' ×' + q : ''}${ITEMS[id].slot ? `<small>${esc(ITEMS[id].desc)}</small>` : ''}</span>${ITEMS[id].slot && st.char?.inventory[id] ? `<button class="btn alt sm" data-act="compare" data-arg="${id}">Comparar</button>` : ''}</div>`)
-  for (const s of rw.learned) lines.push(`<div class="reward">${icon(SPELLS[s].icon)} Nova magia: <b>${esc(SPELLS[s].name)}</b></div>`)
+  const c = st.char
+  for (const [id, q] of Object.entries(rw.items)) {
+    const it = ITEMS[id]
+    lines.push(`<div class="reward ${it.rarity}">${icon('item_' + id)} <span class="grow">${esc(it.name)}${q > 1 ? ' ×' + q : ''}${it.slot ? `<small>${esc(it.desc)}</small>` : ''}</span></div>`)
+    // peça nova: a mesma comparação da mochila, com Equipar / Guardar
+    if (it.slot && c && (c.inventory[id] ?? 0) > 0 && !st.kept.has(id) && c.equipment[it.slot] !== id) lines.push(diffHtml(c, id))
+  }
+  for (const s of rw.learned) lines.push(`<div class="reward">${icon(SPELLS[s].icon)} Nova habilidade: <b>${esc(SPELLS[s].name)}</b></div>`)
+  for (const id of rw.recipes ?? []) lines.push(`<div class="reward epico">${icon('item_' + id)} Receita nova na oficina: <b>${esc(ITEMS[id].name)}</b></div>`)
+  if (rw.goal === 'done' && rw.pista) lines.push(`<div class="reward raro">◆ Pista encontrada: a marca do sino em <b>${esc(REGIONS[rw.pista].name)}</b></div>`)
+  else if (rw.goal === 'failed') lines.push('<div class="reward">◆ A pista desta região ficou para a próxima: cumpra o objetivo do canto do tabuleiro.</div>')
+  if (rw.chapter === 'fundicao') lines.push('<div class="reward epico">As quatro pistas apontam para a <b>Fundição do Sino Partido</b>. O portão já leva até lá.</div>')
+  if (rw.chapter === 'fim') lines.push('<div class="reward epico">O Sino Partido caiu. Volte à vila: o sino da praça vai ser refundido.</div>')
   for (const r of rw.regions) lines.push(`<div class="reward">${icon('item_xp')} Liberado: <b>${esc(regionName(r))}</b></div>`)
   return lines.join('')
 }
@@ -1187,14 +1634,15 @@ function openResult(res: NonNullable<RoomState['result']>, region: RegionId | nu
   const host = !r || r.hostId === st.me
   const rw = res.rewards[st.me]
   const reg = REGIONS[region ?? 'cripta']
-  const partner = Object.entries(res.rewards).find(([pid]) => pid !== st.me)
+  const partners = Object.entries(res.rewards).filter(([pid]) => pid !== st.me)
+  const more = res.status === 'victory' && (res.stage ?? 1) < (res.stages ?? 1)
   let html = ''
   if (res.status === 'victory') {
-    html += `<h2>Vitória!</h2><p>${esc(reg.name)} está limpa por agora.</p>`
+    html += more ? `<h2>Encontro ${res.stage} de ${res.stages} vencido</h2><p>A Fundição continua. Entre os encontros a vida volta só em parte.</p>` : `<h2>Vitória!</h2><p>${esc(reg.name)} está limpa por agora.</p>`
     if (rw) html += rewardHtml(rw)
-    if (partner) html += `<p>${esc(partner[1].name)} recebeu as próprias recompensas (+${partner[1].xp} XP).</p>`
+    if (partners.length) html += `<h3>Grupo</h3>${partners.map(([, p]) => `<p>${esc(p.name)} recebeu as próprias recompensas: +${p.xp} XP, +${p.gold} de ouro${Object.keys(p.items).length ? ', ' + Object.entries(p.items).map(([id, q]) => ITEMS[id].name + (q > 1 ? ' ×' + q : '')).join(', ') : ''}.</p>`).join('')}`
     if (rw?.first && region === 'cripta' && st.char?.tutorial === 'odete') html += `<p>A patrulha da Cripta foi liberada: fica para depois. Agora a Lia quer te apresentar alguém na vila.</p>`
-    else if (rw?.first && region === 'cripta') html += `<p>Equipe o <b>Cajado do Sino</b> e prepare a <b>Lança de Gelo</b> no grimório.</p>`
+    else if (rw?.first && region === 'cripta' && st.char?.classe === 'mago') html += `<p>Prepare a <b>Lança de Gelo</b> no grimório.</p>`
     if (res.story && host && r) {
       html += `<h3>O sino da cripta</h3><p>O sino ainda vibra depois da luta. A escolha fica na sua campanha.</p>
         <div class="choice"><button data-act="story" data-arg="tocar"><b>Tocar o sino</b><small>Mais esqueletos nas patrulhas, +25% XP</small></button>
@@ -1213,10 +1661,13 @@ function openResult(res: NonNullable<RoomState['result']>, region: RegionId | nu
     // primeira caça: só o próximo passo do tutorial
     btns.push(res.status === 'victory' ? `<button class="btn big pulse" data-act="leave">Voltar à vila</button>` : `<button class="btn big pulse" data-act="next">Tentar novamente</button><button class="btn alt" data-act="leave">Voltar à vila</button>`)
   } else if (r && !(res.story && host)) {
-    btns.push(`<button class="btn big" data-act="leave">Voltar à vila</button>`)
-    if (host) btns.push(`<button class="btn" data-act="next">${res.status === 'victory' ? 'Caçar novamente' : 'Tentar de novo'}</button>`)
-    if (host && r.kind === 'solo' && unlockedPatrol(region ?? 'cripta') && res.status === 'victory') btns.push(`<button class="btn blue" data-act="patrol">Patrulhar</button>`)
-    if (!host) btns.push('<p>O anfitrião escolhe a próxima caçada.</p>')
+    if (more && host) btns.push(`<button class="btn big" data-act="next">Seguir para o encontro ${(res.stage ?? 1) + 1}</button>`)
+    btns.push(`<button class="btn ${more ? 'alt' : 'big'}" data-act="leave">Voltar à vila</button>`)
+    const retryStage = res.status === 'defeat' && !res.retreat && region === 'fundicao' && (res.stages ?? 1) > 1 && (res.stage ?? 1) > 1
+    if (host && !more) btns.push(`<button class="btn" data-act="next">${res.status === 'victory' ? 'Caçar novamente' : retryStage ? `Tentar de novo o encontro ${res.stage}` : 'Tentar de novo'}</button>`)
+    if (host && r.kind === 'solo' && unlockedPatrol(region ?? 'cripta') && res.status === 'victory' && !more) btns.push(`<button class="btn blue" data-act="patrol">Patrulhar</button>`)
+    if (!host) btns.push(`<button class="btn" data-act="coopReady">${r.ready[st.me] ? 'Pronto ✓ (toque para cancelar)' : 'Pronto para a próxima'}</button><p>O anfitrião começa quando todos marcarem Pronto.</p>`)
+    else if (r.kind === 'coop') { const w = (r.guests ?? []).filter((g) => !r.ready[g]); if (w.length) btns.push(`<p>Aguardando Pronto: ${w.map((g) => esc(r.names[g] ?? '?')).join(', ')}</p>`) }
   }
   if (!r) btns.push(`<button class="btn alt" data-act="close">Fechar</button>`)
   showModal(`<div class="sheet ${res.status}">${r ? '' : closeX}${html}<div class="btns">${btns.join('')}</div></div>`, 'result')
@@ -1249,13 +1700,14 @@ function renderChatPanel(focus = false) {
   const invite = r?.code ? `${location.origin}${location.pathname}?sala=${r.code}` : ''
   let head = ''
   if (!coop) {
-    head = `<p>${st.mode === 'village' ? 'Na vila você caça sozinho com a Lia ou em grupo.' : 'Na caçada solo, a Lia acompanha você e comenta a luta.'}</p>
-      ${st.coop ? `<h3>Jogar com um amigo</h3><p>No quadro de caçadas, escolha um destino e toque em <b>Caçar em grupo</b>. Cada um entra com a própria ficha; o segundo jogador ocupa a vaga da Lia.</p>
+    head = `<p>${st.mode === 'village' ? 'Na vila você escolhe a companhia antes de cada caçada: solo, a Lia (contratada) ou amigos.' : 'Caçada solo. Se a Lia veio junto, ela comenta a luta aqui.'}</p>
+      ${st.coop ? `<h3>Jogar com amigos</h3><p>No quadro de caçadas, escolha um destino e toque em <b>Em grupo</b>. Até 4 heróis, cada um com a própria ficha, itens e recompensas.</p>
       <div class="inrow" style="margin-top:10px"><input id="joinCode" maxlength="6" placeholder="Código da sala" autocapitalize="characters"><button class="btn alt" data-act="coopJoin">Entrar</button></div>`
-      : '<p>O cooperativo precisa do servidor (npm run dev). Esta prévia roda o jogo solo no navegador.</p>'}`
+      : '<p><span class="tag lock">só no servidor</span> O cooperativo precisa do servidor (npm run dev). Esta prévia roda o jogo solo no navegador.</p>'}`
   } else {
-    const members = [r.hostId, r.guestId].filter(Boolean).map((pid) => `${esc(r.names[pid!] ?? '?')}${pid === r.hostId ? ' (anfitrião)' : ''}${r.online[pid!] ? '' : ' · offline'}`).join(' · ')
-    head = `<div class="row"><div class="grow"><small>Sala privada · ${esc(REGIONS[r.region ?? 'cripta'].name)}</small><div class="code">${r.code}</div><small>${members}</small></div><button class="btn" data-act="copy">Copiar convite</button></div>
+    const ids = [r.hostId, ...(r.guests ?? [])]
+    const members = ids.map((pid) => { const u = r.battle.units.find((x) => x.owner === pid); return `${esc(r.names[pid] ?? '?')} (${esc(CLASSES[u?.cls ?? 'mago']?.name ?? '')})${pid === r.hostId ? ' · anfitrião' : r.ready[pid] ? ' · Pronto' : ''}${r.online[pid] ? '' : ' · offline'}` }).join(' · ')
+    head = `<div class="row"><div class="grow"><small>Sala privada · ${esc(REGIONS[r.region ?? 'cripta'].name)}${r.variant === 'desafio' ? ' · Desafio' : ''} · ${ids.length}/${MAX_PARTY}</small><div class="code">${r.code}</div><small>${members}</small></div><button class="btn" data-act="copy">Copiar convite</button></div>
       <p style="word-break:break-all;font-size:12px">${esc(invite)}</p>`
   }
   const msgs = (r?.chat ?? []).slice(-40).map((m) => `<div class="msg ${m.kind}${m.pid === st.me ? ' mine' : ''}">${m.kind === 'system' ? esc(m.text) : `<b>${esc(m.who)}:</b> ${esc(m.text)}`}</div>`).join('')
@@ -1287,7 +1739,7 @@ async function copyInvite() {
 function openName() {
   const c = st.char
   showModal(`<div class="sheet"><h2>Seu herói</h2><p>Você entra com a sua própria ficha. Quer dar outro nome a ele nesta sala?</p>
-    <div class="inrow"><input id="nameInput" maxlength="16" value="${esc(c?.name === 'Zarathos' && st.room?.guestId === st.me ? 'Zarathos II' : c?.name ?? '')}"><button class="btn" data-act="saveName">Salvar</button></div>
+    <div class="inrow"><input id="nameInput" maxlength="16" value="${esc(c?.name === 'Zarathos' && st.room?.guests?.includes(st.me) ? 'Zarathos II' : c?.name ?? '')}"><button class="btn" data-act="saveName">Salvar</button></div>
     <div class="btns"><button class="btn alt" data-act="close">Manter</button></div></div>`, 'name')
 }
 

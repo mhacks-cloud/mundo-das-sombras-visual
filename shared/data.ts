@@ -1,12 +1,17 @@
 // Dados de demonstração próprios, inspirados em github.com/mhacks-cloud/mundo-das-sombras
-// (classe Mago, "Tempestade Arcana", itens por espaço). Nada aqui lê saves reais.
-// O quadro de caças, os encontros e as recompensas leem TODOS destas mesmas tabelas.
+// (classes, "Tempestade Arcana", itens por espaço). Nada aqui lê saves reais.
+// O quadro de caças, os encontros, a oficina e as recompensas leem TODOS destas mesmas tabelas.
 import type { MapId } from './maps.ts'
 
 export type SpellId =
   | 'dardo' | 'tempestade' | 'barreira' | 'lanca_gelo'
+  | 'espadada' | 'erguer_escudo' | 'provocar'
+  | 'disparo' | 'tiro_perfurante' | 'passo_agil'
+  | 'luz' | 'cura' | 'selo'
+  | 'alavanca' | 'escudo_lia'
   | 'golpe' | 'corte' | 'mordida' | 'teia' | 'teia_mae' | 'rasante' | 'pancada' | 'flecha' | 'escudada' | 'eclipse'
-export type Effect = 'damage' | 'shield' | 'freeze' | 'web'
+  | 'jato_escoria' | 'badalo' | 'fagulha'
+export type Effect = 'damage' | 'shield' | 'freeze' | 'web' | 'heal' | 'taunt' | 'dash' | 'seal' | 'lever'
 
 export interface SpellDef {
   id: SpellId
@@ -14,23 +19,43 @@ export interface SpellDef {
   icon: string
   cost: number
   range: number
-  area: number // raio (Manhattan) da área; 0 = alvo único
-  target: 'enemy' | 'cell' | 'ally'
+  area: number // raio da área; 0 = alvo único
+  shape?: 'cross' | 'square' | 'line' // cruz (Manhattan, padrão), quadrado, ou linha reta a partir do herói
+  target: 'enemy' | 'cell' | 'ally' | 'self'
   effect: Effect
   power: number // multiplicador do ataque
   flat: number
+  pot?: number // quanto da Potência (Espírito) entra em cura e escudo
+  turns?: number // duração de escudo, provocação ou selo
   melee?: boolean
   basic?: boolean
+  free?: boolean // não gasta a ação do turno (Passo Ágil): uma vez por turno
   web?: number // turnos de teia aplicados
   verb: string
   desc: string
 }
 
 export const SPELLS: Record<SpellId, SpellDef> = {
+  // Mago
   dardo: { id: 'dardo', name: 'Dardo Arcano', icon: 'icon_dardo', cost: 0, range: 4, area: 0, target: 'enemy', effect: 'damage', power: 0.6, flat: 0, basic: true, verb: 'Atacar', desc: 'Ataque básico à distância. Não gasta mana.' },
   tempestade: { id: 'tempestade', name: 'Tempestade Arcana', icon: 'icon_tempestade', cost: 12, range: 6, area: 1, target: 'cell', effect: 'damage', power: 1, flat: 4, verb: 'Conjurar', desc: 'Raios caem numa cruz de 5 casas. Atinge só inimigos.' },
-  barreira: { id: 'barreira', name: 'Barreira Arcana', icon: 'icon_barreira', cost: 8, range: 3, area: 0, target: 'ally', effect: 'shield', power: 0, flat: 12, verb: 'Conjurar', desc: 'Escudo em você ou num aliado: absorve 12 de dano por 2 turnos.' },
+  barreira: { id: 'barreira', name: 'Barreira Arcana', icon: 'icon_barreira', cost: 8, range: 3, area: 0, target: 'ally', effect: 'shield', power: 0, flat: 12, pot: 1, turns: 2, verb: 'Conjurar', desc: 'Escudo em você ou num aliado: absorve 12 de dano por 2 turnos.' },
   lanca_gelo: { id: 'lanca_gelo', name: 'Lança de Gelo', icon: 'icon_lanca_gelo', cost: 10, range: 5, area: 0, target: 'enemy', effect: 'freeze', power: 0.9, flat: 0, verb: 'Conjurar', desc: 'Fere e congela o alvo: ele perde o próximo turno.' },
+  // Paladino
+  espadada: { id: 'espadada', name: 'Golpe de Espada', icon: 'icon_espadada', cost: 0, range: 1, area: 0, target: 'enemy', effect: 'damage', power: 1, flat: 1, melee: true, basic: true, verb: 'Atacar', desc: 'Ataque básico corpo a corpo. Não gasta fé.' },
+  erguer_escudo: { id: 'erguer_escudo', name: 'Erguer Escudo', icon: 'icon_erguer_escudo', cost: 6, range: 0, area: 0, target: 'self', effect: 'shield', power: 0.8, flat: 8, pot: 2, turns: 2, verb: 'Proteger', desc: 'O paladino ergue o escudo: absorve 8 + 80% do Ataque + 2×Potência de dano por 2 turnos.' },
+  provocar: { id: 'provocar', name: 'Provocar', icon: 'icon_provocar', cost: 5, range: 0, area: 2, target: 'self', effect: 'taunt', power: 0, flat: 0, turns: 2, verb: 'Provocar', desc: 'Inimigos a até 2 casas atacam só o paladino por 2 turnos. Chefe preparando um golpe resiste.' },
+  // Arqueiro
+  disparo: { id: 'disparo', name: 'Disparo', icon: 'icon_disparo', cost: 0, range: 5, area: 0, target: 'enemy', effect: 'damage', power: 0.9, flat: 0, basic: true, verb: 'Disparar', desc: 'Flecha à distância; precisa de linha de visão. Não gasta fôlego.' },
+  tiro_perfurante: { id: 'tiro_perfurante', name: 'Tiro Perfurante', icon: 'icon_tiro_perfurante', cost: 8, range: 5, area: 0, shape: 'line', target: 'cell', effect: 'damage', power: 1, flat: 2, verb: 'Disparar', desc: 'Atravessa uma fila reta de inimigos até um pilar. Cada inimigo depois do primeiro sofre 25% menos.' },
+  passo_agil: { id: 'passo_agil', name: 'Passo Ágil', icon: 'icon_passo_agil', cost: 4, range: 2, area: 0, target: 'cell', effect: 'dash', power: 0, flat: 0, free: true, verb: 'Saltar', desc: 'Salta até 2 casas, mesmo depois de atacar, sem perder a ação. Uma vez por turno.' },
+  // Clérigo
+  luz: { id: 'luz', name: 'Raio de Luz', icon: 'icon_luz', cost: 0, range: 3, area: 0, target: 'enemy', effect: 'damage', power: 1, flat: 0, basic: true, verb: 'Atacar', desc: 'Ataque básico de luz a até 3 casas. Mais forte de dentro do Selo.' },
+  cura: { id: 'cura', name: 'Cura', icon: 'icon_cura', cost: 8, range: 3, area: 0, target: 'ally', effect: 'heal', power: 0.6, flat: 8, pot: 2, verb: 'Curar', desc: 'Recupera vida de você ou de um aliado a até 3 casas.' },
+  selo: { id: 'selo', name: 'Selo de Vigília', icon: 'icon_selo', cost: 8, range: 3, area: 1, target: 'cell', effect: 'seal', power: 0, flat: 3, turns: 3, verb: 'Consagrar', desc: 'Consagra uma cruz de casas por 3 rodadas: aliados nela sofrem 30% menos dano e recuperam vida no turno; seu Raio de Luz ganha +2 lá dentro.' },
+  // ações de todos
+  alavanca: { id: 'alavanca', name: 'Operar alavanca', icon: 'icon_alavanca', cost: 0, range: 1, area: 0, target: 'cell', effect: 'lever', power: 0, flat: 0, verb: 'Operar', desc: 'Abre uma faixa segura antes da descarga e expõe o chefe da Fundição. Gasta a ação.' },
+  escudo_lia: { id: 'escudo_lia', name: 'Escudo da Lia', icon: 'icon_erguer_escudo', cost: 9, range: 1, area: 0, target: 'ally', effect: 'shield', power: 0, flat: 8, turns: 2, verb: 'Proteger', desc: '' },
   // ataques de aliados e criaturas
   golpe: { id: 'golpe', name: 'Golpe de Espada', icon: 'icon_dardo', cost: 0, range: 1, area: 0, target: 'enemy', effect: 'damage', power: 1, flat: 0, melee: true, basic: true, verb: 'Atacar', desc: '' },
   corte: { id: 'corte', name: 'Corte Enferrujado', icon: 'icon_dardo', cost: 0, range: 1, area: 0, target: 'enemy', effect: 'damage', power: 1, flat: 0, melee: true, basic: true, verb: 'Atacar', desc: '' },
@@ -42,23 +67,90 @@ export const SPELLS: Record<SpellId, SpellDef> = {
   flecha: { id: 'flecha', name: 'Flecha Espectral', icon: 'icon_dardo', cost: 0, range: 5, area: 0, target: 'enemy', effect: 'damage', power: 1, flat: 0, basic: true, verb: 'Atacar', desc: '' },
   escudada: { id: 'escudada', name: 'Escudada', icon: 'icon_dardo', cost: 0, range: 1, area: 0, target: 'enemy', effect: 'damage', power: 1, flat: 0, melee: true, basic: true, verb: 'Atacar', desc: '' },
   eclipse: { id: 'eclipse', name: 'Lâmina do Eclipse', icon: 'icon_dardo', cost: 0, range: 4, area: 1, target: 'cell', effect: 'damage', power: 0.9, flat: 0, basic: true, verb: 'Atacar', desc: '' },
+  jato_escoria: { id: 'jato_escoria', name: 'Jato de Escória', icon: 'icon_dardo', cost: 0, range: 1, area: 0, target: 'enemy', effect: 'damage', power: 1, flat: 0, melee: true, basic: true, verb: 'Atacar', desc: '' },
+  fagulha: { id: 'fagulha', name: 'Fagulha', icon: 'icon_dardo', cost: 0, range: 4, area: 0, target: 'enemy', effect: 'damage', power: 0.9, flat: 0, basic: true, verb: 'Atacar', desc: '' },
+  badalo: { id: 'badalo', name: 'Badalo', icon: 'icon_dardo', cost: 0, range: 1, area: 0, target: 'enemy', effect: 'damage', power: 1, flat: 0, melee: true, basic: true, verb: 'Atacar', desc: '' },
 }
 export const MAGE_SPELLS: SpellId[] = ['tempestade', 'barreira', 'lanca_gelo']
 export const PREPARED_SLOTS = 2
 export const CHARGE_POWER = 1.4 // investida do Golem de Escória
+export const RING_POWER = 1.2 // Badalada do Sino Partido
 export const WEB_PENALTY = 2 // movimento perdido enquanto preso na teia
 export const GUARD_FACTOR = 0.5 // arqueiro colado numa sentinela sofre metade do dano
+export const SEAL_FACTOR = 0.7 // aliado dentro do Selo de Vigília
+export const LIA_PRICE = 120 // contratação da Lia (uma vez por herói)
 
 // ------------------------------------------------------------------ classes
-export type Classe = 'mago'
+export type Classe = 'mago' | 'paladino' | 'arqueiro' | 'clerigo'
+export const CLASS_ORDER: Classe[] = ['mago', 'paladino', 'arqueiro', 'clerigo']
 export type Look = 'violeta' | 'azul' | 'verde'
-export const CLASSES: Record<Classe, { name: string; desc: string; spells: SpellId[]; basic: SpellId }> = {
-  mago: { name: 'Mago', desc: 'Raios em área, escudos e gelo. Frágil de perto, decisivo à distância.', spells: MAGE_SPELLS, basic: 'dardo' },
+export interface ClassDef {
+  name: string
+  role: string
+  desc: string
+  pitch: string // frase da criação: ajuda a escolher
+  basic: SpellId
+  spells: SpellId[] // em ordem de desbloqueio
+  start: SpellId[] // aprendidas ao criar
+  res: string // nome do recurso (mana, fé, fôlego, graça)
+  sprite: string // folha base (as aparências trocam a cor da roupa)
+  base: { hp: number; mp: number; atk: number; def: number; mov: number }
+  grow: { hp: number; mp: number; atk: number }
+  equipment: { arma: string; armadura: string }
+  patrol: string // regra da patrulha, em uma frase
 }
-export const LOOKS: Record<Look, { name: string; sprite: string; portrait: string }> = {
-  violeta: { name: 'Violeta', sprite: 'mage', portrait: 'portrait' },
-  azul: { name: 'Azul', sprite: 'mage_guest', portrait: 'portrait_azul' },
-  verde: { name: 'Verde', sprite: 'mage_verde', portrait: 'portrait_verde' },
+export const CLASSES: Record<Classe, ClassDef> = {
+  mago: {
+    name: 'Mago', role: 'Controle à distância', desc: 'Raios em área, escudos e gelo. Frágil de perto, decisivo à distância.',
+    pitch: 'Fica atrás da linha e decide a luta com raios em área quando os inimigos se juntam.',
+    basic: 'dardo', spells: MAGE_SPELLS, start: ['tempestade', 'barreira'], res: 'Mana', sprite: 'mage',
+    base: { hp: 16, mp: 18, atk: 5, def: 2, mov: 3 }, grow: { hp: 4, mp: 2, atk: 1 },
+    equipment: { arma: 'cajado_aprendiz', armadura: 'tunica_arcana' },
+    patrol: 'Tempestade quando dois inimigos cabem na cruz; senão, Dardo no alvo mais fraco, de longe.',
+  },
+  paladino: {
+    name: 'Paladino', role: 'Linha de frente', desc: 'Espada, escudo e provocação. Segura os inimigos longe dos aliados.',
+    pitch: 'Vai na frente, aguenta a pancada e obriga os inimigos próximos a atacá-lo.',
+    basic: 'espadada', spells: ['erguer_escudo', 'provocar'], start: ['erguer_escudo', 'provocar'], res: 'Fé', sprite: 'paladin',
+    base: { hp: 24, mp: 12, atk: 5, def: 3, mov: 3 }, grow: { hp: 6, mp: 1, atk: 1 },
+    equipment: { arma: 'espada_curta', armadura: 'cota_malha' },
+    patrol: 'Avança até o inimigo mais próximo; ergue o escudo cercado ou ferido; provoca quando há aliado em perigo.',
+  },
+  arqueiro: {
+    name: 'Arqueiro', role: 'Atirador', desc: 'Flechas de longe, tiros que atravessam filas e saltos curtos.',
+    pitch: 'Mantém distância, procura a linha de visão e atravessa filas de inimigos com uma flecha.',
+    basic: 'disparo', spells: ['tiro_perfurante', 'passo_agil'], start: ['tiro_perfurante', 'passo_agil'], res: 'Fôlego', sprite: 'ranger',
+    base: { hp: 18, mp: 14, atk: 6, def: 2, mov: 3 }, grow: { hp: 4, mp: 1, atk: 1 },
+    equipment: { arma: 'arco_curto', armadura: 'gibao_couro' },
+    patrol: 'Tiro Perfurante quando dois inimigos ficam em linha; senão, Disparo; salta para longe de quem chegar perto.',
+  },
+  clerigo: {
+    name: 'Clérigo', role: 'Suporte', desc: 'Luz que fere, cura e um selo que protege uma posição.',
+    pitch: 'Cura a si e aos aliados, consagra uma posição e ataca com luz de dentro dela.',
+    basic: 'luz', spells: ['cura', 'selo'], start: ['cura', 'selo'], res: 'Graça', sprite: 'cleric',
+    base: { hp: 20, mp: 20, atk: 4, def: 2, mov: 3 }, grow: { hp: 5, mp: 2, atk: 1 },
+    equipment: { arma: 'maca_bento', armadura: 'veste_clerigo' },
+    patrol: 'Cura quem estiver abaixo da metade; consagra o Selo onde está; senão, Raio de Luz no alvo mais fraco.',
+  },
+}
+export const LOOKS: Record<Look, { name: string }> = {
+  violeta: { name: 'Violeta' },
+  azul: { name: 'Azul' },
+  verde: { name: 'Verde' },
+}
+// folha de sprite e retrato de cada classe e aparência (o mago violeta é o Zarathos aprovado)
+export function spriteOf(classe: Classe | undefined, look: Look | undefined): string {
+  const base = CLASSES[classe ?? 'mago']?.sprite ?? 'mage'
+  const l = look ?? 'violeta'
+  if (base === 'mage') return l === 'violeta' ? 'mage' : l === 'azul' ? 'mage_guest' : 'mage_verde'
+  return l === 'violeta' ? base : base + '_' + l
+}
+export function portraitOf(classe: Classe | undefined, look: Look | undefined): string {
+  const s = spriteOf(classe, look)
+  if (s === 'mage') return 'portrait'
+  if (s === 'mage_guest') return 'portrait_azul'
+  if (s === 'mage_verde') return 'portrait_verde'
+  return 'portrait_' + s
 }
 
 // ------------------------------------------------------------------ itens
@@ -70,12 +162,14 @@ export interface ItemDef {
   name: string
   slot: Slot | null
   kind: 'equip' | 'potion' | 'material'
+  classes?: Classe[] // armas: só a classe certa equipa
   atk?: number
   def?: number
   hp?: number
   mp?: number
   webResist?: number // reduz a penalidade de movimento das teias
-  ringMana?: number // mana recuperada no primeiro ataque que acerta em cada encontro
+  ringMana?: number // recurso recuperado no primeiro ataque que acerta em cada encontro
+  allyGuard?: number // escudo ao terminar o movimento ao lado de um aliado
   heal?: number
   mana?: number
   price: number // preço de compra na banca; a venda paga metade
@@ -83,14 +177,38 @@ export interface ItemDef {
   rarity: 'comum' | 'raro' | 'epico'
   desc: string
 }
+const W = (id: string, name: string, cls: Classe, atk: number, price: number, rarity: ItemDef['rarity'], desc: string, extra: Partial<ItemDef> = {}): ItemDef =>
+  ({ id, name, slot: 'arma', kind: 'equip', classes: [cls], atk, price, rarity, desc, ...extra })
 export const ITEMS: Record<string, ItemDef> = {
-  // armas
-  cajado_aprendiz: { id: 'cajado_aprendiz', name: 'Cajado de Aprendiz', slot: 'arma', kind: 'equip', atk: 2, price: 40, shop: true, rarity: 'comum', desc: '+2 Ataque' },
-  cajado_carvalho: { id: 'cajado_carvalho', name: 'Cajado de Carvalho', slot: 'arma', kind: 'equip', atk: 4, price: 180, shop: true, rarity: 'comum', desc: '+4 Ataque' },
-  cajado_sino: { id: 'cajado_sino', name: 'Cajado do Sino', slot: 'arma', kind: 'equip', atk: 6, price: 400, rarity: 'epico', desc: '+6 Ataque. Forjado com o bronze do sino da cripta.' },
-  cajado_vigia: { id: 'cajado_vigia', name: 'Cajado da Vigília', slot: 'arma', kind: 'equip', atk: 9, mp: 4, price: 900, rarity: 'epico', desc: '+9 Ataque, +4 Mana. Ainda guarda a luz da última vigília.' },
+  // armas do mago
+  cajado_aprendiz: W('cajado_aprendiz', 'Cajado de Aprendiz', 'mago', 2, 40, 'comum', '+2 Ataque', { shop: true }),
+  cajado_carvalho: W('cajado_carvalho', 'Cajado de Carvalho', 'mago', 4, 180, 'comum', '+4 Ataque', { shop: true }),
+  cajado_costela: W('cajado_costela', 'Cajado de Costelas', 'mago', 5, 240, 'raro', '+5 Ataque, +4 Mana. Ossos da Cripta amarrados com seda do Breu.', { mp: 4 }),
+  cajado_sino: W('cajado_sino', 'Cajado do Sino', 'mago', 6, 400, 'epico', '+6 Ataque. Forjado com o bronze do sino da cripta.'),
+  cajado_vigia: W('cajado_vigia', 'Cajado da Vigília', 'mago', 9, 900, 'epico', '+9 Ataque, +4 Mana. Ainda guarda a luz da última vigília.', { mp: 4 }),
+  // armas do paladino
+  espada_curta: W('espada_curta', 'Espada Curta', 'paladino', 2, 40, 'comum', '+2 Ataque', { shop: true }),
+  espada_longa: W('espada_longa', 'Espada Longa', 'paladino', 4, 180, 'comum', '+4 Ataque', { shop: true }),
+  espada_runica: W('espada_runica', 'Espada Rúnica', 'paladino', 5, 240, 'raro', '+5 Ataque, +1 Defesa. Gravada com as runas de um crânio da Cripta.', { def: 1 }),
+  espada_sino: W('espada_sino', 'Espada do Sino', 'paladino', 6, 400, 'epico', '+6 Ataque. O bronze do sino virou gume.'),
+  espada_vigilia: W('espada_vigilia', 'Espada da Vigília', 'paladino', 9, 900, 'epico', '+9 Ataque, +6 Vida.', { hp: 6 }),
+  // armas do arqueiro
+  arco_curto: W('arco_curto', 'Arco Curto', 'arqueiro', 2, 40, 'comum', '+2 Ataque', { shop: true }),
+  arco_longo: W('arco_longo', 'Arco Longo', 'arqueiro', 4, 180, 'comum', '+4 Ataque', { shop: true }),
+  arco_seda: W('arco_seda', 'Arco de Seda', 'arqueiro', 5, 240, 'raro', '+5 Ataque, +2 Fôlego. Corda de seda do Breu, braços de costela da Cripta.', { mp: 2 }),
+  arco_sino: W('arco_sino', 'Arco do Sino', 'arqueiro', 6, 400, 'epico', '+6 Ataque. As pontas das flechas tilintam como o sino.'),
+  arco_vigilia: W('arco_vigilia', 'Arco da Vigília', 'arqueiro', 9, 900, 'epico', '+9 Ataque, +2 Fôlego.', { mp: 2 }),
+  // armas (focos) do clérigo
+  maca_bento: W('maca_bento', 'Maça Benta', 'clerigo', 2, 40, 'comum', '+2 Ataque', { shop: true }),
+  maca_ferro: W('maca_ferro', 'Maça de Ferro', 'clerigo', 4, 180, 'comum', '+4 Ataque', { shop: true }),
+  relicario_osso: W('relicario_osso', 'Relicário de Osso', 'clerigo', 5, 240, 'raro', '+5 Ataque, +4 Graça. Um foco feito de costelas e pele do Breu.', { mp: 4 }),
+  maca_sino: W('maca_sino', 'Maça do Sino', 'clerigo', 6, 400, 'epico', '+6 Ataque. Bate como um badalo.'),
+  maca_vigilia: W('maca_vigilia', 'Maça da Vigília', 'clerigo', 9, 900, 'epico', '+9 Ataque, +4 Graça.', { mp: 4 }),
   // armaduras
   tunica_arcana: { id: 'tunica_arcana', name: 'Túnica Arcana', slot: 'armadura', kind: 'equip', def: 1, price: 30, shop: true, rarity: 'comum', desc: '+1 Defesa' },
+  cota_malha: { id: 'cota_malha', name: 'Cota de Malha', slot: 'armadura', kind: 'equip', def: 2, price: 60, shop: true, rarity: 'comum', desc: '+2 Defesa' },
+  gibao_couro: { id: 'gibao_couro', name: 'Gibão de Couro', slot: 'armadura', kind: 'equip', def: 1, hp: 2, price: 40, shop: true, rarity: 'comum', desc: '+1 Defesa, +2 Vida' },
+  veste_clerigo: { id: 'veste_clerigo', name: 'Veste de Clérigo', slot: 'armadura', kind: 'equip', def: 1, mp: 2, price: 40, shop: true, rarity: 'comum', desc: '+1 Defesa, +2 Graça' },
   manto_viajante: { id: 'manto_viajante', name: 'Manto de Viajante', slot: 'armadura', kind: 'equip', def: 2, hp: 4, price: 150, shop: true, rarity: 'comum', desc: '+2 Defesa, +4 Vida' },
   manto_ossos: { id: 'manto_ossos', name: 'Manto de Ossos', slot: 'armadura', kind: 'equip', def: 3, price: 260, rarity: 'raro', desc: '+3 Defesa' },
   couraca_escoria: { id: 'couraca_escoria', name: 'Couraça de Escória', slot: 'armadura', kind: 'equip', def: 5, hp: 8, price: 520, rarity: 'epico', desc: '+5 Defesa, +8 Vida. Pesada e ainda morna.' },
@@ -98,14 +216,18 @@ export const ITEMS: Record<string, ItemDef> = {
   botas_couro: { id: 'botas_couro', name: 'Botas de Couro', slot: 'botas', kind: 'equip', def: 1, price: 70, shop: true, rarity: 'comum', desc: '+1 Defesa' },
   botas_batedor: { id: 'botas_batedor', name: 'Botas do Batedor', slot: 'botas', kind: 'equip', def: 1, hp: 4, webResist: 1, price: 300, rarity: 'raro', desc: '+1 Defesa, +4 Vida. Na teia você perde só 1 de movimento (em vez de 2).' },
   // acessórios
-  anel_cobre: { id: 'anel_cobre', name: 'Anel de Cobre', slot: 'acessorio', kind: 'equip', mp: 4, price: 90, shop: true, rarity: 'comum', desc: '+4 Mana' },
+  anel_cobre: { id: 'anel_cobre', name: 'Anel de Cobre', slot: 'acessorio', kind: 'equip', mp: 4, price: 90, shop: true, rarity: 'comum', desc: '+4 Mana, Fé, Fôlego ou Graça' },
   talisma_musgo: { id: 'talisma_musgo', name: 'Talismã de Musgo', slot: 'acessorio', kind: 'equip', hp: 8, def: 1, price: 260, rarity: 'raro', desc: '+8 Vida, +1 Defesa. Musgo do Breu que não seca.' },
   amuleto_brasa: { id: 'amuleto_brasa', name: 'Amuleto de Brasa', slot: 'acessorio', kind: 'equip', atk: 3, price: 380, rarity: 'raro', desc: '+3 Ataque. Uma brasa da mina presa em vidro.' },
-  anel_vigilia: { id: 'anel_vigilia', name: 'Anel da Vigília', slot: 'acessorio', kind: 'equip', mp: 2, ringMana: 8, price: 700, rarity: 'epico', desc: '+2 Mana. Recupera 8 de mana no primeiro ataque que acerta em cada encontro.' },
+  anel_vigilia: { id: 'anel_vigilia', name: 'Anel da Vigília', slot: 'acessorio', kind: 'equip', mp: 2, ringMana: 8, price: 700, rarity: 'epico', desc: '+2 de recurso. Recupera 8 no primeiro ataque que acerta em cada encontro.' },
+  amuleto_tecelao: { id: 'amuleto_tecelao', name: 'Amuleto Tecelão', slot: 'acessorio', kind: 'equip', hp: 4, webResist: 2, price: 280, rarity: 'raro', desc: '+4 Vida. A teia não prende você: anda o movimento inteiro mesmo enredado.' },
+  broche_escolta: { id: 'broche_escolta', name: 'Broche de Escolta', slot: 'acessorio', kind: 'equip', def: 1, allyGuard: 6, price: 320, rarity: 'raro', desc: '+1 Defesa. Termine o movimento ao lado de um aliado e ganhe um escudo de 6.' },
+  badalo_partido: { id: 'badalo_partido', name: 'Badalo Partido', slot: 'acessorio', kind: 'equip', atk: 3, hp: 8, def: 1, price: 900, rarity: 'epico', desc: '+3 Ataque, +8 Vida, +1 Defesa. O badalo que fez o sino tocar sozinho.' },
+  insignia_fundicao: { id: 'insignia_fundicao', name: 'Insígnia da Fundição', slot: 'acessorio', kind: 'equip', def: 2, hp: 6, allyGuard: 10, price: 900, rarity: 'epico', desc: '+2 Defesa, +6 Vida. Ao lado de um aliado depois de andar: escudo de 10. Prêmio do Desafio da Fundição.' },
   // poções
   pocao_vida: { id: 'pocao_vida', name: 'Poção de Vida', slot: null, kind: 'potion', heal: 24, price: 20, shop: true, rarity: 'comum', desc: 'Recupera 24 de vida em combate (gasta a ação do turno).' },
-  pocao_mana: { id: 'pocao_mana', name: 'Poção de Mana', slot: null, kind: 'potion', mana: 16, price: 25, shop: true, rarity: 'comum', desc: 'Recupera 16 de mana em combate (gasta a ação do turno).' },
-  // materiais (vendem na banca)
+  pocao_mana: { id: 'pocao_mana', name: 'Poção de Mana', slot: null, kind: 'potion', mana: 16, price: 25, shop: true, rarity: 'comum', desc: 'Recupera 16 de mana, fé, fôlego ou graça em combate (gasta a ação).' },
+  // materiais (vendem na banca e alimentam a oficina)
   costela_antiga: { id: 'costela_antiga', name: 'Costela Antiga', slot: null, kind: 'material', price: 8, rarity: 'comum', desc: 'Material. Vende por 4 de ouro.' },
   cranio_runico: { id: 'cranio_runico', name: 'Crânio Rúnico', slot: null, kind: 'material', price: 60, rarity: 'raro', desc: 'Material raro. Vende por 30 de ouro.' },
   pele_lobo: { id: 'pele_lobo', name: 'Pele de Lobo', slot: null, kind: 'material', price: 12, rarity: 'comum', desc: 'Material. Vende por 6 de ouro.' },
@@ -114,12 +236,15 @@ export const ITEMS: Record<string, ItemDef> = {
   fragmento_escoria: { id: 'fragmento_escoria', name: 'Fragmento de Escória', slot: null, kind: 'material', price: 30, rarity: 'comum', desc: 'Material. Vende por 15 de ouro.' },
   cinza_espectral: { id: 'cinza_espectral', name: 'Cinza Espectral', slot: null, kind: 'material', price: 28, rarity: 'comum', desc: 'Material. Vende por 14 de ouro.' },
   lasca_eclipse: { id: 'lasca_eclipse', name: 'Lasca do Eclipse', slot: null, kind: 'material', price: 90, rarity: 'raro', desc: 'Material raro. Vende por 45 de ouro.' },
+  bronze_partido: { id: 'bronze_partido', name: 'Bronze Partido', slot: null, kind: 'material', price: 70, rarity: 'raro', desc: 'Material da Fundição. Vende por 35 de ouro.' },
+  brasa_viva: { id: 'brasa_viva', name: 'Brasa Viva', slot: null, kind: 'material', price: 34, rarity: 'comum', desc: 'Material da Fundição. Vende por 17 de ouro.' },
 }
 export const SHOP_ITEMS = Object.values(ITEMS).filter((i) => i.shop).map((i) => i.id)
 export const sellPrice = (id: string) => Math.floor((ITEMS[id]?.price ?? 0) / 2)
+export const canEquip = (classe: Classe, id: string) => { const it = ITEMS[id]; return !!it?.slot && (!it.classes || it.classes.includes(classe)) }
 
 // ------------------------------------------------------------------ criaturas
-export type Behavior = 'melee' | 'flank' | 'web' | 'brood' | 'flyer' | 'charger' | 'guard' | 'archer' | 'warden'
+export type Behavior = 'melee' | 'flank' | 'web' | 'brood' | 'flyer' | 'charger' | 'guard' | 'archer' | 'warden' | 'slag' | 'spark' | 'bell'
 export interface Drop { item: string; chance: number; qty?: number }
 export interface EnemyDef {
   id: string
@@ -135,25 +260,38 @@ export interface EnemyDef {
   behavior: Behavior
   fly?: boolean
   boss?: boolean
+  fireproof?: boolean // não sofre com a descarga da Fundição
   hint: string
   drops: Drop[]
 }
 export const ENEMIES: Record<string, EnemyDef> = {
-  esqueleto: { id: 'esqueleto', name: 'Esqueleto Guerreiro', sprite: 'skeleton', hp: 34, atk: 9, def: 2, mov: 3, xp: 40, gold: 6, attack: 'corte', behavior: 'melee', hint: 'Avança em fila pela ponte. Segure a passagem e use a Tempestade quando estiverem juntos.', drops: [{ item: 'costela_antiga', chance: 0.4 }, { item: 'cranio_runico', chance: 0.05 }, { item: 'manto_ossos', chance: 0.04 }] },
+  esqueleto: { id: 'esqueleto', name: 'Esqueleto Guerreiro', sprite: 'skeleton', hp: 34, atk: 9, def: 2, mov: 3, xp: 40, gold: 6, attack: 'corte', behavior: 'melee', hint: 'Avança em fila pela ponte. Segure a passagem e acerte de longe quando estiverem juntos.', drops: [{ item: 'costela_antiga', chance: 0.4 }, { item: 'cranio_runico', chance: 0.05 }, { item: 'manto_ossos', chance: 0.04 }] },
   lobo: { id: 'lobo', name: 'Lobo do Breu', sprite: 'wolf', hp: 30, atk: 10, def: 1, mov: 4, xp: 45, gold: 7, attack: 'mordida', behavior: 'flank', hint: 'Rápido. Os lobos se dividem pelas duas rotas do tronco para cercar você.', drops: [{ item: 'pele_lobo', chance: 0.45 }] },
   aranha: { id: 'aranha', name: 'Aranha Tecelã', sprite: 'spider', hp: 24, atk: 8, def: 1, mov: 3, xp: 40, gold: 6, attack: 'teia', behavior: 'web', hint: 'Atira teia de longe: preso, você perde 2 de movimento por 2 turnos.', drops: [{ item: 'seda_aranha', chance: 0.45 }] },
   aranha_mae: { id: 'aranha_mae', name: 'Aranha-Mãe', sprite: 'spider_mother', hp: 62, atk: 11, def: 2, mov: 3, xp: 120, gold: 26, attack: 'teia_mae', behavior: 'brood', boss: true, hint: 'Lança uma rede em cruz que prende quem estiver junto. Afaste-se do grupo.', drops: [{ item: 'botas_batedor', chance: 0.35 }, { item: 'seda_aranha', chance: 1, qty: 2 }] },
-  morcego: { id: 'morcego', name: 'Morcego de Fuligem', sprite: 'bat', hp: 30, atk: 13, def: 1, mov: 5, xp: 35, gold: 5, attack: 'rasante', behavior: 'flyer', fly: true, hint: 'Voa por cima dos vagonetes: os corredores não o seguram.', drops: [{ item: 'asa_morcego', chance: 0.4 }] },
-  golem: { id: 'golem', name: 'Golem de Escória', sprite: 'golem', hp: 120, atk: 19, def: 5, mov: 2, xp: 150, gold: 32, attack: 'pancada', behavior: 'charger', boss: true, hint: 'Marca uma linha vermelha e investe no turno seguinte. Saia da linha — ou congele-o.', drops: [{ item: 'couraca_escoria', chance: 0.35 }, { item: 'fragmento_escoria', chance: 0.8 }] },
+  morcego: { id: 'morcego', name: 'Morcego de Fuligem', sprite: 'bat', hp: 30, atk: 13, def: 1, mov: 5, xp: 45, gold: 5, attack: 'rasante', behavior: 'flyer', fly: true, hint: 'Voa por cima dos vagonetes: os corredores não o seguram.', drops: [{ item: 'asa_morcego', chance: 0.4 }] },
+  golem: { id: 'golem', name: 'Golem de Escória', sprite: 'golem', hp: 120, atk: 19, def: 5, mov: 2, xp: 175, gold: 32, attack: 'pancada', behavior: 'charger', boss: true, hint: 'Marca uma linha vermelha e investe no turno seguinte. Saia da linha — ou congele-o.', drops: [{ item: 'couraca_escoria', chance: 0.35 }, { item: 'fragmento_escoria', chance: 0.8 }] },
   sentinela: { id: 'sentinela', name: 'Sentinela de Pedra', sprite: 'sentinel', hp: 56, atk: 12, def: 5, mov: 3, xp: 70, gold: 12, attack: 'escudada', behavior: 'guard', hint: 'Fica colada num arqueiro: arqueiro protegido sofre metade do dano.', drops: [{ item: 'fragmento_escoria', chance: 0.25 }] },
-  arqueiro: { id: 'arqueiro', name: 'Arqueiro Espectral', sprite: 'archer', hp: 32, atk: 13, def: 1, mov: 3, xp: 60, gold: 10, attack: 'flecha', behavior: 'archer', hint: 'Atira de longe, mas precisa de linha de visão: os pilares bloqueiam as flechas (e as suas magias).', drops: [{ item: 'cinza_espectral', chance: 0.4 }] },
+  arqueiro: { id: 'arqueiro', name: 'Arqueiro Espectral', sprite: 'archer', hp: 32, atk: 13, def: 1, mov: 3, xp: 60, gold: 10, attack: 'flecha', behavior: 'archer', hint: 'Atira de longe, mas precisa de linha de visão: os pilares bloqueiam as flechas (e os seus disparos).', drops: [{ item: 'cinza_espectral', chance: 0.4 }] },
   vigia: { id: 'vigia', name: 'Vigia do Eclipse', sprite: 'warden', hp: 118, atk: 16, def: 3, mov: 3, xp: 220, gold: 48, attack: 'eclipse', behavior: 'warden', boss: true, hint: 'Corta em cruz a até 4 casas, se enxergar o alvo. Use os pilares para quebrar a mira.', drops: [{ item: 'anel_vigilia', chance: 0.35 }, { item: 'lasca_eclipse', chance: 0.6 }] },
+  escoria_viva: { id: 'escoria_viva', name: 'Escória Viva', sprite: 'slag', hp: 58, atk: 17, def: 4, mov: 3, xp: 90, gold: 14, attack: 'jato_escoria', behavior: 'slag', fireproof: true, hint: 'Metal derretido que anda. Não sofre com a descarga do piso: luta em cima dele sem medo.', drops: [{ item: 'brasa_viva', chance: 0.45 }] },
+  fagulha: { id: 'fagulha', name: 'Fagulha de Bronze', sprite: 'spark_imp', hp: 40, atk: 17, def: 2, mov: 4, xp: 80, gold: 12, attack: 'fagulha', behavior: 'spark', fly: true, hint: 'Voa e atira faíscas de longe. Frágil: derrube primeiro.', drops: [{ item: 'brasa_viva', chance: 0.35 }, { item: 'bronze_partido', chance: 0.12 }] },
+  sino_partido: { id: 'sino_partido', name: 'O Sino Partido', sprite: 'bell_golem', hp: 260, atk: 22, def: 5, mov: 2, xp: 420, gold: 90, attack: 'badalo', behavior: 'bell', boss: true, fireproof: true, hint: 'Couraça de bronze: só sofre dano cheio exposto pela alavanca. Prepara a Badalada (marca as casas em volta) e resiste à provocação enquanto prepara.', drops: [{ item: 'bronze_partido', chance: 1, qty: 2 }, { item: 'lasca_eclipse', chance: 0.4 }] },
 }
 
-export const LIA = { name: 'Lia', sprite: 'warrior', hp: 60, atk: 12, def: 4, mov: 3, attack: 'golpe' as SpellId }
+// Lia acompanha o nível do herói (no nível 9 ela é a mesma Lia de antes: 60 de vida, 13 de ataque, 4 de defesa)
+export const LIA = { name: 'Lia', sprite: 'warrior', attack: 'golpe' as SpellId }
+export const liaStats = (level: number) => ({ hp: 24 + 4 * level, atk: 4 + level, def: 2 + Math.floor(level / 4), mov: 3, mp: 9 })
 
 // ------------------------------------------------------------------ regiões
 export type RegionId = Exclude<MapId, 'vila'>
+export interface FirstClear {
+  items: Record<string, number>
+  classItems?: Partial<Record<Classe, Record<string, number>>>
+  learn?: Partial<Record<Classe, SpellId[]>>
+  recipes?: string[]
+  gold: number
+}
 export interface RegionDef {
   id: RegionId
   name: string
@@ -163,41 +301,59 @@ export interface RegionDef {
   map: MapId
   next: RegionId | null
   creatures: string[] // ids de ENEMIES que aparecem
-  firstClear: { items: Record<string, number>; learn: SpellId[]; gold: number }
+  firstClear: FirstClear
+  stages?: number // encontros em sequência (Fundição: dois curtos e o chefe)
+  goal: string // objetivo do capítulo nesta região (a pista da marca do sino)
 }
 export const REGIONS: Record<RegionId, RegionDef> = {
   cripta: {
     id: 'cripta', name: 'Cripta do Sino', levels: [9, 11], map: 'cripta', next: 'bosque',
     discover: 'Aberta desde o início.',
-    blurb: 'A sala do sino, com o canal e a ponte de tábuas. A Lia segura a passagem enquanto você conjura.',
+    blurb: 'A sala do sino, com o canal e a ponte de tábuas. Quem atravessa a ponte escolhe onde a luta acontece.',
     creatures: ['esqueleto'],
-    firstClear: { items: { cajado_sino: 1 }, learn: ['lanca_gelo'], gold: 30 }, // 30 de ouro: dá para a primeira poção da Odete
+    // 30 de ouro: dá para a primeira poção da Odete
+    firstClear: { items: {}, classItems: { mago: { cajado_sino: 1 }, paladino: { espada_sino: 1 }, arqueiro: { arco_sino: 1 }, clerigo: { maca_sino: 1 } }, learn: { mago: ['lanca_gelo'] }, gold: 30 },
+    goal: 'Chegue até o sino da Cripta e veja a marca no bronze',
   },
   bosque: {
     id: 'bosque', name: 'Bosque do Breu', levels: [12, 14], map: 'bosque', next: 'mina',
     discover: 'Revelado pela primeira vitória manual na Cripta do Sino.',
     blurb: 'Clareira entre árvores com um tronco caído no meio. Duas rotas contornam o tronco.',
     creatures: ['lobo', 'aranha', 'aranha_mae'],
-    firstClear: { items: { talisma_musgo: 1 }, learn: [], gold: 40 },
+    firstClear: { items: { talisma_musgo: 1 }, gold: 40 },
+    goal: 'Abra caminho pelas teias até o casulo marcado no fundo da clareira',
   },
   mina: {
     id: 'mina', name: 'Mina das Cinzas', levels: [15, 18], map: 'mina', next: 'ruinas',
     discover: 'Revelada pela primeira vitória manual no Bosque do Breu.',
     blurb: 'Trilhos e vagonetes formam corredores estreitos. Bom para investidas — as do golem também.',
     creatures: ['morcego', 'golem'],
-    firstClear: { items: { amuleto_brasa: 1 }, learn: [], gold: 60 },
+    firstClear: { items: { amuleto_brasa: 1 }, gold: 60 },
+    goal: 'Vença sem ser atingido pela investida do golem',
   },
   ruinas: {
     id: 'ruinas', name: 'Ruínas da Vigília', levels: [19, 22], map: 'ruinas', next: null,
     discover: 'Reveladas pela primeira vitória manual na Mina das Cinzas.',
     blurb: 'Pátio de pilares partidos. Cada pilar corta a linha de visão: escolha o lado por onde contornar.',
     creatures: ['sentinela', 'arqueiro', 'vigia'],
-    firstClear: { items: { cajado_vigia: 1 }, learn: [], gold: 90 },
+    firstClear: { items: {}, classItems: { mago: { cajado_vigia: 1 }, paladino: { espada_vigilia: 1 }, arqueiro: { arco_vigilia: 1 }, clerigo: { maca_vigilia: 1 } }, gold: 90 },
+    goal: 'Use os pilares: vença sem ser atingido pela Lâmina do Eclipse',
+  },
+  fundicao: {
+    id: 'fundicao', name: 'Fundição do Sino Partido', levels: [23, 30], map: 'fundicao', next: null, stages: 3,
+    discover: 'Revelada quando a oficina descobre de onde vem a marca do sino.',
+    blurb: 'Pisos de fundição acendem uma rodada antes da descarga. Saia da área ou opere uma alavanca para abrir uma faixa segura. Dois encontros curtos e o chefe.',
+    creatures: ['escoria_viva', 'fagulha', 'sino_partido'],
+    firstClear: { items: { bronze_partido: 2 }, recipes: ['badalo_partido'], gold: 150 },
+    goal: 'Derrote o Sino Partido',
   },
 }
-export const REGION_ORDER: RegionId[] = ['cripta', 'bosque', 'mina', 'ruinas']
+export const REGION_ORDER: RegionId[] = ['cripta', 'bosque', 'mina', 'ruinas', 'fundicao']
+export const PISTA_REGIONS: RegionId[] = ['cripta', 'bosque', 'mina', 'ruinas']
 export const patrolKey = (r: RegionId) => `${r}_patrulha`
 export const regionName = (id: string) => (id.endsWith('_patrulha') ? 'Patrulha: ' + (REGIONS[id.replace('_patrulha', '') as RegionId]?.name ?? id) : REGIONS[id as RegionId]?.name ?? id)
+export const firstClearItems = (r: RegionId, classe: Classe) => ({ ...REGIONS[r].firstClear.items, ...(REGIONS[r].firstClear.classItems?.[classe] ?? {}) })
+export const firstClearLearn = (r: RegionId, classe: Classe) => REGIONS[r].firstClear.learn?.[classe] ?? []
 
 // o que o quadro de caças mostra como possível drop: a união das tabelas das criaturas da região
 export function regionDrops(r: RegionId) {
@@ -205,11 +361,76 @@ export function regionDrops(r: RegionId) {
   for (const eid of REGIONS[r].creatures) for (const d of ENEMIES[eid].drops) out.push({ item: d.item, chance: d.chance, from: ENEMIES[eid].name, qty: d.qty ?? 1 })
   return out
 }
+// onde conseguir um material: regiões cujas criaturas o derrubam
+export function sourcesOf(item: string): { region: RegionId; from: string; chance: number }[] {
+  const out: { region: RegionId; from: string; chance: number }[] = []
+  for (const r of REGION_ORDER) for (const d of regionDrops(r)) if (d.item === item) out.push({ region: r, from: d.from, chance: d.chance })
+  return out
+}
+
+// ------------------------------------------------------------------ oficina (receitas)
+export interface Recipe { id: string; result: string; mats: Record<string, number>; gold: number; known: boolean; note?: string }
+export const RECIPES: Recipe[] = [
+  { id: 'cajado_costela', result: 'cajado_costela', mats: { costela_antiga: 4, seda_aranha: 2 }, gold: 30, known: true },
+  { id: 'espada_runica', result: 'espada_runica', mats: { cranio_runico: 1, costela_antiga: 3 }, gold: 30, known: true },
+  { id: 'arco_seda', result: 'arco_seda', mats: { seda_aranha: 3, costela_antiga: 2 }, gold: 30, known: true },
+  { id: 'relicario_osso', result: 'relicario_osso', mats: { costela_antiga: 3, pele_lobo: 2 }, gold: 30, known: true },
+  { id: 'amuleto_tecelao', result: 'amuleto_tecelao', mats: { seda_aranha: 3, costela_antiga: 2 }, gold: 40, known: true, note: 'Bom para o Bosque sozinho: as teias deixam de prender.' },
+  { id: 'broche_escolta', result: 'broche_escolta', mats: { cranio_runico: 1, fragmento_escoria: 1, pele_lobo: 1 }, gold: 40, known: true, note: 'Bom em grupo: andar até um aliado vira escudo.' },
+  { id: 'badalo_partido', result: 'badalo_partido', mats: { bronze_partido: 2, lasca_eclipse: 1, brasa_viva: 2 }, gold: 120, known: false, note: 'Receita da Fundição: liberada na primeira vitória sobre o Sino Partido.' },
+  { id: 'insignia_fundicao', result: 'insignia_fundicao', mats: { bronze_partido: 1, fragmento_escoria: 2, brasa_viva: 2 }, gold: 120, known: false, note: 'Receita do Desafio da Fundição (2 a 4 jogadores).' },
+]
+export const RECIPE_BY_ID: Record<string, Recipe> = Object.fromEntries(RECIPES.map((r) => [r.id, r]))
+
+// ------------------------------------------------------------------ atributos e talentos
+export type Attr = 'poder' | 'vigor' | 'espirito'
+export const ATTRS: Attr[] = ['poder', 'vigor', 'espirito']
+export const ATTR_INFO: Record<Attr, { name: string; desc: string }> = {
+  poder: { name: 'Poder', desc: '+1 de Ataque: aumenta o dano de todos os ataques.' },
+  vigor: { name: 'Vigor', desc: '+4 de Vida máxima (paladino: +6).' },
+  espirito: { name: 'Espírito', desc: '+2 do recurso da classe e +1 de Potência: curas e escudos ficam mais fortes.' },
+}
+export type Attrs = Record<Attr, number>
+export const attrPointsAt = (level: number) => Math.max(0, level - 1)
+export const talentPointsAt = (level: number) => Math.floor(level / 10)
+export const TALENT_TIERS = [10, 20, 30]
+
+export interface TalentDef { id: string; classe: Classe; tier: number; name: string; desc: string }
+export const TALENTS: TalentDef[] = [
+  { id: 'mago_tempestade_ampla', classe: 'mago', tier: 10, name: 'Tempestade Ampla', desc: 'A Tempestade cai num quadrado de 9 casas em vez da cruz de 5.' },
+  { id: 'mago_estilhaco', classe: 'mago', tier: 10, name: 'Estilhaço', desc: 'A Lança de Gelo estilhaça: inimigos ao lado do alvo sofrem metade do dano.' },
+  { id: 'mago_barreira_dupla', classe: 'mago', tier: 20, name: 'Barreira Dupla', desc: 'A Barreira também protege, com metade do escudo, quem estiver ao lado do alvo.' },
+  { id: 'mago_foco', classe: 'mago', tier: 20, name: 'Foco Arcano', desc: 'Dardo Arcano: +2 de alcance e +2 de dano.' },
+  { id: 'mago_congelar', classe: 'mago', tier: 30, name: 'Tempestade Gélida', desc: 'O inimigo no centro da Tempestade fica congelado.' },
+  { id: 'mago_fluxo', classe: 'mago', tier: 30, name: 'Fluxo de Mana', desc: '+3 de mana recuperada por turno.' },
+  { id: 'pal_escudo_partilhado', classe: 'paladino', tier: 10, name: 'Escudo Partilhado', desc: 'Erguer Escudo também protege os aliados colados no paladino.' },
+  { id: 'pal_provocacao_longa', classe: 'paladino', tier: 10, name: 'Brado Longo', desc: 'Provocar alcança 3 casas e dura 3 turnos.' },
+  { id: 'pal_retaliacao', classe: 'paladino', tier: 20, name: 'Retaliação', desc: 'Com o escudo erguido, quem golpeia o paladino de perto sofre 4 + Potência de dano.' },
+  { id: 'pal_golpe_firme', classe: 'paladino', tier: 20, name: 'Golpe Firme', desc: 'Golpe de Espada causa +40% em inimigos provocados.' },
+  { id: 'pal_bastiao', classe: 'paladino', tier: 30, name: 'Bastião', desc: 'Aliados colados no paladino sofrem 25% menos dano.' },
+  { id: 'pal_juramento', classe: 'paladino', tier: 30, name: 'Juramento', desc: 'Provocar também ergue um escudo de 8 + Potência no paladino.' },
+  { id: 'arq_disparo_preparado', classe: 'arqueiro', tier: 10, name: 'Disparo Preparado', desc: 'Tiro Perfurante: sem perda de dano pela fila e +2 de dano para cada inimigo a mais na linha.' },
+  { id: 'arq_pes_leves', classe: 'arqueiro', tier: 10, name: 'Pés Leves', desc: 'Passo Ágil salta 3 casas, custa 2 e solta da teia.' },
+  { id: 'arq_olho_falcao', classe: 'arqueiro', tier: 20, name: 'Olho de Falcão', desc: 'Disparo: +1 de alcance e +3 de dano em alvos a 4 casas ou mais.' },
+  { id: 'arq_flecha_lacada', classe: 'arqueiro', tier: 20, name: 'Flecha Laçada', desc: 'Disparo prende o alvo: −2 de movimento no próximo turno dele.' },
+  { id: 'arq_tiro_duplo', classe: 'arqueiro', tier: 30, name: 'Tiro Duplo', desc: 'Disparo também acerta, com metade do dano, um inimigo ao lado do alvo.' },
+  { id: 'arq_folego', classe: 'arqueiro', tier: 30, name: 'Segundo Fôlego', desc: '+3 de fôlego recuperado por turno.' },
+  { id: 'cle_cura_partilhada', classe: 'clerigo', tier: 10, name: 'Cura Partilhada', desc: 'A Cura se divide: o aliado mais ferido ao lado do alvo recupera metade.' },
+  { id: 'cle_luz_ardente', classe: 'clerigo', tier: 10, name: 'Luz Ardente', desc: 'Raio de Luz: +1 de alcance e +2 de dano.' },
+  { id: 'cle_selo_amplo', classe: 'clerigo', tier: 20, name: 'Selo Amplo', desc: 'O Selo cobre uma cruz de 13 casas (raio 2).' },
+  { id: 'cle_selo_ardente', classe: 'clerigo', tier: 20, name: 'Selo Ardente', desc: 'Inimigo que começa o turno dentro do Selo sofre 4 + Potência de dano.' },
+  { id: 'cle_graca', classe: 'clerigo', tier: 30, name: 'Graça', desc: 'A Cura também solta da teia e dá um escudo de 6.' },
+  { id: 'cle_prece', classe: 'clerigo', tier: 30, name: 'Prece', desc: '+3 de graça por turno e curas +4.' },
+]
+export const TALENT_BY_ID: Record<string, TalentDef> = Object.fromEntries(TALENTS.map((t) => [t.id, t]))
 
 // ------------------------------------------------------------------ personagem
 // tutorial de quem começa agora: portão → primeira caça na Cripta → banca da Odete. null = concluído
 export type Tutorial = 'portao' | 'caca' | 'odete' | null
 export const TUTORIAL_ORDER: Exclude<Tutorial, null>[] = ['portao', 'caca', 'odete']
+// capítulo "O sino que toca sozinho": sino → Lia → oficina → pistas nas 4 regiões → Fundição → fim
+export type ChapterStep = 'sino' | 'oficina' | 'pistas' | 'fundicao' | 'fim'
+export interface Chapter { step: ChapterStep; pistas: RegionId[] }
 
 export interface Character {
   name: string
@@ -218,7 +439,7 @@ export interface Character {
   level: number
   xp: number
   gold: number
-  hpMax: number
+  hpMax: number // base do nível (atributos, talentos e equipamento entram em effectiveStats)
   mpMax: number
   atk: number
   def: number
@@ -229,50 +450,82 @@ export interface Character {
   prepared: SpellId[]
   regions: string[]
   tutorial?: Tutorial
+  attrs?: Attrs
+  talents?: string[]
+  hired?: string[] // auxiliares contratados (por enquanto, a Lia)
+  recipes?: string[] // receitas descobertas além das conhecidas
+  chapter?: Chapter | null
 }
 
 // atributos base por nível (o nível 10 reproduz o Zarathos aprovado: 52 vida, 36 mana, 14 ataque)
-export function baseStats(level: number) {
-  return { hpMax: 16 + 4 * (level - 1), mpMax: 18 + 2 * (level - 1), atk: 5 + (level - 1), def: 2, mov: 3 }
+export function baseStats(level: number, classe: Classe = 'mago') {
+  const d = CLASSES[classe] ?? CLASSES.mago
+  return { hpMax: d.base.hp + d.grow.hp * (level - 1), mpMax: d.base.mp + d.grow.mp * (level - 1), atk: d.base.atk + d.grow.atk * (level - 1), def: d.base.def, mov: d.base.mov }
 }
 
 export function newCharacter(name: string, classe: Classe = 'mago', look: Look = 'violeta', level = 1): Character {
-  const b = baseStats(level)
+  const d = CLASSES[classe]
+  const b = baseStats(level, classe)
   return {
     name, classe, look, level, xp: 0, gold: 60, ...b,
-    equipment: { arma: 'cajado_aprendiz', armadura: 'tunica_arcana', botas: null, acessorio: null },
+    equipment: { arma: d.equipment.arma, armadura: d.equipment.armadura, botas: null, acessorio: null },
     inventory: { pocao_vida: 2 },
-    learned: ['tempestade', 'barreira'],
-    prepared: ['tempestade', 'barreira'],
+    learned: [...d.start],
+    prepared: d.start.slice(0, PREPARED_SLOTS),
     regions: ['cripta'],
     tutorial: 'portao',
+    attrs: { poder: 0, vigor: 0, espirito: 0 },
+    talents: [],
+    hired: [],
+    recipes: [],
+    chapter: null,
   }
 }
 
 export function demoCharacter(name = 'Zarathos'): Character {
-  return { ...newCharacter(name, 'mago', 'violeta', 10), xp: 860, gold: 120, inventory: { pocao_vida: 1 }, tutorial: null }
+  return { ...newCharacter(name, 'mago', 'violeta', 10), xp: 860, gold: 120, inventory: { pocao_vida: 1 }, tutorial: null, chapter: { step: 'sino', pistas: [] }, hired: ['lia'] }
 }
 
-// saves antigos: espaços novos de equipamento, aparência e a vitória da versão anterior revelando o Bosque
+// saves antigos: espaços novos de equipamento, aparência, a vitória da versão anterior revelando o Bosque,
+// e os campos desta versão (pontos vêm do nível; a Lia segue com quem já lutava ao lado dela)
 export function normalizeCharacter(c: Character): boolean {
   let changed = false
   const eq = c.equipment as Partial<Record<Slot, string | null>>
   for (const s of SLOTS) if (!(s in eq)) { eq[s] = null; changed = true }
   if (!c.look) { c.look = 'violeta'; changed = true }
-  if (!c.classe) { c.classe = 'mago'; changed = true }
+  if (!c.classe || !CLASSES[c.classe]) { c.classe = 'mago'; changed = true }
   if (!c.regions.includes('cripta')) { c.regions.unshift('cripta'); changed = true }
   for (const r of REGION_ORDER) {
     const next = REGIONS[r].next
     if (next && c.regions.includes(patrolKey(r)) && !c.regions.includes(next)) { c.regions.push(next); changed = true }
   }
+  if (!c.attrs) { c.attrs = { poder: 0, vigor: 0, espirito: 0 }; changed = true }
+  for (const a of ATTRS) if (typeof c.attrs[a] !== 'number' || c.attrs[a] < 0) { c.attrs[a] = 0; changed = true }
+  if (!c.talents) { c.talents = []; changed = true }
+  if (!c.recipes) { c.recipes = []; changed = true }
+  if (!c.hired) {
+    // heróis de antes desta versão sempre caçaram com a Lia: ela continua contratada, sem custo
+    c.hired = !c.tutorial && (c.level > 1 || c.regions.some((r) => r.endsWith('_patrulha'))) ? ['lia'] : []
+    changed = true
+  }
+  if (c.chapter === undefined) {
+    // o capítulo começa depois do tutorial; regiões já vencidas contam como pistas encontradas
+    c.chapter = c.tutorial ? null : { step: 'sino', pistas: PISTA_REGIONS.filter((r) => c.regions.includes(patrolKey(r))) }
+    changed = true
+  }
   return changed
 }
 
-export const xpToNext = (level: number) => level * 100
+export const xpToNext = (level: number) => (level < 10 ? 60 * level : 100 * level)
 
-export interface Stats { hpMax: number; mpMax: number; atk: number; def: number; mov: number; webResist: number; ringMana: number }
-export function statsWith(c: Character, equipment: Record<Slot, string | null>): Stats {
-  const s: Stats = { hpMax: c.hpMax, mpMax: c.mpMax, atk: c.atk, def: c.def, mov: c.mov, webResist: 0, ringMana: 0 }
+export interface Stats { hpMax: number; mpMax: number; atk: number; def: number; mov: number; webResist: number; ringMana: number; allyGuard: number; pot: number }
+// cálculo central: nível (base) + atributos + talentos + equipamento. Ficha, loja, oficina, prévias e combate usam este.
+export function statsWith(c: Character, equipment: Record<Slot, string | null>, attrs: Attrs = c.attrs ?? { poder: 0, vigor: 0, espirito: 0 }): Stats {
+  const a = attrs
+  const s: Stats = {
+    hpMax: c.hpMax + a.vigor * (c.classe === 'paladino' ? 6 : 4), mpMax: c.mpMax + a.espirito * 2, atk: c.atk + a.poder, def: c.def, mov: c.mov,
+    webResist: 0, ringMana: 0, allyGuard: 0, pot: a.espirito,
+  }
   for (const id of Object.values(equipment)) {
     const it = id ? ITEMS[id] : null
     if (!it) continue
@@ -282,21 +535,23 @@ export function statsWith(c: Character, equipment: Record<Slot, string | null>):
     s.mpMax += it.mp ?? 0
     s.webResist += it.webResist ?? 0
     s.ringMana += it.ringMana ?? 0
+    s.allyGuard = Math.max(s.allyGuard, it.allyGuard ?? 0)
   }
   return s
 }
-// atributos efetivos (base + equipamento): é isso que entra no combate e nas prévias de dano
+// atributos efetivos: é isso que entra no combate e nas prévias de dano
 export const effectiveStats = (c: Character) => statsWith(c, c.equipment)
 
 export function addXp(c: Character, xp: number): number {
+  const g = (CLASSES[c.classe] ?? CLASSES.mago).grow
   let ups = 0
   c.xp += xp
   while (c.xp >= xpToNext(c.level)) {
     c.xp -= xpToNext(c.level)
     c.level++
-    c.hpMax += 4
-    c.mpMax += 2
-    c.atk += 1
+    c.hpMax += g.hp
+    c.mpMax += g.mp
+    c.atk += g.atk
     ups++
   }
   return ups

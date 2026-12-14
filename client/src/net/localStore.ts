@@ -1,6 +1,6 @@
 // Armazenamento da prévia offline (localStorage, ou memória se o navegador bloquear).
 import type { Store, Player, Account, Campaign, RoomState } from '../../../shared/hub.ts'
-import type { Character } from '../../../shared/data.ts'
+import { normalizeCharacter, type Character } from '../../../shared/data.ts'
 
 interface Data {
   accounts: Record<string, Account>
@@ -62,6 +62,7 @@ export class LocalStore implements Store {
     if (claims[key]) return false
     const c = this.loadCharacter(pid)
     if (!c) return false
+    normalizeCharacter(c)
     mutate(c)
     claims[key] = Date.now()
     this.d.chars[pid] = c

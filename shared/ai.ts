@@ -1,11 +1,11 @@
-// Decisões automáticas: patrulha do mago, Lia como companheira e o comportamento de cada criatura.
+// Decisões automáticas: patrulha de cada classe, Lia como auxiliar e o comportamento de cada criatura.
 // Só produzem intenções; quem aplica são as mesmas funções de regra usadas pelo jogador.
 import { SPELLS, type SpellId } from './data.ts'
 import { CANAL_ROW, HOLD_CELL, N } from './layout.ts'
 import { lineOfSight, lineCells, standable, charAt } from './maps.ts'
 import {
   type Battle, type Unit, type XY, reachable, destinations, foesOf, friendsOf, dist, areaCells, unitAt, distanceField, key, DIRS, alive,
-  mapOf, needsSight, previewDamage, guarded,
+  mapOf, needsSight, previewDamage, guarded, evaluate, spellRange, spellCost, healOf, sealAt, lineFrom, ringCells,
 } from './rules.ts'
 
 export type Intent =
@@ -14,6 +14,8 @@ export type Intent =
   | { type: 'item'; item: string }
   | { type: 'telegraph'; dx: number; dy: number }
   | { type: 'charge' }
+  | { type: 'ringMark' }
+  | { type: 'ring' }
   | { type: 'end' }
 export interface Plan { steps: Intent[]; reason: string }
 
@@ -23,13 +25,21 @@ function positions(b: Battle, u: Unit): XY[] {
 }
 const nearest = (b: Battle, u: Unit, x: number, y: number) => Math.min(9, ...foesOf(b, u).map((f) => dist(x, y, f.x, f.y)))
 const withMove = (u: Unit, [x, y]: XY, act: Intent): Intent[] => (x === u.x && y === u.y ? [act] : [{ type: 'move', x, y }, act])
-const canHitFrom = (b: Battle, spell: SpellId, px: number, py: number, tx: number, ty: number) =>
-  dist(px, py, tx, ty) <= SPELLS[spell].range && (!needsSight(spell) || lineOfSight(mapOf(b), px, py, tx, ty))
+const canHitFrom = (b: Battle, spell: SpellId, px: number, py: number, tx: number, ty: number, u?: Unit) =>
+  dist(px, py, tx, ty) <= spellRange(u, spell) && (!needsSight(spell) || lineOfSight(mapOf(b), px, py, tx, ty))
+// avalia a habilidade como se o herói estivesse em p (mesmas regras da interface)
+const at = (u: Unit, [x, y]: XY): Unit => ({ ...u, x, y })
+const evalFrom = (b: Battle, u: Unit, p: XY, spell: SpellId, x: number, y: number) => {
+  if (p[0] === u.x && p[1] === u.y) return evaluate(b, u, spell, x, y)
+  const moved = { ...b, units: b.units.map((o) => (o.id === u.id ? at(o, p) : o)) }
+  return evaluate(moved, at(u, p), spell, x, y)
+}
 
-// casas que uma investida já marcada vai atravessar
+// casas perigosas no próximo instante: investida marcada, Badalada marcada e pisos acesos da Fundição
 export function dangerCells(b: Battle, u: Unit): Set<string> {
   const s = new Set<string>()
   for (const f of foesOf(b, u)) for (const [x, y] of f.charge ?? []) s.add(key(x, y))
+  if (u.team === 'ally' && !u.fireproof) for (const [x, y] of b.forge?.warn ?? []) s.add(key(x, y))
   return s
 }
 
@@ -39,8 +49,8 @@ function bestArea(b: Battle, u: Unit, spell: SpellId, pos: XY[], score: (p: XY, 
   for (const p of pos)
     for (let cy = 0; cy < N; cy++)
       for (let cx = 0; cx < N; cx++) {
-        if (!canHitFrom(b, spell, p[0], p[1], cx, cy)) continue
-        const n = areaCells(spell, cx, cy).filter(([x, y]) => { const t = unitAt(b, x, y); return t && t.team !== u.team }).length
+        if (!canHitFrom(b, spell, p[0], p[1], cx, cy, u)) continue
+        const n = areaCells(spell, cx, cy, u).filter(([x, y]) => { const t = unitAt(b, x, y); return t && t.team !== u.team }).length
         if (!n) continue
         const s = score(p, n)
         if (!best || s > best.score) best = { score: s, pos: p, c: [cx, cy], n }
@@ -48,76 +58,191 @@ function bestArea(b: Battle, u: Unit, spell: SpellId, pos: XY[], score: (p: XY, 
   return best
 }
 
-// Regra da patrulha (fácil de perceber):
-// 0) fora da linha de investida do golem; vida baixa → poção; golem marcando investida → Lança de Gelo;
-// 1) se dois inimigos cabem na Tempestade Arcana e há mana, conjura a Tempestade;
-// 2) senão, ataque básico no alvo que mais sofre (arqueiro protegido sofre metade);
-// 3) senão, avança até ficar ao alcance, com linha de visão.
-export function planHero(b: Battle, u: Unit): Plan {
+// ------------------------------------------------------------------ heróis (patrulha e jogador ausente)
+interface Ctx { foes: Unit[]; pos: XY[]; danger: Set<string>; inDanger: boolean; posScore: (p: XY) => number }
+function context(b: Battle, u: Unit, keep = 4): Ctx {
   const foes = foesOf(b, u)
-  if (!foes.length) return { steps: [{ type: 'end' }], reason: 'Sem inimigos' }
   const danger = dangerCells(b, u)
   const all = positions(b, u)
   const safe = all.filter(([x, y]) => !danger.has(key(x, y)))
   const pos = safe.length ? safe : all
-  const inDanger = danger.has(key(u.x, u.y))
-  const posScore = (p: XY) => Math.min(4, nearest(b, u, p[0], p[1])) * 3 - (p[0] !== u.x || p[1] !== u.y ? 3 : 0)
+  const posScore = (p: XY) => Math.min(keep, nearest(b, u, p[0], p[1])) * 3 - (p[0] !== u.x || p[1] !== u.y ? 3 : 0)
+  return { foes, pos, danger, inDanger: danger.has(key(u.x, u.y)), posScore }
+}
 
-  if (u.hp < u.hpMax * 0.35 && (u.potions?.pocao_vida ?? 0) > 0 && !b.acted) {
-    const p = pos.reduce((a, c) => (posScore(c) > posScore(a) ? c : a), pos[0])
+// regras comuns a todas as classes: poção com vida baixa e alavanca da Fundição
+function common(b: Battle, u: Unit, c: Ctx): Plan | null {
+  if (u.hp < u.hpMax * 0.35 && (u.potions?.pocao_vida ?? 0) > 0 && !b.acted && !(u.cls === 'clerigo' && u.mp >= spellCost(u, 'cura'))) {
+    const p = c.pos.reduce((a, q) => (c.posScore(q) > c.posScore(a) ? q : a), c.pos[0])
     return { steps: withMove(u, p, { type: 'item', item: 'pocao_vida' }), reason: 'Vida baixa → Poção de Vida' }
   }
-
-  const golem = foes.find((f) => f.charge?.length)
-  if (golem && u.spells.includes('lanca_gelo') && u.mp >= SPELLS.lanca_gelo.cost) {
-    const p = pos.filter((q) => canHitFrom(b, 'lanca_gelo', q[0], q[1], golem.x, golem.y)).sort((a, c) => posScore(c) - posScore(a))[0]
-    if (p) return { steps: withMove(u, p, { type: 'cast', spell: 'lanca_gelo', x: golem.x, y: golem.y }), reason: `${golem.name} marcou a investida → congelar` }
-  }
-
-  const storm = SPELLS.tempestade
-  let pairExists = false
-  if (u.spells.includes('tempestade')) {
-    const best = bestArea(b, u, 'tempestade', pos, (p, n) => (n >= 2 ? n * 100 + posScore(p) : -1))
-    if (best && best.n >= 2) {
-      pairExists = true
-      if (u.mp >= storm.cost)
-        return { steps: withMove(u, best.pos, { type: 'cast', spell: 'tempestade', x: best.c[0], y: best.c[1] }), reason: `${best.n} alvos na Tempestade → conjurar` }
+  const f = b.forge
+  if (f && f.warn.length && !b.acted) {
+    // alavanca: abre a faixa segura de quem está no piso aceso e expõe o chefe
+    const boss = c.foes.find((e) => e.armor !== undefined && !e.exposed)
+    const allyOnFire = friendsOf(b, u).some((a) => f.warn.some(([x, y]) => a.x === x && a.y === y))
+    if (boss || allyOnFire) {
+      for (const [i, l] of f.levers.entries()) {
+        if (f.pulled.includes(i)) continue
+        const p = c.pos.filter((q) => dist(q[0], q[1], l.x, l.y) === 1).sort((a, q) => c.posScore(q) - c.posScore(a))[0]
+        if (p) return { steps: withMove(u, p, { type: 'cast', spell: 'alavanca', x: l.x, y: l.y }), reason: boss ? 'Pisos acesos → alavanca: faixa segura e chefe exposto' : 'Pisos acesos → alavanca para abrir a faixa segura' }
+      }
     }
   }
-  if (pairExists && (u.potions?.pocao_mana ?? 0) > 0 && nearest(b, u, u.x, u.y) > 1) {
-    return { steps: [{ type: 'item', item: 'pocao_mana' }], reason: 'Sem mana para a Tempestade → Poção de Mana' }
-  }
+  return null
+}
 
-  let bestB: { score: number; pos: XY; t: Unit } | null = null
-  for (const p of pos)
-    for (const f of foes) {
-      if (!canHitFrom(b, u.basic, p[0], p[1], f.x, f.y)) continue
-      const dmg = previewDamage(b, u, u.basic, f)
-      const score = (dmg >= f.hp ? 60 : 0) + dmg * 2 - f.hp * 0.5 + posScore(p) + (f.boss ? 2 : 0)
-      if (!bestB || score > bestB.score) bestB = { score, pos: p, t: f }
+// ataque básico no melhor alvo (o que mais sofre), de onde for mais seguro
+function basicAttack(b: Battle, u: Unit, c: Ctx, why: string): Plan | null {
+  let best: { score: number; pos: XY; t: Unit } | null = null
+  for (const p of c.pos)
+    for (const f of c.foes) {
+      if (!canHitFrom(b, u.basic, p[0], p[1], f.x, f.y, u)) continue
+      const dmg = previewDamage(b, at(u, p), u.basic, f)
+      const score = (dmg >= f.hp ? 60 : 0) + dmg * 2 - f.hp * 0.5 + c.posScore(p) + (f.boss ? 2 : 0) + (f.exposed ? 8 : 0)
+      if (!best || score > best.score) best = { score, pos: p, t: f }
     }
-  if (bestB) {
-    const why = pairExists && u.mp < storm.cost ? 'Sem mana para a Tempestade → ataque básico'
-      : guarded(b, bestB.t) ? 'Só sobra arqueiro protegido → ataque básico'
-      : inDanger ? 'Saindo da linha da investida → ataque básico' : 'Alvo isolado → ataque básico'
-    return { steps: withMove(u, bestB.pos, { type: 'cast', spell: u.basic, x: bestB.t.x, y: bestB.t.y }), reason: why }
+  if (!best) return null
+  return { steps: withMove(u, best.pos, { type: 'cast', spell: u.basic, x: best.t.x, y: best.t.y }), reason: guarded(b, best.t) ? 'Só sobra arqueiro protegido → ataque básico' : c.inDanger ? 'Saindo da área de perigo → ataque básico' : why }
+}
+
+// aproximar pelo caminho a pé (contornando troncos, vagonetes e pilares) até uma casa de onde o ataque básico alcança
+function advanceTo(b: Battle, u: Unit, c: Ctx, keep = 2): Plan {
+  const m = mapOf(b)
+  const melee = !!SPELLS[u.basic].melee
+  const spots: XY[] = []
+  for (let y = 0; y < m.n; y++) for (let x = 0; x < m.n; x++) {
+    if (!standable(m, x, y)) continue
+    if (c.foes.some((f) => canHitFrom(b, u.basic, x, y, f.x, f.y, u) && (melee || dist(x, y, f.x, f.y) >= Math.min(keep, 2)))) spots.push([x, y])
   }
-  // aproximar mantendo distância e buscando linha de visão
+  const field = distanceField(b, spots, (x, y) => { const t = unitAt(b, x, y); return !!t && t.team !== u.team })
   let bestP: XY = [u.x, u.y], bestV = -Infinity
-  for (const p of pos) {
+  for (const p of c.pos) {
     const d = nearest(b, u, p[0], p[1])
-    const sight = foes.some((f) => lineOfSight(mapOf(b), p[0], p[1], f.x, f.y)) ? 2 : 0
-    const v = (d < 2 ? -50 : -d) + sight
+    const walk = field.get(key(p[0], p[1]))
+    const sight = c.foes.some((f) => lineOfSight(m, p[0], p[1], f.x, f.y)) ? 2 : 0
+    const v = walk !== undefined ? -walk * 10 + (d < keep && !melee ? -50 : 0) + sight : (d < keep ? -50 : -d) + sight - 100
     if (v > bestV) { bestV = v; bestP = p }
   }
-  const reason = inDanger ? 'Saindo da linha da investida' : 'Avançando até ter alcance'
+  const reason = c.inDanger ? 'Saindo da área de perigo' : 'Avançando até ter alcance'
   return { steps: bestP[0] === u.x && bestP[1] === u.y ? [{ type: 'end' }] : [{ type: 'move', x: bestP[0], y: bestP[1] }, { type: 'end' }], reason }
 }
 
-// Lia: na Cripta segura a ponte; nas outras regiões fica de guarda ao lado do herói.
+// Mago (regra da patrulha, fácil de perceber):
+// 0) fora da área de perigo; vida baixa → poção; golem marcando investida → Lança de Gelo;
+// 1) se dois inimigos cabem na Tempestade Arcana e há mana, conjura a Tempestade;
+// 2) senão, ataque básico no alvo que mais sofre (arqueiro protegido sofre metade);
+// 3) senão, avança até ficar ao alcance, com linha de visão.
+function planMage(b: Battle, u: Unit, c: Ctx): Plan {
+  const golem = c.foes.find((f) => f.charge?.length && f.behavior === 'charger')
+  if (golem && u.spells.includes('lanca_gelo') && u.mp >= SPELLS.lanca_gelo.cost) {
+    const p = c.pos.filter((q) => canHitFrom(b, 'lanca_gelo', q[0], q[1], golem.x, golem.y, u)).sort((a, q) => c.posScore(q) - c.posScore(a))[0]
+    if (p) return { steps: withMove(u, p, { type: 'cast', spell: 'lanca_gelo', x: golem.x, y: golem.y }), reason: `${golem.name} marcou a investida → congelar` }
+  }
+  let pairExists = false
+  if (u.spells.includes('tempestade')) {
+    const best = bestArea(b, u, 'tempestade', c.pos, (p, n) => (n >= 2 ? n * 100 + c.posScore(p) : -1))
+    if (best && best.n >= 2) {
+      pairExists = true
+      if (u.mp >= spellCost(u, 'tempestade'))
+        return { steps: withMove(u, best.pos, { type: 'cast', spell: 'tempestade', x: best.c[0], y: best.c[1] }), reason: `${best.n} alvos na Tempestade → conjurar` }
+    }
+  }
+  if (pairExists && (u.potions?.pocao_mana ?? 0) > 0 && nearest(b, u, u.x, u.y) > 1)
+    return { steps: [{ type: 'item', item: 'pocao_mana' }], reason: 'Sem mana para a Tempestade → Poção de Mana' }
+  return basicAttack(b, u, c, pairExists && u.mp < SPELLS.tempestade.cost ? 'Sem mana para a Tempestade → ataque básico' : 'Alvo isolado → ataque básico') ?? advanceTo(b, u, c)
+}
+
+// Paladino: avança até o inimigo; ergue o escudo cercado ou ferido; provoca para tirar inimigos de cima de um aliado
+function planPaladin(b: Battle, u: Unit, c: Ctx): Plan {
+  const adj = c.foes.filter((f) => dist(u.x, u.y, f.x, f.y) === 1)
+  const canShield = u.spells.includes('erguer_escudo') && u.mp >= spellCost(u, 'erguer_escudo') && u.shield === 0
+  // o escudo dura duas rodadas: ergue quando o golpe que vem por aí é grande (cercado e já ferido, ou muito ferido)
+  if (canShield && ((adj.length >= 2 && u.hp < u.hpMax * 0.8) || (adj.length && u.hp < u.hpMax * 0.5)))
+    return { steps: [{ type: 'cast', spell: 'erguer_escudo', x: u.x, y: u.y }], reason: adj.length >= 2 ? 'Cercado → erguer o escudo' : 'Ferido e em combate → erguer o escudo' }
+  // provocar: inimigos ameaçando um aliado e ao alcance do brado (de onde der para chegar)
+  const allies = friendsOf(b, u).filter((a) => a.id !== u.id)
+  if (u.spells.includes('provocar') && u.mp >= spellCost(u, 'provocar') && allies.length) {
+    let best: { n: number; p: XY } | null = null
+    for (const p of c.pos) {
+      const ev = evalFrom(b, u, p, 'provocar', p[0], p[1])
+      const n = ev.targets.filter((t) => !t.taunt && allies.some((a) => dist(a.x, a.y, t.x, t.y) <= 2)).length
+      if (n >= 1 && (!best || n > best.n)) best = { n, p }
+    }
+    if (best && best.n >= (allies.some((a) => a.hp < a.hpMax * 0.5) ? 1 : 2))
+      return { steps: withMove(u, best.p, { type: 'cast', spell: 'provocar', x: best.p[0], y: best.p[1] }), reason: `${best.n} inimigo(s) em cima de um aliado → provocar` }
+  }
+  const atk = basicAttack(b, u, c, 'Inimigo ao lado → golpe de espada')
+  if (atk) return atk
+  // aproxima-se do inimigo mais próximo (o paladino quer ficar colado)
+  return advanceTo(b, u, { ...c, posScore: () => 0 }, 1)
+}
+
+// Arqueiro: Tiro Perfurante com dois na linha; senão, Disparo; salta para longe de quem chegar perto
+function planArcher(b: Battle, u: Unit, c: Ctx): Plan {
+  const adj = c.foes.filter((f) => dist(u.x, u.y, f.x, f.y) === 1)
+  // há casa a pé, longe de quem está colado, de onde dá para atirar? então nem precisa saltar
+  const walkAway = c.pos.some((p) => nearest(b, u, p[0], p[1]) >= 2 && c.foes.some((f) => canHitFrom(b, u.basic, p[0], p[1], f.x, f.y, u)))
+  if (adj.length && !walkAway && !b.dashed && !b.moved && u.spells.includes('passo_agil') && u.mp >= spellCost(u, 'passo_agil')) {
+    const r = spellRange(u, 'passo_agil')
+    const cells = destinations(reachable(b, { ...u, slowed: false }, r)).filter((n) => n.d > 0 && !c.danger.has(key(n.x, n.y)))
+    const best = cells.sort((a, q) => nearest(b, u, q.x, q.y) - nearest(b, u, a.x, a.y))[0]
+    if (best && nearest(b, u, best.x, best.y) >= 2) return { steps: [{ type: 'cast', spell: 'passo_agil', x: best.x, y: best.y }], reason: 'Inimigo colado → Passo Ágil para longe' }
+  }
+  if (u.spells.includes('tiro_perfurante') && u.mp >= spellCost(u, 'tiro_perfurante')) {
+    let best: { n: number; p: XY; c: XY; s: number } | null = null
+    for (const p of c.pos)
+      for (const [dx, dy] of DIRS) {
+        const line = lineFrom(b, at(u, p), p[0] + dx, p[1] + dy, spellRange(u, 'tiro_perfurante')) ?? []
+        const n = line.filter(([x, y]) => { const t = unitAt(b, x, y); return t && t.team !== u.team }).length
+        if (n >= 2 && line.length) { const s = n * 100 + c.posScore(p); if (!best || s > best.s) best = { n, p, c: line[line.length - 1], s } }
+      }
+    if (best) return { steps: withMove(u, best.p, { type: 'cast', spell: 'tiro_perfurante', x: best.c[0], y: best.c[1] }), reason: `${best.n} inimigos em linha → Tiro Perfurante` }
+  }
+  return basicAttack(b, u, c, 'Alvo à vista → disparo') ?? advanceTo(b, u, c, 3)
+}
+
+// Clérigo: cura quem estiver abaixo da metade; consagra o selo onde está; senão, Raio de Luz de dentro do selo
+function planCleric(b: Battle, u: Unit, c: Ctx): Plan {
+  const friends = friendsOf(b, u)
+  if (u.spells.includes('cura') && u.mp >= spellCost(u, 'cura')) {
+    const hurt = friends.filter((f) => f.hp < f.hpMax * 0.6).sort((a, q) => a.hp / a.hpMax - q.hp / q.hpMax)[0]
+    if (hurt) {
+      const p = c.pos.filter((q) => hurt.id === u.id || dist(q[0], q[1], hurt.x, hurt.y) <= spellRange(u, 'cura')).sort((a, q) => c.posScore(q) - c.posScore(a))[0]
+      if (p) { const tx = hurt.id === u.id ? p : ([hurt.x, hurt.y] as XY); return { steps: withMove(u, p, { type: 'cast', spell: 'cura', x: tx[0], y: tx[1] }), reason: `${hurt.id === u.id ? 'Vida baixa' : hurt.name + ' ferido'} → Cura` } }
+    }
+  }
+  const mine = (b.seals ?? []).find((s) => s.owner === u.id)
+  const reserve = u.spells.includes('cura') ? spellCost(u, 'cura') : 0
+  if (!mine && u.spells.includes('selo') && u.mp >= spellCost(u, 'selo') + Math.min(reserve, 4) && nearest(b, u, u.x, u.y) <= 5) {
+    // fica onde der para acertar alguém de dentro do selo
+    const sorted = [...c.pos].sort((a, q) => c.posScore(q) - c.posScore(a))
+    const p = sorted.find((q) => c.foes.some((f) => canHitFrom(b, u.basic, q[0], q[1], f.x, f.y, u))) ?? sorted[0]
+    if (p) return { steps: withMove(u, p, { type: 'cast', spell: 'selo', x: p[0], y: p[1] }), reason: 'Inimigos chegando → Selo de Vigília' }
+  }
+  // dentro do próprio selo o Raio de Luz fica mais forte: prefere ficar lá
+  const inSeal = (p: XY) => { const s = sealAt(b, p[0], p[1]); return s && s.owner === u.id ? 4 : 0 }
+  return basicAttack(b, u, { ...c, posScore: (p) => c.posScore(p) + inSeal(p) }, 'Alvo ao alcance → Raio de Luz') ?? advanceTo(b, u, c)
+}
+
+export function planHero(b: Battle, u: Unit): Plan {
+  if (!foesOf(b, u).length) return { steps: [{ type: 'end' }], reason: 'Sem inimigos' }
+  const c = context(b, u, u.cls === 'paladino' ? 1 : 4)
+  const common0 = common(b, u, c)
+  if (common0) return common0
+  if (u.cls === 'paladino') return planPaladin(b, u, c)
+  if (u.cls === 'arqueiro') return planArcher(b, u, c)
+  if (u.cls === 'clerigo') return planCleric(b, u, c)
+  return planMage(b, u, c)
+}
+
+// Lia: na Cripta segura a ponte; nas outras regiões fica de guarda ao lado do herói. Ergue o escudo em quem está ferido ao lado.
 export function planCompanion(b: Battle, u: Unit): Plan {
   const foes = foesOf(b, u)
   const danger = dangerCells(b, u)
+  const hero = friendsOf(b, u).filter((f) => f.kind === 'hero').sort((a, q) => a.hp / a.hpMax - q.hp / q.hpMax)[0]
+  if (hero && u.spells.includes('escudo_lia') && u.mp >= SPELLS.escudo_lia.cost && !hero.shield && hero.hp < hero.hpMax * 0.6 && dist(u.x, u.y, hero.x, hero.y) === 1 && !b.acted)
+    return { steps: [{ type: 'cast', spell: 'escudo_lia', x: hero.x, y: hero.y }], reason: 'ergue o escudo no herói' }
   const adj = foes.filter((f) => dist(u.x, u.y, f.x, f.y) === 1).sort((a, c) => a.hp - c.hp)
   if (adj.length && !danger.has(key(u.x, u.y))) return { steps: [{ type: 'cast', spell: u.basic, x: adj[0].x, y: adj[0].y }], reason: 'ataca' }
   if ((b.map ?? 'cripta') === 'cripta') {
@@ -137,7 +262,6 @@ export function planCompanion(b: Battle, u: Unit): Plan {
     return { steps: [{ type: 'end' }], reason: 'segura a ponte' }
   }
   // guarda-costas: ataca quem chegar perto do herói; senão, fica colada nele
-  const hero = friendsOf(b, u).find((f) => f.kind === 'hero')
   if (b.moved) return { steps: adj.length ? [{ type: 'cast', spell: u.basic, x: adj[0].x, y: adj[0].y }] : [{ type: 'end' }], reason: 'guarda' }
   const spots = destinations(reachable(b, u)).filter((n) => !danger.has(key(n.x, n.y)))
   let best: { v: number; n: (typeof spots)[number]; t: Unit | null } | null = null
@@ -160,11 +284,18 @@ export function planCompanion(b: Battle, u: Unit): Plan {
 }
 
 // ------------------------------------------------------------------ criaturas
-function approach(b: Battle, u: Unit, goalsIn: XY[] | null, reason: string, attack = u.basic): Plan {
+// provocado: só enxerga quem provocou (enquanto ele estiver de pé)
+function preyOf(b: Battle, u: Unit): Unit[] {
   const foes = foesOf(b, u)
+  if (u.taunt) { const t = foes.find((f) => f.id === u.taunt!.by); if (t) return [t] }
+  return foes
+}
+
+function approach(b: Battle, u: Unit, goalsIn: XY[] | null, reason: string, attack = u.basic): Plan {
+  const foes = preyOf(b, u)
   const adjacent = (x: number, y: number) => foes.filter((f) => dist(x, y, f.x, f.y) === 1).sort((a, c) => a.hp - c.hp)
   const now = adjacent(u.x, u.y)
-  if (now.length && SPELLS[attack].melee) return { steps: [{ type: 'cast', spell: attack, x: now[0].x, y: now[0].y }], reason: 'ataca' }
+  if (now.length && SPELLS[attack].melee) return { steps: [{ type: 'cast', spell: attack, x: now[0].x, y: now[0].y }], reason: u.taunt ? 'provocado: ataca o paladino' : 'ataca' }
   const all: XY[] = []
   for (const f of foes) for (const [dx, dy] of DIRS) all.push([f.x + dx, f.y + dy])
   const free = (g: XY[]) => g.filter(([x, y]) => { const t = unitAt(b, x, y); return (!t || t.id === u.id) && standable(mapOf(b), x, y) })
@@ -179,7 +310,8 @@ function approach(b: Battle, u: Unit, goalsIn: XY[] | null, reason: string, atta
     }
     return best
   }
-  let best = goalsIn && free(goalsIn).length ? pick(distanceField(b, free(goalsIn), blockFoes, !!u.fly)) : { v: Infinity, x: u.x, y: u.y, d: 0 }
+  const goals = u.taunt ? null : goalsIn
+  let best = goals && free(goals).length ? pick(distanceField(b, free(goals), blockFoes, !!u.fly)) : { v: Infinity, x: u.x, y: u.y, d: 0 }
   if (best.v === Infinity) best = pick(distanceField(b, free(all), blockFoes, !!u.fly))
   // caminho fechado (ponte ou corredor ocupado): chega o mais perto possível, fazendo fila
   if (best.v === Infinity) best = pick(distanceField(b, all, () => false, !!u.fly))
@@ -188,12 +320,12 @@ function approach(b: Battle, u: Unit, goalsIn: XY[] | null, reason: string, atta
   const after = adjacent(best.x, best.y)
   if (after.length && SPELLS[attack].melee) steps.push({ type: 'cast', spell: attack, x: after[0].x, y: after[0].y })
   else steps.push({ type: 'end' })
-  return { steps, reason }
+  return { steps, reason: u.taunt ? 'provocado: vai atrás do paladino' : reason }
 }
 
 // atirador: fica a uma distância segura, com linha de visão; opcionalmente colado numa sentinela
 function planRanged(b: Battle, u: Unit, keep: number, bonus: (p: XY) => number = () => 0): Plan {
-  const foes = foesOf(b, u)
+  const foes = preyOf(b, u)
   const pos = positions(b, u)
   let best: { v: number; p: XY; t: Unit } | null = null
   for (const p of pos)
@@ -203,11 +335,11 @@ function planRanged(b: Battle, u: Unit, keep: number, bonus: (p: XY) => number =
       const v = (f.kind === 'hero' ? 4 : 0) - f.hp * 0.2 + Math.min(near, keep) * 3 + bonus(p) - (f.webbed ? 3 : 0) - (p[0] !== u.x || p[1] !== u.y ? 1 : 0)
       if (!best || v > best.v) best = { v, p, t: f }
     }
-  if (best) return { steps: withMove(u, best.p, { type: 'cast', spell: u.basic, x: best.t.x, y: best.t.y }), reason: 'atira' }
+  if (best) return { steps: withMove(u, best.p, { type: 'cast', spell: u.basic, x: best.t.x, y: best.t.y }), reason: u.taunt ? 'provocado: atira no paladino' : 'atira' }
   // sem alvo: aproxima procurando linha de visão
   let bp: XY = [u.x, u.y], bv = -Infinity
   for (const p of pos) {
-    const d = nearest(b, u, p[0], p[1])
+    const d = Math.min(9, ...foes.map((f) => dist(p[0], p[1], f.x, f.y)))
     const v = -Math.abs(d - SPELLS[u.basic].range + 1) + bonus(p)
     if (v > bv) { bv = v; bp = p }
   }
@@ -218,7 +350,9 @@ export function planEnemy(b: Battle, u: Unit): Plan {
   const foes = foesOf(b, u)
   if (!foes.length) return { steps: [{ type: 'end' }], reason: 'parado' }
   const heroes = foes.filter((f) => f.kind === 'hero')
-  const prey = heroes.length ? heroes : foes
+  const prey = u.taunt ? preyOf(b, u) : heroes.length ? heroes : foes
+  // provocado: deixa a tática de lado e vai no paladino (chefes preparando um golpe já resistiram)
+  if (u.taunt && !u.charge?.length) return SPELLS[u.basic].melee ? approach(b, u, null, 'provocado') : planRanged(b, u, 2)
   switch (u.behavior) {
     case 'flank': {
       // lobos: cada um busca o lado do herói mais longe dos outros lobos — juntos, cercam
@@ -236,6 +370,8 @@ export function planEnemy(b: Battle, u: Unit): Plan {
     }
     case 'web':
       return planRanged(b, u, 2)
+    case 'spark':
+      return planRanged(b, u, 3)
     case 'brood': {
       // Aranha-Mãe: rede em cruz quando pega dois; senão, morde de perto
       const pos = positions(b, u)
@@ -263,6 +399,13 @@ export function planEnemy(b: Battle, u: Unit): Plan {
         if (best) return { steps: withMove(u, best.p, { type: 'telegraph', dx: best.d[0], dy: best.d[1] }), reason: 'marca a investida' }
       }
       return approach(b, u, null, 'avança')
+    }
+    case 'bell': {
+      // Sino Partido: Badalada marcada → toca; com heróis a até 2 casas, marca a Badalada; senão, avança e bate
+      if (u.charge?.length) return { steps: [{ type: 'ring' }], reason: 'Badalada!' }
+      const near = ringCells(b, u).filter(([x, y]) => { const t = unitAt(b, x, y); return t && t.team !== u.team }).length
+      if (!u.chargeCd && near >= 1) return { steps: [{ type: 'ringMark' }], reason: 'prepara a Badalada' }
+      return approach(b, u, null, 'avança', 'badalo')
     }
     case 'guard': {
       // sentinela: fica colada num arqueiro, do lado de onde vêm os heróis

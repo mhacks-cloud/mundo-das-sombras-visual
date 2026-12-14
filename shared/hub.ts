@@ -1,13 +1,16 @@
-// Salas de jogo autoritativas: heróis por conta, vila (loja e equipamento), caças por região, patrulha
-// e cooperativo. Roda no servidor (SQLite) e, sem servidor, dentro do navegador (prévia offline, só solo).
+// Salas de jogo autoritativas: heróis por conta, vila (loja, oficina, pontos e talentos), caças por região,
+// patrulha, capítulo do sino e cooperativo até 4. Roda no servidor (SQLite) e, sem servidor, dentro do
+// navegador (prévia offline, só solo e solo com a Lia).
 import {
-  SPELLS, ITEMS, PREPARED_SLOTS, CLASSES, LOOKS, REGIONS, ENEMIES, SLOTS, addXp, demoCharacter, newCharacter, effectiveStats,
-  normalizeCharacter, patrolKey, sellPrice, type Character, type SpellId, type Slot, type RegionId, type Classe, type Look, type Tutorial,
+  SPELLS, ITEMS, PREPARED_SLOTS, CLASSES, CLASS_ORDER, LOOKS, REGIONS, ENEMIES, SLOTS, ATTRS, LIA_PRICE, RECIPE_BY_ID, TALENT_BY_ID, PISTA_REGIONS,
+  addXp, demoCharacter, newCharacter, effectiveStats, normalizeCharacter, patrolKey, sellPrice, canEquip, firstClearItems, firstClearLearn,
+  attrPointsAt, talentPointsAt, spriteOf,
+  type Character, type SpellId, type Slot, type RegionId, type Classe, type Look, type Tutorial, type Attrs, type ChapterStep,
 } from './data.ts'
 import { inBounds } from './layout.ts'
 import { MAPS } from './maps.ts'
 import {
-  type Battle, type Ev, type Unit, applyCast, applyMove, applyItem, applyTelegraph, applyCharge, advance, alive, animMs, checkEnd,
+  type Battle, type Ev, type Unit, type XY, applyCast, applyMove, applyItem, applyTelegraph, applyCharge, applyRingMark, applyRing, advance, alive, animMs, checkEnd,
   createBattle, current, encounterFor, heroUnit, liaUnit, reachable, pathTo, key,
 } from './rules.ts'
 import { planFor, type Intent } from './ai.ts'
@@ -17,21 +20,30 @@ export interface Player { id: string; accountId: string; roomId: string | null }
 export interface Campaign { choices: Record<string, string> }
 export interface ChatMsg { id: number; who: string; text: string; kind: 'player' | 'companion' | 'patrol' | 'system'; at: number; pid?: string }
 export interface Mark { id: number; x: number; y: number; by: string; name: string; at: number }
-export interface Reward { name: string; xp: number; gold: number; items: Record<string, number>; learned: SpellId[]; regions: string[]; levelUps: number; level: number; first: boolean; already?: boolean }
+export interface Reward {
+  name: string; xp: number; gold: number; items: Record<string, number>; learned: SpellId[]; regions: string[]; levelUps: number; level: number; first: boolean; already?: boolean
+  recipes?: string[]; pista?: RegionId; chapter?: ChapterStep; goal?: 'done' | 'failed'
+}
 export interface PatrolSummary { incursions: number; wins: number; xp: number; gold: number; items: Record<string, number>; levelUps: number; reason?: string; region?: RegionId }
+export type Party = 'solo' | 'lia'
 export interface RoomState {
   id: string
   code: string | null
   kind: 'solo' | 'coop'
+  variant?: 'normal' | 'desafio'
   hostId: string
-  guestId: string | null
+  guests: string[] // convidados, na ordem em que entraram (até 3: a sala tem no máximo 4 heróis)
+  guestId?: string | null // salas salvas antes do grupo de 4
+  ready: Record<string, boolean>
+  companion: Party // solo: vai sozinho ou com a Lia
+  stage?: number // Fundição: encontro atual (1, 2 ou 3 = chefe)
   closed: boolean
   region: RegionId
   names: Record<string, string>
   online: Record<string, boolean>
   battle: Battle
   seq: number
-  result: { status: 'victory' | 'defeat'; rewards: Record<string, Reward>; story: boolean; retreat?: boolean } | null
+  result: { status: 'victory' | 'defeat'; rewards: Record<string, Reward>; story: boolean; retreat?: boolean; stage?: number; stages?: number } | null
   patrol: { on: boolean; takeover: 'none' | 'pending' | 'manual'; stopAfter: boolean; summary: PatrolSummary | null; reason: string }
   patrolDone: PatrolSummary | null
   chat: ChatMsg[]
@@ -67,7 +79,7 @@ export type ClientMsg =
   | { t: 'select'; hero: string; room?: string }
   | { t: 'create'; name: string; classe: Classe; look: Look }
   | { t: 'switch' }
-  | { t: 'hunt'; region: RegionId }
+  | { t: 'hunt'; region: RegionId; party?: Party }
   | { t: 'leave' }
   | { t: 'retreat' }
   | { t: 'act'; a: Intent }
@@ -80,29 +92,38 @@ export type ClientMsg =
   | { t: 'prepare'; spells: SpellId[] }
   | { t: 'chat'; text: string }
   | { t: 'mark'; x: number; y: number }
-  | { t: 'coop'; cmd: 'create' | 'join' | 'leave' | 'start'; code?: string; region?: RegionId }
+  | { t: 'coop'; cmd: 'create' | 'join' | 'leave' | 'start' | 'ready'; code?: string; region?: RegionId; variant?: 'normal' | 'desafio'; ready?: boolean }
   | { t: 'story'; choice: 'tocar' | 'silenciar' }
   | { t: 'rename'; name: string }
   | { t: 'report' }
   | { t: 'tutorial'; step: 'caca' | 'fim' | 'skip' }
+  | { t: 'hire'; who: 'lia' }
+  | { t: 'attrs'; attrs: Attrs }
+  | { t: 'talents'; talents: string[] }
+  | { t: 'craft'; recipe: string }
+  | { t: 'chapter'; step: 'lia' | 'ivo' }
 
-export interface HubOptions { coop: boolean; rand?: () => number; delay?: (ms: number) => number; log?: (...a: unknown[]) => void }
+// turnLimit: no cooperativo, tempo (ms reais) que um jogador presente tem para agir antes da jogada automática
+export interface HubOptions { coop: boolean; rand?: () => number; delay?: (ms: number) => number; log?: (...a: unknown[]) => void; turnLimit?: number }
 
 const uid = () => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36))
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const MAX_HEROES = 6
+export const MAX_PARTY = 4
 
 const LIA_START: Record<RegionId, string[]> = {
-  cripta: ['eles voltaram. Fico na ponte!', 'mais ossos… segura a ponte!', 'eu seguro a ponte, você cuida dos raios.'],
+  cripta: ['eles voltaram. Fico na ponte!', 'mais ossos… segura a ponte!', 'eu seguro a ponte, você cuida do resto.'],
   bosque: ['cuidado com as teias. Eu fico do seu lado.', 'os lobos vão tentar te cercar pelos dois lados do tronco!', 'o Breu está quieto demais…'],
   mina: ['se o golem marcar uma linha, sai dela!', 'os morcegos passam por cima dos vagonetes. Atenção!', 'cheiro de escória… ele está perto.'],
   ruinas: ['os pilares cortam a mira, deles e a sua.', 'a sentinela protege o arqueiro: contorna pelo outro lado!', 'a Vigília nunca dorme.'],
+  fundicao: ['piso aceso é piso que queima no próximo turno!', 'a alavanca abre uma faixa segura. Alguém precisa puxar!', 'esse calor… o bronze ainda está vivo.'],
 }
 const LIA_WIN: Record<RegionId, string[]> = {
   cripta: ['a cripta é nossa.', 'ufa. Bom trabalho!', 'o sino ficou quieto… por enquanto.'],
   bosque: ['saímos da teia. Bom trabalho!', 'o Breu ficou para trás.', 'nenhum lobo de pé.'],
   mina: ['a mina esfriou.', 'aquele golem não levanta mais.', 'bom trabalho. Vamos sair antes do próximo desmoronamento.'],
   ruinas: ['a Vigília terminou.', 'pilares e paciência. Funcionou!', 'acabou. Que silêncio…'],
+  fundicao: ['a fornalha baixou.', 'mais um passo para dentro da Fundição.', 'o bronze esfriou.'],
 }
 
 export class Hub {
@@ -111,6 +132,7 @@ export class Hub {
   rooms = new Map<string, RoomState>()
   conns = new Set<Conn>()
   timers = new Map<string, ReturnType<typeof setTimeout>>()
+  idle = new Map<string, ReturnType<typeof setTimeout>>()
   rand: () => number
 
   constructor(store: Store, opts: HubOptions) {
@@ -128,7 +150,7 @@ export class Hub {
     const r = this.rooms.get(c.roomId)
     if (!r) return
     r.online[c.pid] = this.connsIn(r.id).some((o) => o.pid === c.pid)
-    if (!this.connsIn(r.id).length) this.clearTimer(r.id)
+    if (!this.connsIn(r.id).length) { this.clearTimer(r.id); this.clearIdle(r.id) }
     else { this.broadcast(r, []); this.pump(r) }
   }
 
@@ -143,7 +165,7 @@ export class Hub {
       const r = c.roomId ? this.room(c.roomId) : null
       const need = () => { if (!r) throw new Error('Você está na vila'); return r }
       switch (msg.t) {
-        case 'hunt': return this.hunt(c, msg.region)
+        case 'hunt': return this.hunt(c, msg.region, msg.party)
         case 'leave': return this.leave(c, need())
         case 'retreat': return this.retreat(c, need())
         case 'act': return this.act(c, need(), msg.a)
@@ -156,11 +178,16 @@ export class Hub {
         case 'prepare': return this.prepare(c, msg.spells)
         case 'chat': return this.chat(c, need(), msg.text)
         case 'mark': return this.mark(c, need(), msg.x, msg.y)
-        case 'coop': return this.coop(c, r, msg.cmd, msg.code, msg.region)
+        case 'coop': return this.coop(c, r, msg.cmd, msg)
         case 'story': return this.story(c, need(), msg.choice)
         case 'rename': return this.rename(c, r, msg.name)
         case 'report': return this.report(c)
         case 'tutorial': return this.tutorial(c, msg.step)
+        case 'hire': return this.hire(c, msg.who)
+        case 'attrs': return this.setAttrs(c, msg.attrs)
+        case 'talents': return this.setTalents(c, msg.talents)
+        case 'craft': return this.craft(c, msg.recipe)
+        case 'chapter': return this.chapter(c, msg.step)
       }
     } catch (e) {
       c.send({ t: 'error', msg: (e as Error).message })
@@ -175,7 +202,7 @@ export class Hub {
     if (msg.room && this.opts.coop) c.invite = String(msg.room).toUpperCase().trim()
     if (c.pid) this.leaveConn(c, c.roomId ? this.room(c.roomId) : null)
     c.pid = undefined
-    c.send({ t: 'welcome', token: a.token, heroes: this.heroCards(a.id), coop: this.opts.coop, classes: Object.keys(CLASSES), invite: c.invite ?? null })
+    c.send({ t: 'welcome', token: a.token, heroes: this.heroCards(a.id), coop: this.opts.coop, classes: CLASS_ORDER, invite: c.invite ?? null, turnLimit: this.opts.turnLimit ?? 0 })
   }
 
   private heroCards(accountId: string): HeroCard[] {
@@ -186,13 +213,15 @@ export class Hub {
     })
   }
 
+  private members(r: RoomState) { return [r.hostId, ...r.guests] }
+
   // sala com batalha em andamento (ou patrulha) desse herói: é o que vira "Retomar batalha"
   private activeRoomOf(p: Player): RoomState | null {
     if (!p.roomId) return null
     const r = this.room(p.roomId)
-    if (!r || r.closed || (r.hostId !== p.id && r.guestId !== p.id)) return null
+    if (!r || r.closed || !this.members(r).includes(p.id)) return null
     if (r.battle.status === 'active' || r.patrol.on || r.result?.story) return r
-    if (r.kind === 'coop' && r.battle.status === 'lobby') return r
+    if (r.kind === 'coop' && (r.battle.status === 'lobby' || r.result)) return r
     return null
   }
 
@@ -214,7 +243,9 @@ export class Hub {
     if (code && this.opts.coop) {
       const byCode = this.roomByCode(code)
       if (!byCode || byCode.closed) c.send({ t: 'error', msg: `Sala ${code} não encontrada` })
-      else return this.attach(c, this.joinCoop(p.id, byCode))
+      else {
+        try { return this.attach(c, this.joinCoop(p.id, byCode)) } catch (e) { c.send({ t: 'error', msg: (e as Error).message }) }
+      }
     }
     const active = this.activeRoomOf(p)
     if (active) return this.attach(c, active)
@@ -224,7 +255,7 @@ export class Hub {
   private createHero(c: Conn, msg: { name: string; classe: Classe; look: Look }) {
     const name = String(msg.name ?? '').trim().replace(/\s+/g, ' ').slice(0, 16)
     if (name.length < 2) throw new Error('Nome muito curto')
-    if (!CLASSES[msg.classe]) throw new Error('Classe sem combate implementado')
+    if (!CLASSES[msg.classe]) throw new Error('Classe desconhecida')
     if (this.store.heroesOf(c.accountId!).length >= MAX_HEROES) throw new Error(`Limite de ${MAX_HEROES} personagens`)
     const p = this.store.createHero(c.accountId!, newCharacter(name, msg.classe, LOOKS[msg.look] ? msg.look : 'violeta', 1))
     c.send({ t: 'heroes', heroes: this.heroCards(c.accountId!), created: p.id })
@@ -234,8 +265,7 @@ export class Hub {
 
   // etapas do tutorial: só avançam para a frente; a vitória na Cripta (portão → caça → Odete) é marcada em finish()
   private tutorial(c: Conn, step: 'caca' | 'fim' | 'skip') {
-    if (!c.pid) throw new Error('Escolha um personagem')
-    const ch = this.char(c.pid)
+    const ch = this.char(c.pid!)
     const now = ch.tutorial ?? null
     let next: Character['tutorial'] = now
     if (step === 'skip') next = null
@@ -243,8 +273,10 @@ export class Hub {
     else if (step === 'fim' && now === 'odete') next = null
     if (next === now) return
     ch.tutorial = next
-    this.store.saveCharacter(c.pid, ch)
-    this.pushChar(c.pid)
+    // fim do tutorial: o sino da vila começa a tocar sozinho (capítulo)
+    if (next === null && !ch.chapter) ch.chapter = { step: 'sino', pistas: PISTA_REGIONS.filter((r) => ch.regions.includes(patrolKey(r))) }
+    this.store.saveCharacter(c.pid!, ch)
+    this.pushChar(c.pid!)
   }
 
   private switchHero(c: Conn) {
@@ -273,39 +305,60 @@ export class Hub {
 
   private connsIn(roomId: string) { return [...this.conns].filter((c) => c.roomId === roomId) }
 
+  // salas salvas por versões anteriores: região, um convidado só, Lia sempre junto
+  private migrate(r: RoomState) {
+    r.online = {}
+    r.region ??= 'cripta'
+    r.battle.map ??= 'cripta'
+    r.battle.region ??= 'cripta'
+    if (!Array.isArray(r.guests)) r.guests = r.guestId ? [r.guestId] : []
+    delete r.guestId
+    r.ready ??= {}
+    r.companion ??= r.kind === 'solo' && r.battle.units.some((u) => u.id === 'lia') ? 'lia' : 'solo'
+    r.variant ??= 'normal'
+    return r
+  }
   private room(id: string): RoomState | null {
     let r = this.rooms.get(id) ?? null
     if (!r) {
       r = this.store.loadRoom(id)
-      if (r) {
-        r.online = {}
-        r.region ??= 'cripta' // salas salvas antes das regiões
-        r.battle.map ??= 'cripta'
-        r.battle.region ??= 'cripta'
-        this.rooms.set(id, r)
-      }
+      if (r) this.rooms.set(id, this.migrate(r))
     }
     return r
   }
   private roomByCode(code: string): RoomState | null {
     for (const r of this.rooms.values()) if (r.code === code) return r
     const r = this.store.roomByCode(code)
-    if (r) { r.online = {}; r.region ??= 'cripta'; this.rooms.set(r.id, r) }
+    if (r) this.rooms.set(r.id, this.migrate(r))
     return r
   }
 
-  private blankRoom(id: string, kind: 'solo' | 'coop', hostId: string, region: RegionId): RoomState {
+  // heróis (e a Lia) nas vagas do mapa da região
+  private party(r: RoomState): Unit[] {
+    const m = MAPS[REGIONS[r.region].map]
+    const host = this.char(r.hostId)
+    if (r.kind === 'solo') {
+      const out = [heroUnit(r.hostId, host, m.hero[0], m.hero[1])]
+      if (r.companion === 'lia' && host.hired?.includes('lia') && !host.tutorial) out.push(liaUnit(m.ally[0], m.ally[1], host.level))
+      return out
+    }
+    return this.members(r).slice(0, MAX_PARTY).map((pid, i) => heroUnit(pid, pid === r.hostId ? host : this.char(pid), m.allies[i][0], m.allies[i][1]))
+  }
+
+  private blankRoom(id: string, kind: 'solo' | 'coop', hostId: string, region: RegionId, companion: Party = 'solo'): RoomState {
     const ch = this.char(hostId)
-    const m = MAPS[REGIONS[region].map]
-    return {
-      id, code: null, kind, hostId, guestId: null, closed: false, region, names: { [hostId]: ch.name }, online: {},
-      battle: createBattle(id + '#0', 'lobby', [heroUnit(hostId, ch, m.hero[0], m.hero[1]), liaUnit(m.ally[0], m.ally[1])], [], region),
+    const r: RoomState = {
+      id, code: null, kind, variant: 'normal', hostId, guests: [], ready: {}, companion, closed: false, region, names: { [hostId]: ch.name }, online: {},
+      battle: createBattle(id + '#0', 'lobby', [], [], region),
       seq: 0, result: null, patrol: { on: false, takeover: 'none', stopAfter: false, summary: null, reason: '' }, patrolDone: null,
       chat: [], marks: [], msgSeq: 0, campaign: this.store.loadCampaign(hostId), pendingGuest: false,
     }
+    r.battle.units = this.party(r)
+    r.battle.order = r.battle.units.map((u) => u.id)
+    return r
   }
 
-  // personagem com os saves antigos normalizados (espaços novos, vitória da versão anterior revelando o Bosque)
+  // personagem com os saves antigos normalizados (campos novos; pontos vêm do nível, nunca se acumulam)
   private char(pid: string): Character {
     let ch = this.store.loadCharacter(pid)
     if (!ch) { ch = demoCharacter(); this.store.saveCharacter(pid, ch) }
@@ -314,21 +367,27 @@ export class Hub {
   }
 
   // ------------------------------------------------------------ caçar
-  private hunt(c: Conn, region: RegionId) {
+  private hunt(c: Conn, region: RegionId, partyIn?: Party) {
     const def = REGIONS[region]
     if (!def) throw new Error('Região desconhecida')
     const ch = this.char(c.pid!)
     if (!ch.regions.includes(region)) throw new Error('Região ainda não descoberta')
+    // o herói sempre pode ir sozinho; a Lia só depois de contratada (o tutorial é sempre solo)
+    const party: Party = partyIn === 'lia' && !ch.tutorial ? 'lia' : 'solo'
+    if (party === 'lia' && !ch.hired?.includes('lia')) throw new Error(`Contrate a Lia na praça antes (${LIA_PRICE} de ouro)`)
     if (ch.tutorial === 'portao') { ch.tutorial = 'caca'; this.store.saveCharacter(c.pid!, ch); this.pushChar(c.pid!) }
     const id = 'solo-' + c.pid
     let r = this.room(id)
     if (r && r.battle.status === 'active') return this.attach(c, r) // retoma
-    if (!r) { r = this.blankRoom(id, 'solo', c.pid!, region); this.rooms.set(id, r) }
+    if (!r) { r = this.blankRoom(id, 'solo', c.pid!, region, party); this.rooms.set(id, r) }
     if (c.roomId && c.roomId !== id) this.leaveConn(c, this.room(c.roomId))
     r.region = region
+    r.companion = party
+    r.stage = 1
     r.closed = false
     r.patrol = { on: false, takeover: 'none', stopAfter: false, summary: null, reason: '' }
     r.patrolDone = null
+    r.result = null
     r.chat = []
     r.marks = []
     this.newEncounter(r)
@@ -338,28 +397,52 @@ export class Hub {
   private newEncounter(r: RoomState): Ev[] {
     const host = this.char(r.hostId)
     const region = r.region ?? 'cripta'
-    const m = MAPS[REGIONS[region].map]
     const first = !host.regions.includes(patrolKey(region))
     r.campaign = this.store.loadCampaign(r.hostId)
-    // tutorial: perdeu a primeira caça? a nova tentativa vem com esqueletos mais fracos e a Lia orientando
+    // tutorial: perdeu a primeira caça? a nova tentativa vem com esqueletos mais fracos
     const retry = host.tutorial === 'caca' && region === 'cripta' && r.result?.status === 'defeat'
-    const { kind, enemies } = encounterFor(region, this.rand, { first, level: host.level, sino: r.campaign.choices.sino, easy: retry })
-    const allies: Unit[] = [heroUnit(r.hostId, host, m.hero[0], m.hero[1])]
-    if (r.kind === 'coop' && r.guestId) allies.push(heroUnit(r.guestId, this.char(r.guestId), m.ally[0], m.ally[1]))
-    else allies.push(liaUnit(m.ally[0], m.ally[1]))
+    const prev = r.battle
+    const carry = region === 'fundicao' && (r.stage ?? 1) > 1 && r.result?.status === 'victory'
+    const allies = this.party(r)
+    const desafio = r.variant === 'desafio'
+    const { kind, enemies, forge } = encounterFor(region, this.rand, {
+      first, level: host.level, sino: r.campaign.choices.sino, easy: retry, party: allies.length, stage: r.stage ?? 1, desafio,
+    })
+    // Fundição: entre os encontros, cada herói recupera um terço do que perdeu (a sequência pesa)
+    if (carry) for (const u of allies) {
+      const was = prev.units.find((p) => p.id === u.id)
+      if (was) { u.hp = Math.max(1, Math.min(u.hpMax, was.hp + Math.round((u.hpMax - was.hp) / 3) + Math.round(u.hpMax * 0.15))); u.mp = Math.min(u.mpMax, was.mp + Math.round(u.mpMax * 0.4)) }
+    }
     r.seq++
     r.battle = createBattle(`${r.id}#${r.seq}`, kind, allies, enemies, region)
+    if (forge) r.battle.forge = forge
+    if (region === 'fundicao') { r.battle.stage = desafio ? 3 : r.stage ?? 1; r.battle.stages = desafio ? 1 : REGIONS.fundicao.stages }
+    r.battle.goal = this.goalFor(r, host)
     r.result = null
     r.pendingGuest = false
     if (r.patrol.on && r.patrol.summary) r.patrol.summary.incursions++
     const evs: Ev[] = [{ k: 'start', encounter: kind }]
     const lia = r.battle.units.find((u) => u.id === 'lia')
-    if (lia && retry) evs.push(this.say(r, 'Lia', 'de novo! Eles voltaram mais rachados. Eu seguro a ponte; você ataca de longe, atrás de mim.'))
-    else if (lia && host.tutorial === 'caca' && region === 'cripta') evs.push(this.say(r, 'Lia', `fico na ponte, ${host.name}. Você acerta os esqueletos de longe!`))
-    else if (lia) evs.push(this.say(r, 'Lia', kind === 'intro' ? 'segura a ponte!' : this.pickLine(LIA_START[region])))
-    else evs.push(this.say(r, 'Sala', `Incursão ${r.seq}: ${r.battle.units.filter((u) => u.kind === 'hero').map((u) => u.name).join(' e ')} em ${REGIONS[region].name}.`, 'system'))
+    const heroes = r.battle.units.filter((u) => u.kind === 'hero')
+    if (lia) evs.push(this.say(r, 'Lia', kind === 'intro' ? 'segura a ponte!' : this.pickLine(LIA_START[region])))
+    else if (retry) evs.push(this.say(r, 'Sala', 'Nova tentativa: os esqueletos voltaram mais rachados. Ataque de longe e use a ponte.', 'system'))
+    else if (heroes.length > 1) evs.push(this.say(r, 'Sala', `Incursão ${r.seq}: ${heroes.map((u) => u.name).join(', ')} em ${REGIONS[region].name}${desafio ? ' (Desafio)' : ''}.`, 'system'))
+    if (region === 'fundicao') evs.push(this.say(r, 'Sala', desafio ? 'Desafio da Fundição: o Sino Partido só sente o golpe quando uma alavanca o expõe. Combinem quem puxa e quem guarda.' : r.battle.stage === 3 ? 'Encontro 3 de 3: o Sino Partido.' : `Encontro ${r.battle.stage} de 3 na Fundição.`, 'system'))
+    if (r.battle.goal) evs.push({ k: 'goal', text: r.battle.goal.text })
     evs.push({ k: 'turn', u: r.battle.order[0], round: 1 })
     return evs
+  }
+
+  // objetivo do capítulo nesta região (só enquanto a pista não foi achada; a caça livre continua igual)
+  private goalFor(r: RoomState, host: Character): Battle['goal'] {
+    const region = r.region
+    const ch = host.chapter
+    if (!ch || host.tutorial || r.kind !== 'solo' && r.variant === 'desafio') return null
+    if (region === 'fundicao') return ch.step === 'fundicao' && (r.stage ?? 1) === 3 ? { region, kind: 'avoid', text: REGIONS.fundicao.goal, done: false, failed: false } : null
+    if (!PISTA_REGIONS.includes(region) || ch.pistas.includes(region) || ch.step === 'fim') return null
+    const text = REGIONS[region].goal
+    if (region === 'cripta' || region === 'bosque') return { region, kind: 'reach', text, cells: MAPS[REGIONS[region].map].goal, done: false, failed: false }
+    return { region, kind: 'avoid', avoid: region === 'mina' ? 'charge' : 'eclipse', text, done: false, failed: false }
   }
 
   private pickLine(lines: string[]) { return lines[Math.floor(this.rand() * lines.length)] }
@@ -377,8 +460,11 @@ export class Hub {
     const u = current(b)
     if (!u || u.owner !== c.pid) throw new Error('Não é o seu turno')
     if (this.autoControlled(r, u)) throw new Error('A patrulha está no controle. Use “Assumir no próximo turno”.')
-    if (a.type === 'telegraph' || a.type === 'charge') throw new Error('Ação inválida')
+    if (a.type === 'telegraph' || a.type === 'charge' || a.type === 'ring' || a.type === 'ringMark') throw new Error('Ação inválida')
     const evs = this.apply(r, u, a)
+    // o jogador agiu: cancela a jogada automática pendente (ausência ou tempo do turno)
+    this.clearTimer(r.id)
+    this.clearIdle(r.id)
     this.after(r, evs)
   }
 
@@ -391,6 +477,8 @@ export class Hub {
     if (a.type === 'cast') {
       if (!SPELLS[a.spell]) throw new Error('Habilidade desconhecida')
       const evs = applyCast(b, u, a.spell, a.x, a.y)
+      // ações livres (Passo Ágil) não passam a vez
+      if (SPELLS[a.spell].free) return [...evs, ...this.reactions(r, evs)]
       return [...evs, ...this.reactions(r, evs), ...advance(b)]
     }
     if (a.type === 'item') {
@@ -410,23 +498,24 @@ export class Hub {
       const evs = applyTelegraph(b, u, a.dx, a.dy)
       return [...evs, ...this.reactions(r, evs), ...advance(b)]
     }
-    if (a.type === 'charge') {
-      const evs = applyCharge(b, u)
-      return [...evs, ...advance(b)]
-    }
+    if (a.type === 'charge') return [...applyCharge(b, u), ...advance(b)]
+    if (a.type === 'ringMark') { const evs = applyRingMark(b, u); return [...evs, ...this.reactions(r, evs), ...advance(b)] }
+    if (a.type === 'ring') return [...applyRing(b, u), ...advance(b)]
     return advance(b)
   }
 
-  // falas contextuais da Lia
+  // falas contextuais da Lia (quando ela está junto)
   private reactions(r: RoomState, evs: Ev[]): Ev[] {
     const lia = r.battle.units.find((u) => u.id === 'lia')
     if (!lia || !alive(lia)) return []
     for (const e of evs) {
-      if (e.k === 'telegraph') return [this.say(r, 'Lia', this.pickLine(['linha vermelha! Sai da frente!', 'ele vai investir! Saia da linha!']))]
+      if (e.k === 'telegraph') return [this.say(r, 'Lia', e.ring ? 'a Badalada! Saiam de perto do sino!' : this.pickLine(['linha vermelha! Sai da frente!', 'ele vai investir! Saia da linha!']))]
       if (e.k !== 'cast') continue
       if (e.spell === 'tempestade' && e.hits.length >= 2) return [this.say(r, 'Lia', this.pickLine(['belo raio!', 'isso! Pegou os dois!', 'que estrondo!']))]
+      if (e.spell === 'tiro_perfurante' && e.hits.length >= 2) return [this.say(r, 'Lia', 'atravessou os dois!')]
+      if (e.spell === 'provocar' && e.hits.some((h) => h.taunt)) return [this.say(r, 'Lia', 'agora eles só têm olhos para você!')]
       if (e.spell === 'lanca_gelo' && e.hits.some((h) => h.frozen)) return [this.say(r, 'Lia', r.battle.units.some((x) => x.id === e.hits[0].u && x.behavior === 'charger') ? 'congelou o golem! A investida acabou.' : 'congelou! Esse não sai do lugar.')]
-      if (e.spell === 'barreira' && e.hits.some((h) => h.u === 'lia')) return [this.say(r, 'Lia', 'valeu pelo escudo!')]
+      if ((e.spell === 'barreira' || e.spell === 'cura') && e.hits.some((h) => h.u === 'lia')) return [this.say(r, 'Lia', e.spell === 'cura' ? 'obrigada, já estou de pé!' : 'valeu pelo escudo!')]
       if (e.hits.some((h) => h.guarded)) return [this.say(r, 'Lia', 'a sentinela está cobrindo esse arqueiro. Contorna!')]
       if (e.hits.some((h) => h.webbed && r.battle.units.find((x) => x.id === h.u)?.kind === 'hero')) return [this.say(r, 'Lia', 'você está na teia! Anda menos por dois turnos.')]
       if (e.hits.some((h) => h.u === 'lia') && lia.hp < 25 && lia.hp > 0) return [this.say(r, 'Lia', 'preciso de cobertura aqui!')]
@@ -449,12 +538,16 @@ export class Hub {
 
   // ------------------------------------------------------------ fim de batalha e recompensas (uma única vez)
   private finish(r: RoomState): Ev[] {
+    this.clearIdle(r.id)
     const b = r.battle
     const region = r.region ?? 'cripta'
     const def = REGIONS[region]
     const evs: Ev[] = []
     const rewards: Record<string, Reward> = {}
     let story = false
+    const stage = r.stage ?? 1
+    const stages = region === 'fundicao' && r.variant !== 'desafio' ? def.stages ?? 1 : 1
+    const finalStage = stage >= stages
     if (b.status === 'victory') {
       const dead = b.units.filter((u) => u.team === 'enemy')
       const bonus = region === 'cripta' && r.campaign.choices.sino === 'tocar' ? 1.25 : 1
@@ -474,7 +567,7 @@ export class Hub {
             if (this.rand() < d.chance) items[d.item] = (items[d.item] ?? 0) + (d.qty ?? 1)
         const pre = this.char(pid)
         const inTutorial = !!pre.tutorial
-        const rw: Reward = { name: pre.name, xp, gold, items, learned: [], regions: [], levelUps: 0, level: pre.level, first: false }
+        const rw: Reward = { name: pre.name, xp, gold, items, learned: [], regions: [], levelUps: 0, level: pre.level, first: false, recipes: [] }
         const ok = this.store.grantOnce(pid, 'enc:' + b.id, (ch) => {
           rw.levelUps = addXp(ch, xp)
           ch.gold += gold
@@ -482,23 +575,57 @@ export class Hub {
           rw.level = ch.level
         })
         if (!ok) rw.already = true
-        // primeira vitória manual na região: recompensa garantida, patrulha liberada e próxima região revelada
         const manual = !(r.patrol.on && pid === r.hostId)
-        const first = manual && this.store.grantOnce(pid, 'first_win:' + region, (ch) => {
-          for (const [id, q] of Object.entries(def.firstClear.items)) ch.inventory[id] = (ch.inventory[id] ?? 0) + q
-          for (const s of def.firstClear.learn) if (!ch.learned.includes(s)) ch.learned.push(s)
+        // primeira vitória manual na região: recompensa garantida, patrulha liberada e próxima região revelada.
+        // Na Fundição, só quando o chefe (último encontro) cai.
+        const classe = pre.classe
+        const fcItems = firstClearItems(region, classe)
+        const fcLearn = firstClearLearn(region, classe)
+        const fcRecipes = def.firstClear.recipes ?? []
+        const first = manual && finalStage && r.variant !== 'desafio' && this.store.grantOnce(pid, 'first_win:' + region, (ch) => {
+          for (const [id, q] of Object.entries(fcItems)) ch.inventory[id] = (ch.inventory[id] ?? 0) + q
+          for (const s of fcLearn) if (!ch.learned.includes(s)) ch.learned.push(s)
+          for (const rc of fcRecipes) if (!ch.recipes!.includes(rc)) ch.recipes!.push(rc)
           ch.gold += def.firstClear.gold
           if (!ch.regions.includes(patrolKey(region))) ch.regions.push(patrolKey(region))
           if (def.next && !ch.regions.includes(def.next)) ch.regions.push(def.next)
-          if (region === 'cripta' && ch.tutorial === 'caca') ch.tutorial = 'odete' // próxima indicação: a banca da Odete
+          if (region === 'cripta' && ch.tutorial === 'caca') {
+            ch.tutorial = 'odete' // próxima indicação: a banca da Odete
+            ch.chapter ??= { step: 'sino', pistas: [] } // na volta, o sino da praça toca sozinho
+          }
+          if (region === 'fundicao' && ch.chapter) ch.chapter.step = 'fim' // o sino da vila é refundido
         })
         if (first) {
           rw.first = true
-          for (const [id, q] of Object.entries(def.firstClear.items)) rw.items[id] = (rw.items[id] ?? 0) + q
-          rw.learned.push(...def.firstClear.learn)
+          for (const [id, q] of Object.entries(fcItems)) rw.items[id] = (rw.items[id] ?? 0) + q
+          rw.learned.push(...fcLearn)
+          rw.recipes!.push(...fcRecipes)
           rw.gold += def.firstClear.gold
           rw.regions.push(patrolKey(region))
           if (def.next) rw.regions.push(def.next)
+          if (region === 'fundicao') rw.chapter = 'fim'
+        }
+        // Desafio da Fundição: recompensa própria, uma vez por herói
+        if (r.variant === 'desafio' && this.store.grantOnce(pid, 'desafio:fundicao', (ch) => {
+          if (!ch.recipes!.includes('insignia_fundicao')) ch.recipes!.push('insignia_fundicao')
+          ch.inventory.bronze_partido = (ch.inventory.bronze_partido ?? 0) + 1
+          ch.gold += 100
+        })) { rw.first = true; rw.recipes!.push('insignia_fundicao'); rw.items.bronze_partido = (rw.items.bronze_partido ?? 0) + 1; rw.gold += 100 }
+        // pista do capítulo: objetivo cumprido nesta região (vale para o anfitrião; no grupo, para cada um que tem o capítulo)
+        const g = b.goal
+        if (g && PISTA_REGIONS.includes(region)) {
+          const got = g.kind === 'reach' ? g.done : !g.failed
+          rw.goal = got ? 'done' : 'failed'
+          if (got) this.store.grantOnce(pid, 'pista:' + region, (ch) => {
+            if (!ch.chapter || ch.chapter.pistas.includes(region)) return
+            ch.chapter.pistas.push(region)
+            rw.pista = region
+            if (ch.chapter.step === 'pistas' && PISTA_REGIONS.every((p) => ch.chapter!.pistas.includes(p))) {
+              ch.chapter.step = 'fundicao'
+              if (!ch.regions.includes('fundicao')) { ch.regions.push('fundicao'); rw.regions.push('fundicao') }
+              rw.chapter = 'fundicao'
+            }
+          })
         }
         // escolha do sino: depois de uma vitória manual na Cripta, fora do tutorial (o tutorial leva direto de volta à vila)
         if (region === 'cripta' && manual && pid === r.hostId && !r.campaign.choices.sino && !inTutorial) story = true
@@ -512,6 +639,7 @@ export class Hub {
       }
       const lia = b.units.find((u) => u.id === 'lia')
       if (lia) evs.push(this.say(r, 'Lia', this.pickLine(LIA_WIN[region])))
+      if (region === 'fundicao' && !finalStage) evs.push(this.say(r, 'Sala', `Encontro ${stage} de ${stages} vencido. Siga para o próximo — a vida perdida volta só em parte.`, 'system'))
     } else if (b.retreated) {
       evs.push(this.say(r, 'Sala', 'Você recuou. Nada foi perdido além das poções usadas.', 'system'))
     } else {
@@ -519,7 +647,11 @@ export class Hub {
       if (r.patrol.on) r.patrol.stopAfter = true
       if (r.patrol.summary) r.patrol.summary.reason = 'O herói caiu em combate'
     }
-    r.result = { status: b.status as 'victory' | 'defeat', rewards, story, retreat: !!b.retreated }
+    r.result = { status: b.status as 'victory' | 'defeat', rewards, story, retreat: !!b.retreated, stage, stages }
+    // Fundição: a vitória segue a sequência; a derrota deixa "Tentar de novo" repetir o mesmo encontro com a vida cheia
+    // (voltar à vila recomeça do primeiro)
+    r.stage = b.status === 'victory' ? (finalStage ? 1 : stage + 1) : b.status === 'defeat' && region === 'fundicao' && r.variant !== 'desafio' && !b.retreated ? stage : 1
+    if (r.kind === 'coop') r.ready = {}
     if (r.kind === 'coop' && r.pendingGuest) r.pendingGuest = false
     return evs
   }
@@ -534,8 +666,9 @@ export class Hub {
     if (r.patrol.on) throw new Error('Use “Encerrar após esta incursão” para terminar a patrulha')
     if (r.battle.status === 'active') throw new Error('A batalha ainda está em andamento. Use “Recuar” para voltar à vila.')
     if (r.result?.story) throw new Error('Escolha o destino do sino antes de sair')
-    if (r.kind === 'coop') return this.coop(c, r, 'leave')
+    if (r.kind === 'coop') return this.coop(c, r, 'leave', {})
     r.patrolDone = null
+    r.stage = 1
     this.save(r)
     this.leaveConn(c, r)
     this.toVillage(c, 'gate')
@@ -547,6 +680,7 @@ export class Hub {
     if (r.hostId !== c.pid) throw new Error('Só o anfitrião decide recuar')
     if (r.patrol.on) throw new Error('Durante a patrulha use “Encerrar após esta incursão”')
     this.clearTimer(r.id)
+    this.clearIdle(r.id)
     b.status = 'defeat'
     b.retreated = true
     this.after(r, [{ k: 'end', status: 'defeat' }])
@@ -563,6 +697,7 @@ export class Hub {
     if (r.hostId !== c.pid) throw new Error('Só o anfitrião inicia a próxima incursão')
     if (r.battle.status === 'active') throw new Error('A batalha ainda está em andamento')
     if (r.result?.story) throw new Error('Escolha o destino do sino antes de seguir')
+    if (r.kind === 'coop') this.checkStart(r)
     r.patrolDone = null
     this.after(r, this.newEncounter(r))
   }
@@ -580,7 +715,7 @@ export class Hub {
       p.stopAfter = false
       p.summary = { incursions: r.battle.status === 'active' ? 1 : 0, wins: 0, xp: 0, gold: 0, items: {}, levelUps: 0, region: r.region }
       r.patrolDone = null
-      const evs: Ev[] = [this.say(r, 'Patrulha', 'Patrulha iniciada. O herói decide sozinho; você pode assumir quando quiser.', 'patrol')]
+      const evs: Ev[] = [this.say(r, 'Patrulha', `Patrulha iniciada. ${CLASSES[this.char(c.pid).classe].patrol}`, 'patrol')]
       if (r.battle.status !== 'active') evs.push(...this.newEncounter(r))
       return this.after(r, evs)
     }
@@ -609,6 +744,7 @@ export class Hub {
     const s = r.patrol.summary
     r.patrol = { on: false, takeover: 'none', stopAfter: false, summary: null, reason: '' }
     r.patrolDone = s ?? { incursions: 0, wins: 0, xp: 0, gold: 0, items: {}, levelUps: 0, region: r.region }
+    r.stage = 1
     this.say(r, 'Patrulha', `Patrulha encerrada: ${r.patrolDone.wins} vitórias, +${r.patrolDone.xp} XP.`, 'patrol')
     this.save(r)
     for (const c of this.connsIn(r.id)) { this.leaveConn(c, r); this.toVillage(c, 'gate', r.patrolDone) }
@@ -647,7 +783,11 @@ export class Hub {
     let auto = this.autoControlled(r, u)
     let extra = 0
     if (!auto && u.owner && !r.online[u.owner]) { auto = true; extra = 5000 }
-    if (!auto) return
+    if (!auto) {
+      // cooperativo: jogador presente tem um tempo por turno; depois, a jogada automática age por ele
+      if (r.kind === 'coop' && this.opts.turnLimit) this.armIdle(r, u)
+      return
+    }
     const uid = u.id
     this.schedule(r, delay(wait + extra), () => {
       // o jogador ausente pode ter voltado durante a espera: devolve o turno a ele
@@ -656,6 +796,24 @@ export class Hub {
       if (!this.autoControlled(r, cur) && cur.owner && r.online[cur.owner]) return
       this.runAI(r)
     })
+  }
+
+  private armIdle(r: RoomState, u: Unit) {
+    this.clearIdle(r.id)
+    const id = r.battle.id, uid = u.id, round = r.battle.round
+    this.idle.set(r.id, setTimeout(() => {
+      this.idle.delete(r.id)
+      const cur = current(r.battle)
+      if (r.battle.id !== id || r.battle.status !== 'active' || !cur || cur.id !== uid || r.battle.round !== round) return
+      this.say(r, 'Sala', `${cur.name} demorou: a jogada automática agiu neste turno.`, 'system')
+      this.clearTimer(r.id)
+      this.runAI(r, true)
+    }, this.opts.turnLimit))
+  }
+  private clearIdle(id: string) {
+    const t = this.idle.get(id)
+    if (t) clearTimeout(t)
+    this.idle.delete(id)
   }
 
   private schedule(r: RoomState, ms: number, fn: () => void) {
@@ -667,26 +825,38 @@ export class Hub {
     this.timers.delete(id)
   }
 
-  private runAI(r: RoomState) {
+  private runAI(r: RoomState, timedOut = false) {
     const b = r.battle
     if (b.status !== 'active') return
     const u = current(b)
     if (!u) return
-    const plan = planFor(b, u)
     const evs: Ev[] = []
     const away = u.kind === 'hero' && !this.autoControlled(r, u)
-    if (away) evs.push(this.say(r, 'Sala', `${u.name} está ausente: ${plan.reason.toLowerCase()}`))
-    else if (u.kind === 'hero') evs.push(this.say(r, 'Patrulha', plan.reason, 'patrol'))
-    r.patrol.reason = u.kind === 'hero' ? plan.reason : r.patrol.reason
-    for (const step of plan.steps) {
-      try {
-        evs.push(...this.apply(r, u, step))
-      } catch (e) {
-        this.opts.log?.('IA: jogada inválida', u.id, step, (e as Error).message)
-        evs.push(...advance(b))
+    // depois de uma ação livre (Passo Ágil) o herói replaneja do lugar novo, no mesmo turno
+    for (let k = 0; k < 3 && b.status === 'active' && current(b)?.id === u.id; k++) {
+      const plan = planFor(b, u)
+      if (away && !timedOut) evs.push(this.say(r, 'Sala', `${u.name} está ausente: ${plan.reason.toLowerCase()}`))
+      else if (u.kind === 'hero' && !away) evs.push(this.say(r, 'Patrulha', plan.reason, 'patrol'))
+      if (u.kind === 'hero') r.patrol.reason = plan.reason
+      let free = false
+      for (const step of plan.steps) {
+        const before = current(b)?.id
+        try {
+          evs.push(...this.apply(r, u, step))
+        } catch (e) {
+          this.opts.log?.('IA: jogada inválida', u.id, step, (e as Error).message)
+          evs.push(...advance(b))
+          break
+        }
+        // move e ações livres não passam a vez: segue o plano
+        if (b.status !== 'active' || current(b)?.id !== before) break
+        if (step.type === 'cast' && SPELLS[step.spell].free) { free = true; continue }
+        if (step.type !== 'move') break
       }
-      if (step.type !== 'move' || b.status !== 'active') break
+      if (!free) break
     }
+    // o plano pode terminar sem passar a vez (ex.: só um salto): passa agora
+    if (b.status === 'active' && current(b)?.id === u.id && (b.moved || b.acted || b.dashed)) evs.push(...advance(b))
     // reação da Lia quando um esqueleto pisa na ponte
     const mv = evs.find((e) => e.k === 'move' && e.u.startsWith('e'))
     if ((b.map ?? 'cripta') === 'cripta' && mv && mv.k === 'move' && mv.path.some(([x, y]) => x === 4 && y === 4) && b.units.some((x) => x.id === 'lia' && alive(x))) evs.push(this.say(r, 'Lia', 'estão na ponte!'))
@@ -706,6 +876,7 @@ export class Hub {
     if (this.inActiveBattle(c.pid!)) throw new Error('Troque de equipamento fora da batalha')
     const ch = this.char(c.pid!)
     if (!(ch.inventory[itemId] > 0)) throw new Error('Você não tem esse item')
+    if (!canEquip(ch.classe, itemId)) throw new Error(`${it.name} não serve para ${CLASSES[ch.classe].name}`)
     const slot = it.slot as Slot
     const prev = ch.equipment[slot]
     ch.inventory[itemId]--
@@ -758,12 +929,108 @@ export class Hub {
   private prepare(c: Conn, spells: SpellId[]) {
     const ch = this.char(c.pid!)
     const uniq = [...new Set(spells)].filter((s) => CLASSES[ch.classe].spells.includes(s))
-    if (!uniq.length || uniq.length > PREPARED_SLOTS) throw new Error(`Prepare de 1 a ${PREPARED_SLOTS} magias`)
-    if (uniq.some((s) => !ch.learned.includes(s))) throw new Error('Magia ainda não aprendida')
+    if (!uniq.length || uniq.length > PREPARED_SLOTS) throw new Error(`Prepare de 1 a ${PREPARED_SLOTS} habilidades`)
+    if (uniq.some((s) => !ch.learned.includes(s))) throw new Error('Habilidade ainda não aprendida')
     ch.prepared = uniq
     this.store.saveCharacter(c.pid!, ch)
     this.pushChar(c.pid!)
     this.refreshIdleHero(c.pid!)
+  }
+
+  // ------------------------------------------------------------ Lia, pontos, talentos, oficina, capítulo
+  private hire(c: Conn, who: string) {
+    if (who !== 'lia') throw new Error('Auxiliar desconhecido')
+    const ch = this.char(c.pid!)
+    if (ch.tutorial) throw new Error('Termine a primeira caça antes de contratar ajuda')
+    if (ch.hired!.includes('lia')) throw new Error('A Lia já está contratada')
+    if (ch.gold < LIA_PRICE) throw new Error(`Ouro insuficiente: faltam ${LIA_PRICE - ch.gold}`)
+    // contratação única: grantOnce garante que o ouro sai uma vez só, mesmo com dois cliques ou duas abas
+    const ok = this.store.grantOnce(c.pid!, 'hire:lia', (x) => {
+      if (x.gold < LIA_PRICE) throw new Error(`Ouro insuficiente: faltam ${LIA_PRICE - x.gold}`)
+      x.gold -= LIA_PRICE
+      x.hired = [...(x.hired ?? []), 'lia']
+    })
+    if (!ok) throw new Error('A Lia já está contratada')
+    this.pushChar(c.pid!)
+    c.send({ t: 'hired', who: 'lia' })
+  }
+
+  private inVillage(pid: string) {
+    if (this.inActiveBattle(pid)) throw new Error('Pontos e talentos se distribuem na vila, fora da batalha')
+  }
+
+  // distribuição completa dos pontos (redistribuir é só mandar outra): o total vem do nível, então nunca duplica
+  private setAttrs(c: Conn, attrs: Attrs) {
+    this.inVillage(c.pid!)
+    const ch = this.char(c.pid!)
+    const next = {} as Attrs
+    let sum = 0
+    for (const a of ATTRS) {
+      const v = Math.floor(Number(attrs?.[a] ?? 0))
+      if (!(v >= 0)) throw new Error('Valor inválido')
+      next[a] = v
+      sum += v
+    }
+    if (sum > attrPointsAt(ch.level)) throw new Error(`Você tem ${attrPointsAt(ch.level)} pontos no nível ${ch.level}`)
+    ch.attrs = next
+    this.store.saveCharacter(c.pid!, ch)
+    this.pushChar(c.pid!)
+    this.refreshIdleHero(c.pid!)
+  }
+
+  private setTalents(c: Conn, list: string[]) {
+    this.inVillage(c.pid!)
+    const ch = this.char(c.pid!)
+    const uniq = [...new Set((list ?? []).map(String))]
+    const tiers = new Set<number>()
+    for (const id of uniq) {
+      const t = TALENT_BY_ID[id]
+      if (!t || t.classe !== ch.classe) throw new Error('Talento de outra classe')
+      if (t.tier > ch.level) throw new Error(`${t.name} libera no nível ${t.tier}`)
+      if (tiers.has(t.tier)) throw new Error('Escolha um talento por faixa (10, 20, 30)')
+      tiers.add(t.tier)
+    }
+    if (uniq.length > talentPointsAt(ch.level)) throw new Error(`Você tem ${talentPointsAt(ch.level)} ponto(s) de talento`)
+    ch.talents = uniq
+    this.store.saveCharacter(c.pid!, ch)
+    this.pushChar(c.pid!)
+    this.refreshIdleHero(c.pid!)
+  }
+
+  // receita: consome materiais e ouro e entrega o item numa operação só
+  private craft(c: Conn, recipeId: string) {
+    const rc = RECIPE_BY_ID[recipeId]
+    if (!rc) throw new Error('Receita desconhecida')
+    if (this.inActiveBattle(c.pid!)) throw new Error('A oficina fica na vila')
+    const ch = this.char(c.pid!)
+    if (!rc.known && !ch.recipes!.includes(rc.id)) throw new Error('Receita ainda não descoberta')
+    for (const [id, q] of Object.entries(rc.mats)) if ((ch.inventory[id] ?? 0) < q) throw new Error(`Falta ${ITEMS[id]?.name ?? id}: ${ch.inventory[id] ?? 0}/${q}`)
+    if (ch.gold < rc.gold) throw new Error(`Ouro insuficiente: faltam ${rc.gold - ch.gold}`)
+    for (const [id, q] of Object.entries(rc.mats)) { ch.inventory[id] -= q; if (!ch.inventory[id]) delete ch.inventory[id] }
+    ch.gold -= rc.gold
+    ch.inventory[rc.result] = (ch.inventory[rc.result] ?? 0) + 1
+    // primeira peça feita: a oficina avança o capítulo, se estiver esperando por isso
+    this.store.saveCharacter(c.pid!, ch)
+    this.pushChar(c.pid!)
+    c.send({ t: 'crafted', recipe: rc.id, item: rc.result })
+  }
+
+  // conversas do capítulo: Lia reconhece a marca (sino → oficina); Ivo manda procurar a marca nas regiões (oficina → pistas)
+  private chapter(c: Conn, step: 'lia' | 'ivo') {
+    const ch = this.char(c.pid!)
+    const cp = ch.chapter
+    if (!cp || ch.tutorial) throw new Error('O capítulo começa depois da primeira caça')
+    if (step === 'lia' && cp.step === 'sino') cp.step = 'oficina'
+    else if (step === 'ivo' && cp.step === 'oficina') {
+      cp.step = 'pistas'
+      // saves antigos já trazem as pistas das regiões vencidas: com as quatro, a Fundição abre na hora
+      if (PISTA_REGIONS.every((r) => cp.pistas.includes(r))) {
+        cp.step = 'fundicao'
+        if (!ch.regions.includes('fundicao')) ch.regions.push('fundicao')
+      }
+    } else return
+    this.store.saveCharacter(c.pid!, ch)
+    this.pushChar(c.pid!)
   }
 
   // fora de combate (resultado/lobby), a ficha nova já aparece no herói do tabuleiro
@@ -774,7 +1041,11 @@ export class Hub {
       if (!u) continue
       const ch = this.char(pid)
       const s = effectiveStats(ch)
-      Object.assign(u, { atk: s.atk, def: s.def, spells: [...ch.prepared], hpMax: s.hpMax, mpMax: s.mpMax, name: ch.name, level: ch.level, webResist: s.webResist, ringMana: s.ringMana })
+      Object.assign(u, {
+        atk: s.atk, def: s.def, spells: [...ch.prepared], hpMax: s.hpMax, mpMax: s.mpMax, name: ch.name, level: ch.level, webResist: s.webResist, ringMana: s.ringMana,
+        allyGuard: s.allyGuard, pot: s.pot, talents: [...(ch.talents ?? [])], sprite: spriteOf(ch.classe, ch.look),
+      })
+      if (r.battle.status === 'lobby') { u.hp = s.hpMax; u.mp = s.mpMax }
       this.save(r)
       this.broadcast(r, [])
     }
@@ -823,39 +1094,60 @@ export class Hub {
     this.after(r, [this.say(r, 'Campanha', text, 'system')])
   }
 
-  // ------------------------------------------------------------ cooperativo
-  private coop(c: Conn, r: RoomState | null, cmd: string, code?: string, region?: RegionId) {
+  // ------------------------------------------------------------ cooperativo (até 4 jogadores reais)
+  private checkStart(r: RoomState) {
+    const n = this.members(r).length
+    if (n > MAX_PARTY) throw new Error(`A sala comporta até ${MAX_PARTY} heróis`)
+    if (r.variant === 'desafio' && n < 2) throw new Error('O Desafio da Fundição precisa de 2 a 4 jogadores')
+    const waiting = r.guests.filter((g) => !r.ready[g])
+    if (waiting.length) throw new Error(`Esperando ${waiting.map((g) => r.names[g] ?? 'jogador').join(', ')} marcar Pronto`)
+  }
+
+  private coop(c: Conn, r: RoomState | null, cmd: string, msg: { code?: string; region?: RegionId; variant?: 'normal' | 'desafio'; ready?: boolean }) {
     if (!this.opts.coop) throw new Error('Cooperativo precisa do servidor (npm run dev)')
     const pid = c.pid!
     if (cmd === 'create') {
       if (r?.kind === 'coop') throw new Error('Você já está numa sala')
       if (r && r.battle.status === 'active') throw new Error('Termine a batalha antes')
-      const reg = region && REGIONS[region] ? region : 'cripta'
-      if (!this.char(pid).regions.includes(reg)) throw new Error('Região ainda não descoberta')
+      const variant = msg.variant === 'desafio' ? 'desafio' : 'normal'
+      const reg = variant === 'desafio' ? 'fundicao' : msg.region && REGIONS[msg.region] ? msg.region : 'cripta'
+      if (!this.char(pid).regions.includes(reg)) throw new Error(variant === 'desafio' ? 'Descubra a Fundição do Sino Partido antes' : 'Região ainda não descoberta')
       let newCode = ''
       do newCode = Array.from({ length: 6 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('')
       while (this.roomByCode(newCode))
       const room = this.blankRoom('coop-' + uid(), 'coop', pid, reg)
       room.code = newCode
+      room.variant = variant
+      room.stage = 1
       this.rooms.set(room.id, room)
-      this.say(room, 'Sala', `Sala ${newCode} criada para ${REGIONS[reg].name}. Envie o convite; quem entrar ocupa a vaga da Lia.`, 'system')
+      this.say(room, 'Sala', variant === 'desafio'
+        ? `Desafio da Fundição, sala ${newCode}: de 2 a 4 jogadores, sem auxiliares. Envie o convite.`
+        : `Sala ${newCode} criada para ${REGIONS[reg].name}. Até ${MAX_PARTY} heróis; envie o convite.`, 'system')
       this.save(room)
       this.leaveConn(c, r)
       return this.attach(c, room)
     }
     if (cmd === 'join') {
-      const room = this.roomByCode(String(code ?? '').toUpperCase().trim())
+      const room = this.roomByCode(String(msg.code ?? '').toUpperCase().trim())
       if (!room || room.closed) throw new Error('Sala não encontrada')
       const joined = this.joinCoop(pid, room)
       this.leaveConn(c, r)
       return this.attach(c, joined)
     }
     if (!r) throw new Error('Você não está numa sala cooperativa')
+    if (cmd === 'ready') {
+      if (r.kind !== 'coop') throw new Error('Você não está numa sala cooperativa')
+      r.ready[pid] = msg.ready !== false
+      this.save(r)
+      return this.broadcast(r, [])
+    }
     if (cmd === 'start') {
       if (r.kind !== 'coop' || r.hostId !== pid) throw new Error('Só o anfitrião começa')
       if (r.battle.status === 'active') throw new Error('Já há uma batalha')
       if (r.result?.story) throw new Error('Escolha o destino do sino antes')
-      if (region && REGIONS[region] && this.char(pid).regions.includes(region)) r.region = region
+      if (r.variant !== 'desafio' && msg.region && REGIONS[msg.region] && this.char(pid).regions.includes(msg.region) && msg.region !== r.region) { r.region = msg.region; r.stage = 1 }
+      this.checkStart(r)
+      r.ready[pid] = true
       return this.after(r, this.newEncounter(r))
     }
     if (cmd === 'leave') {
@@ -865,12 +1157,16 @@ export class Hub {
         r.closed = true
         this.say(r, 'Sala', 'O anfitrião encerrou a sala.', 'system')
         this.clearTimer(r.id)
+        this.clearIdle(r.id)
         this.save(r)
         for (const o of others) { o.send({ t: 'notice', msg: 'O anfitrião encerrou a sala. Voltando à vila.' }); this.leaveConn(o, r); this.toVillage(o, 'gate') }
       } else {
-        r.guestId = null
+        r.guests = r.guests.filter((g) => g !== pid)
+        delete r.ready[pid]
         delete r.online[pid]
-        this.say(r, 'Sala', `${r.names[pid] ?? 'Parceiro'} saiu. A Lia volta no próximo encontro.`, 'system')
+        // fora de combate, o herói sai do tabuleiro na hora; em combate, ele segue na jogada automática até o fim
+        if (r.battle.status !== 'active') this.relobby(r)
+        this.say(r, 'Sala', `${r.names[pid] ?? 'Parceiro'} saiu da sala.`, 'system')
         this.save(r)
         this.broadcast(r, [])
       }
@@ -883,23 +1179,29 @@ export class Hub {
     if (!r) return
     c.roomId = undefined
     r.online[c.pid!] = this.connsIn(r.id).some((o) => o.pid === c.pid)
-    if (!this.connsIn(r.id).length && !(r.patrol.on && r.patrol.stopAfter)) this.clearTimer(r.id)
+    if (!this.connsIn(r.id).length && !(r.patrol.on && r.patrol.stopAfter)) { this.clearTimer(r.id); this.clearIdle(r.id) }
+  }
+
+  // tabuleiro de espera com todos os heróis da sala nas vagas do mapa
+  private relobby(r: RoomState) {
+    r.battle = createBattle(r.id + '#0', 'lobby', this.party(r), [], r.region)
+    r.result = null
   }
 
   private joinCoop(pid: string, room: RoomState): RoomState {
-    if (room.hostId === pid) return room
-    if (room.guestId && room.guestId !== pid) throw new Error('A sala já tem dois jogadores')
-    if (room.guestId === pid) return room
-    room.guestId = pid
+    if (room.kind !== 'coop') throw new Error('Sala não encontrada')
+    if (room.hostId === pid || room.guests.includes(pid)) return room // reconexão: volta para a mesma vaga
+    if (this.members(room).length >= MAX_PARTY) throw new Error(`A sala já está cheia (${MAX_PARTY} jogadores)`)
+    room.guests.push(pid)
+    room.ready[pid] = false
     const ch = this.char(pid)
     room.names[pid] = ch.name
-    const m = MAPS[REGIONS[room.region ?? 'cripta'].map]
-    if (room.battle.status === 'lobby' || (room.battle.status !== 'active' && !room.result)) {
-      room.battle = createBattle(room.id + '#0', 'lobby', [heroUnit(room.hostId, this.char(room.hostId), m.hero[0], m.hero[1]), heroUnit(pid, ch, m.ally[0], m.ally[1])], [], room.region)
-      this.say(room, 'Sala', `${ch.name} entrou com a própria ficha e ocupa a vaga da Lia.`, 'system')
+    if (room.battle.status !== 'active') {
+      this.relobby(room)
+      this.say(room, 'Sala', `${ch.name} (${CLASSES[ch.classe].name}, nível ${ch.level}) entrou com a própria ficha.`, 'system')
     } else {
       room.pendingGuest = true
-      this.say(room, 'Sala', `${ch.name} entrou. Ocupa a vaga da Lia a partir do próximo encontro.`, 'system')
+      this.say(room, 'Sala', `${ch.name} entrou. Joga a partir do próximo encontro.`, 'system')
     }
     this.save(room)
     return room
@@ -913,10 +1215,11 @@ export class Hub {
   }
 
   // usado pelos testes
-  debugRoomOf(pid: string) { for (const r of this.rooms.values()) if (r.hostId === pid || r.guestId === pid) if (!r.closed) return r; return null }
+  debugRoomOf(pid: string) { for (const r of this.rooms.values()) if (this.members(r).includes(pid)) if (!r.closed) return r; return null }
 }
 
 export function reachPath(b: Battle, u: Unit, x: number, y: number) {
   return pathTo(reachable(b, u), x, y)
 }
+export type { XY }
 export { key }

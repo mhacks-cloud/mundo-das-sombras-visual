@@ -79,8 +79,8 @@ test('herói existente, vila, Cripta, recompensa única, grimório, patrulha e c
   hub.handle(a, { t: 'hunt', region: 'bosque' })
   assert.match(a.errors.at(-1)!, /não descoberta/)
 
-  // 2) Cripta: turno do Zarathos, esqueletos como na arte
-  hub.handle(a, { t: 'hunt', region: 'cripta' })
+  // 2) Cripta com a Lia (herói antigo já a tinha): turno do Zarathos, esqueletos como na arte
+  hub.handle(a, { t: 'hunt', region: 'cripta', party: 'lia' })
   const r = a.room!
   assert.equal(r.kind, 'solo')
   assert.equal(r.battle.map, 'cripta')
@@ -189,6 +189,9 @@ test('herói existente, vila, Cripta, recompensa única, grimório, patrulha e c
   hub.handle(g, { t: 'mark', x: 4, y: 3 })
   assert.equal(a2.room!.marks.at(-1)!.name, g.char!.name)
   hub.handle(a2, { t: 'coop', cmd: 'start' })
+  assert.match(a2.errors.at(-1)!, /Pronto/, 'só começa com todos prontos')
+  hub.handle(g, { t: 'coop', cmd: 'ready' })
+  hub.handle(a2, { t: 'coop', cmd: 'start' })
   assert.equal(a2.room!.battle.status, 'active')
   assert.equal(current(a2.room!.battle)!.owner, a2.pid)
   const hb = a2.room!.battle
@@ -271,7 +274,7 @@ test('Bosque: Aranha-Mãe pode derrubar as Botas do Batedor e elas reduzem a tei
   const a = enter(hub)
   // libera o Bosque como se a Cripta já tivesse sido vencida
   store.grantOnce(a.pid!, 'teste', (c) => { c.regions.push('cripta_patrulha', 'bosque'); c.level = 13; c.atk = 17; c.hpMax = 64; c.mpMax = 42 })
-  hub.handle(a, { t: 'hunt', region: 'bosque' })
+  hub.handle(a, { t: 'hunt', region: 'bosque', party: 'lia' })
   const b = a.room!.battle
   assert.equal(b.map, 'bosque')
   assert.ok(b.units.some((u) => u.enemy === 'aranha_mae'))
@@ -424,6 +427,7 @@ test('cooperativo: quem recarrega a página não perde a vez; ausente de verdade
   const a = enter(hub)
   hub.handle(a, { t: 'coop', cmd: 'create', region: 'cripta' })
   const g = enter(hub, undefined, 0, a.room!.code!)
+  hub.handle(g, { t: 'coop', cmd: 'ready' })
   hub.handle(a, { t: 'coop', cmd: 'start' })
   assert.equal(current(a.room!.battle)!.owner, a.pid)
   const before = JSON.stringify(a.room!.battle)
@@ -463,10 +467,11 @@ test('primeiro acesso: criar herói → vila com a Lia → portão → primeira 
   hub.handle(a, { t: 'tutorial', step: 'caca' })
   assert.equal(a.char!.tutorial, 'caca')
 
-  // primeira caça: Cripta, manual, com a Lia; recarregar no meio retoma a luta
-  hub.handle(a, { t: 'hunt', region: 'cripta' })
+  // primeira caça: Cripta, manual, sozinho (a Lia fica na praça); recarregar no meio retoma a luta
+  hub.handle(a, { t: 'hunt', region: 'cripta', party: 'lia' })
   assert.equal(a.room!.patrol.on, false)
-  assert.ok(a.room!.battle.units.some((u) => u.id === 'lia'))
+  assert.ok(!a.room!.battle.units.some((u) => u.id === 'lia'), 'o tutorial é sempre solo')
+  assert.equal(a.room!.battle.units.filter((u) => u.team === 'ally').length, 1)
   const token = a.token!
   const b1 = client(hub)
   hub.handle(b1, { t: 'hello', token })

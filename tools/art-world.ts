@@ -22,7 +22,7 @@ function bevel(p: Pix, light: string, mortar: string, dark: string) {
   for (const [x, y, c] of cells) p.set(x, y, c)
 }
 
-export type Theme = 'bosque' | 'mina' | 'ruinas' | 'vila'
+export type Theme = 'bosque' | 'mina' | 'ruinas' | 'vila' | 'fundicao'
 
 // ---------------------------------------------------------------- pisos
 export function grassTile(v: number, bright = false): Pix {
@@ -130,6 +130,7 @@ const SLAB_PAL: Record<Theme, SlabPal> = {
   mina: { top: '#5e545c', a: '#3e353b', b: '#352d33', line: '#ff7a2a', bottom: '#1a1418', dark: 0 },
   ruinas: { top: '#a29cae', a: '#77718a', b: '#6a6578', line: '#57526a', bottom: '#2a2633', dark: 0 },
   vila: { top: '#6fa043', a: '#6a4e36', b: '#5a412c', line: '#4a3424', bottom: '#22160f', dark: 0 },
+  fundicao: { top: '#5a504c', a: '#3a302c', b: '#2e2622', line: '#ff7a2a', bottom: '#160f0c', dark: 0 },
 }
 export function slab(theme: Theme, side: 'l' | 'r', v: number): Pix {
   const P = SLAB_PAL[theme]
@@ -139,7 +140,7 @@ export function slab(theme: Theme, side: 'l' | 'r', v: number): Pix {
     for (let k = 0; k < SLAB; k++) {
       let c = k === SLAB - 1 ? P.bottom : k < 1 ? P.top : hash2(x, k, v + (side === 'r' ? 7 : 0)) < 0.15 ? P.b : P.a
       if (k === 1 && (theme === 'bosque' || theme === 'vila') && hash2(x, 1, v) < 0.5) c = P.top
-      if (k === 5 && (x + v * 3) % (theme === 'mina' ? 7 : 9) === 0) c = P.line
+      if (k === 5 && (x + v * 3) % (theme === 'mina' || theme === 'fundicao' ? 7 : 9) === 0) c = P.line
       if (side === 'r' && k > 0 && k < SLAB - 1) c = mix(c, '#000000', 0.18)
       p.set(x, top + k, c)
     }
@@ -216,6 +217,23 @@ function wallPixel(theme: Theme, along: number, v: number, isLeft: boolean, x: n
     if (v % 7 < 1 || (along + off) % 12 === 0) c = '#55506a'
     if (hash2(x >> 1, Math.floor(v / 3), 5) > 0.93) c = '#4f7a6a' // hera
     if (v < 3) c = mix(c, '#2a2633', 0.4)
+    return c
+  }
+  if (theme === 'fundicao') {
+    // tijolo refratário escuro, canos de bronze e bocas de fornalha acesas
+    const top = WALL_H + 2
+    if (v > top + 3) return null
+    if (v > top) return '#5a4a46'
+    const pipe = along % 52
+    if (pipe >= 30 && pipe < 34) return pipe === 30 ? '#7a4f1c' : pipe === 33 ? '#4a2f12' : '#b8812e'
+    const mouth = along % 52 > 8 && along % 52 < 22 && v > 6 && v < 20
+    if (mouth) { const cy = Math.abs(v - 13) / 7, cx = Math.abs((along % 52) - 15) / 7; const d = Math.hypot(cx, cy); if (d < 1) return d < 0.55 ? (hash2(x, y, 3) < 0.3 ? '#ffe08a' : '#ffb04a') : '#ff7a2a' }
+    const course = Math.floor(v / 5), off = course % 2 ? 5 : 0
+    const bi = Math.floor((along + off) / 10)
+    let c = mix('#3a2a26', hash2(bi, course, side) > 0.5 ? '#4a3632' : '#2e2220', hash2(bi, course, 9) * 0.7)
+    if (v % 5 < 1 || (along + off) % 10 === 0) c = '#1d1412'
+    if (v < 14 && along % 52 > 6 && along % 52 < 24) c = mix(c, '#ff7a2a', Math.max(0, 0.35 - Math.abs(v - 4) * 0.03))
+    if (v < 3) c = mix(c, '#160f0c', 0.5)
     return c
   }
   // vila: paliçada de toras com o portão no muro da direita

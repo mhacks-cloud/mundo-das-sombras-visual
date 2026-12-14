@@ -7,6 +7,7 @@ import { mage, warrior, skeleton, portrait, POSES } from './art-chars.ts'
 import * as E from './art-env.ts'
 import * as W from './art-world.ts'
 import * as C from './art-creatures.ts'
+import * as K from './art-classes.ts'
 import { TW, TH } from '../shared/layout.ts'
 import { ITEMS } from '../shared/data.ts'
 
@@ -64,7 +65,7 @@ for (const k of ['tempestade', 'barreira', 'lanca_gelo', 'dardo'] as const) save
 for (const k of ['cajado_aprendiz', 'cajado_sino', 'tunica_arcana', 'manto_ossos', 'costela_antiga', 'cranio_runico', 'ouro', 'xp']) save('item_' + k, [E.item(k)], 0, 0)
 for (const k of Object.keys(ITEMS)) {
   if (manifest['item_' + k]) continue
-  const pix = C.item2(k)
+  const pix = C.item2(k) ?? K.item3(k)
   if (!pix) throw new Error('item sem ícone: ' + k)
   save('item_' + k, [pix], 0, 0)
 }
@@ -73,6 +74,16 @@ for (const k of Object.keys(ITEMS)) {
 save('mage_verde', POSES.map((p) => C.mageLook(p, 'verde')), 16, 42, POSES)
 save('portrait_azul', [C.portraitOf(mage('idle0', 'guest'), ['#1b2a42', '#16233a'])], 0, 0)
 save('portrait_verde', [C.portraitOf(C.mageLook('idle0', 'verde'), ['#1b3324', '#162b1e'])], 0, 0)
+
+// classes novas: três aparências e retratos
+const PORTRAIT_BG: Record<string, [string, string]> = { base: ['#3a1a1e', '#2a1216'], azul: ['#1b2a42', '#16233a'], verde: ['#1b3324', '#162b1e'] }
+for (const [name, fn] of [['paladin', K.paladin], ['ranger', K.ranger], ['cleric', K.cleric]] as const)
+  for (const look of ['base', 'azul', 'verde'] as const) {
+    const id = look === 'base' ? name : name + '_' + look
+    save(id, POSES.map((p) => fn(p, look)), 16, 42, POSES)
+    save('portrait_' + id, [C.portraitOf(fn('idle0', look), PORTRAIT_BG[look])], 0, 0)
+  }
+for (const k of ['espadada', 'erguer_escudo', 'provocar', 'disparo', 'tiro_perfurante', 'passo_agil', 'luz', 'cura', 'selo', 'alavanca']) save('icon_' + k, [K.classIcon(k)], 0, 0)
 
 // criaturas
 save('wolf', POSES.map((p) => C.wolf(p)), 17, 24, POSES)
@@ -86,6 +97,20 @@ save('warden', POSES.map((p) => C.warden(p)), 17, 46, POSES)
 // NPCs da vila
 save('merchant', [0, 1].map((f) => C.merchant(f)), 16, 42, ['idle0', 'idle1'])
 save('scout', [0, 1].map((f) => C.scout(f)), 16, 42, ['idle0', 'idle1'])
+save('smith', [0, 1].map((f) => K.smith(f)), 16, 42, ['idle0', 'idle1'])
+// Fundição
+save('slag', POSES.map((p) => K.slag(p)), 16, 34, POSES)
+save('spark_imp', POSES.map((p) => K.sparkImp(p)), 14, 31, POSES)
+save('bell_golem', POSES.map((p) => K.bellGolem(p)), 22, 50, POSES)
+save('floor_fundicao', [0, 1, 2, 3, 4, 5].map((v) => K.foundryTile(v)), 16, 0)
+save('forge_plate', [K.forgePlate()], 16, 0)
+save('forge_warn', [0, 1].map((f) => K.forgeWarn(f)), 16, 0)
+save('forge_safe', [K.forgeSafe()], 16, 0)
+save('forge_fire', [0, 1, 2].map((f) => K.forgeFire(f)), 16, 26)
+save('lever', [0, 1].map((f) => K.lever(f)), 12, 26)
+save('furnace', [K.furnace()], 17, 40)
+save('seal', [K.sealTile()], 16, 0)
+save('taunt', [K.tauntMark()], 6, 14)
 
 // cenários das regiões e da vila
 save('floor_bosque', [0, 1, 2, 3, 4, 5].map((v) => W.grassTile(v)), 16, 0)
@@ -95,7 +120,7 @@ save('floor_vila', [0, 1, 2, 3, 4, 5].map((v) => W.cobbleTile(v)), 16, 0)
 save('grass_vila', [0, 1, 2, 3, 4, 5].map((v) => W.grassTile(v, true)), 16, 0)
 save('trail_vila', [0, 1, 2, 3].map((v) => W.trailTile(v)), 16, 0)
 save('rail', [W.railOverlay()], 16, 0)
-for (const t of ['bosque', 'mina', 'ruinas', 'vila'] as const) {
+for (const t of ['bosque', 'mina', 'ruinas', 'vila', 'fundicao'] as const) {
   save('slab_l_' + t, [0, 1, 2, 3].map((v) => W.slab(t, 'l', v)), 0, 0)
   save('slab_r_' + t, [0, 1, 2, 3].map((v) => W.slab(t, 'r', v)), 0, 0)
   const bd = W.backdrop(t === 'vila' ? 10 : 8, t)
@@ -111,6 +136,7 @@ save('rubble', [W.rubble()], W.RUBBLE_ANCHOR.x, W.RUBBLE_ANCHOR.y)
 save('forge', [W.forge()], W.BOX_ANCHOR.x, W.BOX_ANCHOR.y)
 save('anvil', [W.anvil()], 12, 18)
 save('village_bell', [W.villageBell()], W.VBELL_ANCHOR.x, W.VBELL_ANCHOR.y)
+save('village_bell_new', [K.villageBellNew(W.villageBell())], W.VBELL_ANCHOR.x, W.VBELL_ANCHOR.y)
 save('crates', [W.crates()], 15, 26)
 save('well', [W.well()], W.WELL_ANCHOR.x, W.WELL_ANCHOR.y)
 save('barrels', [W.barrels()], 15, 26)

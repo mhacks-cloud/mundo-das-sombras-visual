@@ -1,10 +1,10 @@
 // Regras de combate por turnos. Funções puras sobre o estado da batalha; usadas pelo servidor,
-// pelo modo offline e pelo cliente (para pré-visualizar caminho, alcance, área e dano).
+// pelo modo offline e pelo cliente (para pré-visualizar caminho, alcance, área, dano, cura e provocação).
 import { N, inBounds } from './layout.ts'
-import { MAPS, standable, passable, lineOfSight, lineCells, type MapId, type MapDef } from './maps.ts'
+import { MAPS, standable, passable, lineOfSight, lineCells, forgeSet, leversOf, leverCovers, tileAt, type MapId, type MapDef, type Lever } from './maps.ts'
 import {
-  SPELLS, ENEMIES, LIA, REGIONS, LOOKS, WEB_PENALTY, GUARD_FACTOR, CHARGE_POWER, effectiveStats,
-  type SpellId, type Character, type EnemyDef, type Behavior, type RegionId,
+  SPELLS, ENEMIES, LIA, REGIONS, CLASSES, WEB_PENALTY, GUARD_FACTOR, CHARGE_POWER, RING_POWER, SEAL_FACTOR, effectiveStats, liaStats, spriteOf,
+  type SpellId, type Character, type EnemyDef, type Behavior, type RegionId, type Classe,
 } from './data.ts'
 
 export type XY = [number, number]
@@ -32,20 +32,32 @@ export interface Unit {
   owner: string | null
   level: number
   facing: 1 | -1
-  // mecânicas das regiões (opcionais para manter batalhas salvas antes delas)
+  // mecânicas das regiões e das classes (opcionais para manter batalhas salvas antes delas)
+  cls?: Classe
+  talents?: string[]
+  pot?: number // Potência: soma em curas e escudos
   enemy?: string // id em ENEMIES
   behavior?: Behavior
   fly?: boolean
   boss?: boolean
+  fireproof?: boolean
   webbed?: number // turnos de teia restantes
   slowed?: boolean // preso na teia neste turno
   webResist?: number
-  charge?: XY[] | null // linha marcada pelo golem
+  charge?: XY[] | null // linha marcada pelo golem ou casas da Badalada
   chargeCd?: number
   ringMana?: number
   ringUsed?: boolean
+  allyGuard?: number
   potions?: Record<string, number>
+  taunt?: { by: string; turns: number } | null // provocado: só ataca quem provocou
+  armor?: number // chefe da Fundição: fração do dano que passa pela couraça
+  exposed?: number // rodadas exposto pela alavanca (dano cheio +50%)
 }
+
+export interface Seal { owner: string; x: number; y: number; cells: XY[]; turns: number; burn: number }
+export interface Forge { set: 0 | 1; warn: XY[]; safe: XY[]; pulled: number[]; dmg: number; levers: Lever[]; desafio?: boolean; spawned?: number }
+export interface Goal { region: RegionId; kind: 'reach' | 'avoid'; text: string; cells?: XY[]; avoid?: 'charge' | 'eclipse'; done: boolean; failed: boolean }
 
 export interface Battle {
   id: string
@@ -58,15 +70,21 @@ export interface Battle {
   round: number
   moved: boolean
   acted: boolean
+  dashed?: boolean
   status: 'active' | 'victory' | 'defeat' | 'lobby'
   retreated?: boolean
+  seals?: Seal[]
+  forge?: Forge | null
+  goal?: Goal | null
+  stage?: number
+  stages?: number
 }
 
-export interface Hit { u: string; dmg: number; absorbed: number; hp: number; died: boolean; frozen?: boolean; shield?: number; webbed?: number; guarded?: boolean }
+export interface Hit { u: string; dmg: number; absorbed: number; hp: number; died: boolean; frozen?: boolean; shield?: number; webbed?: number; guarded?: boolean; heal?: number; taunt?: number; resisted?: boolean; exposed?: boolean; sealed?: boolean }
 
 export type Ev =
-  | { k: 'move'; u: string; path: XY[] }
-  | { k: 'cast'; u: string; spell: SpellId; x: number; y: number; cells: XY[]; hits: Hit[]; mana?: number }
+  | { k: 'move'; u: string; path: XY[]; dash?: boolean; guard?: number }
+  | { k: 'cast'; u: string; spell: SpellId; x: number; y: number; cells: XY[]; hits: Hit[]; mana?: number; recoil?: Hit[] }
   | { k: 'turn'; u: string; round: number }
   | { k: 'skip'; u: string }
   | { k: 'unshield'; u: string }
@@ -75,9 +93,14 @@ export type Ev =
   | { k: 'say'; who: string; text: string; kind: 'companion' | 'patrol' | 'system' }
   | { k: 'mark'; x: number; y: number; name: string }
   | { k: 'start'; encounter: string }
-  | { k: 'telegraph'; u: string; cells: XY[] }
+  | { k: 'telegraph'; u: string; cells: XY[]; ring?: boolean }
   | { k: 'charge'; u: string; path: XY[]; cells: XY[]; hits: Hit[] }
+  | { k: 'ring'; u: string; cells: XY[]; hits: Hit[] }
   | { k: 'item'; u: string; item: string; hp: number; mp: number }
+  | { k: 'seal'; u: string; heal: Hit[]; burn: Hit[] }
+  | { k: 'forge'; phase: 'warn' | 'fire'; cells: XY[]; hits: Hit[]; spawn?: string[] }
+  | { k: 'lever'; u: string; x: number; y: number; safe: XY[]; exposed: number }
+  | { k: 'goal'; text: string }
 
 export const key = (x: number, y: number) => `${x},${y}`
 export const dist = (ax: number, ay: number, bx: number, by: number) => Math.abs(ax - bx) + Math.abs(ay - by)
@@ -88,6 +111,8 @@ export const foesOf = (b: Battle, u: Unit) => b.units.filter((o) => alive(o) && 
 export const friendsOf = (b: Battle, u: Unit) => b.units.filter((o) => alive(o) && o.team === u.team)
 export const mapOf = (b: Battle): MapDef => MAPS[b.map ?? 'cripta']
 export const DIRS: XY[] = [[1, 0], [-1, 0], [0, 1], [0, -1]]
+export const has = (u: Unit | undefined, talent: string) => !!u?.talents?.includes(talent)
+const inCells = (cells: XY[] | undefined, x: number, y: number) => !!cells?.some(([cx, cy]) => cx === x && cy === y)
 
 export function effMov(u: Unit) {
   if (!u.slowed) return u.mov
@@ -149,54 +174,158 @@ export function distanceField(b: Battle, targets: XY[], block: (x: number, y: nu
   return d
 }
 
-export function areaCells(spell: SpellId, x: number, y: number): XY[] {
-  const r = SPELLS[spell].area
+// ------------------------------------------------------------------ habilidades com talentos (alcance, custo, área)
+export function spellRange(u: Unit | undefined, spell: SpellId) {
+  const s = SPELLS[spell]
+  let r = s.range
+  if (spell === 'dardo' && has(u, 'mago_foco')) r += 2
+  if (spell === 'luz' && has(u, 'cle_luz_ardente')) r += 1
+  if (spell === 'disparo' && has(u, 'arq_olho_falcao')) r += 1
+  if (spell === 'passo_agil' && has(u, 'arq_pes_leves')) r += 1
+  return r
+}
+export function spellCost(u: Unit | undefined, spell: SpellId) {
+  if (spell === 'passo_agil' && has(u, 'arq_pes_leves')) return 2
+  return SPELLS[spell].cost
+}
+export function spellShape(u: Unit | undefined, spell: SpellId): { r: number; shape: 'cross' | 'square' | 'line' } {
+  const s = SPELLS[spell]
+  let r = s.area, shape = s.shape ?? 'cross'
+  if (spell === 'tempestade' && has(u, 'mago_tempestade_ampla')) shape = 'square'
+  if (spell === 'selo' && has(u, 'cle_selo_amplo')) r = 2
+  if (spell === 'provocar' && has(u, 'pal_provocacao_longa')) r = 3
+  return { r, shape }
+}
+
+export function areaCells(spell: SpellId, x: number, y: number, u?: Unit): XY[] {
+  const { r, shape } = spellShape(u, spell)
   const out: XY[] = []
   for (let dy = -r; dy <= r; dy++)
     for (let dx = -r; dx <= r; dx++)
-      if (Math.abs(dx) + Math.abs(dy) <= r && inBounds(x + dx, y + dy)) out.push([x + dx, y + dy])
+      if ((shape === 'square' ? Math.max(Math.abs(dx), Math.abs(dy)) : Math.abs(dx) + Math.abs(dy)) <= r && inBounds(x + dx, y + dy)) out.push([x + dx, y + dy])
+  return out
+}
+
+// trajeto de uma flecha em linha reta a partir do herói, na direção da casa escolhida, até o alcance ou um pilar/parede
+export function lineFrom(b: Battle, u: Unit, x: number, y: number, range: number): XY[] | null {
+  const dx = Math.sign(x - u.x), dy = Math.sign(y - u.y)
+  if ((dx && dy) || (!dx && !dy)) return null
+  const m = mapOf(b)
+  const out: XY[] = []
+  for (let k = 1; k <= range; k++) {
+    const cx = u.x + dx * k, cy = u.y + dy * k
+    if (!inBounds(cx, cy, m.n)) break
+    const t = tileAt(m, cx, cy)
+    if (t === 'pillar' || t === 'solid') break
+    out.push([cx, cy])
+  }
   return out
 }
 
 export function rangeCells(u: Unit, spell: SpellId, b?: Battle): XY[] {
-  const r = SPELLS[spell].range
+  const s = SPELLS[spell]
+  const r = spellRange(u, spell)
   const m = b ? mapOf(b) : null
+  if (s.target === 'self') return areaCells(spell, u.x, u.y, u)
+  if (s.shape === 'line' && b) return DIRS.flatMap(([dx, dy]) => lineFrom(b, u, u.x + dx, u.y + dy, r) ?? [])
+  if (s.effect === 'dash' && b) return destinations(reachable(b, { ...u, slowed: false }, r)).filter((n) => n.d > 0).map((n) => [n.x, n.y] as XY)
   const out: XY[] = []
   for (let y = 0; y < N; y++)
     for (let x = 0; x < N; x++) {
       if (dist(u.x, u.y, x, y) > r) continue
-      if (x === u.x && y === u.y && SPELLS[spell].target !== 'ally') continue
+      if (x === u.x && y === u.y && s.target !== 'ally') continue
       if (m && needsSight(spell) && !lineOfSight(m, u.x, u.y, x, y)) continue
       out.push([x, y])
     }
   return out
 }
 
-export const needsSight = (spell: SpellId) => SPELLS[spell].target !== 'ally' && !SPELLS[spell].melee
-export const canUse = (u: Unit, spell: SpellId) => spell === u.basic || u.spells.includes(spell)
+export const needsSight = (spell: SpellId) => SPELLS[spell].target !== 'ally' && SPELLS[spell].target !== 'self' && !SPELLS[spell].melee && SPELLS[spell].effect !== 'dash' && SPELLS[spell].effect !== 'lever'
+export const canUse = (u: Unit, spell: SpellId, b?: Battle) => spell === u.basic || u.spells.includes(spell) || (spell === 'alavanca' && u.kind === 'hero' && !!b?.forge)
 
 // arqueiro colado numa sentinela viva sofre metade do dano
 export const guarded = (b: Battle, t: Unit) =>
   t.behavior === 'archer' && b.units.some((s) => alive(s) && s.behavior === 'guard' && s.team === t.team && dist(s.x, s.y, t.x, t.y) === 1)
+export const sealAt = (b: Battle, x: number, y: number) => (b.seals ?? []).find((s) => inCells(s.cells, x, y))
+// aliado colado num paladino com Bastião
+const bastion = (b: Battle, t: Unit) => t.team === 'ally' && b.units.some((p) => alive(p) && p.id !== t.id && p.team === 'ally' && has(p, 'pal_bastiao') && dist(p.x, p.y, t.x, t.y) === 1)
 
 export const damageOf = (atk: number, spell: SpellId, def: number) => Math.max(1, Math.round(atk * SPELLS[spell].power + SPELLS[spell].flat) - def)
-// a prévia da interface e a batalha usam exatamente esta função
-export function previewDamage(b: Battle, u: Unit, spell: SpellId, t: Unit) {
-  const raw = damageOf(u.atk, spell, t.def)
-  return guarded(b, t) ? Math.max(1, Math.round(raw * GUARD_FACTOR)) : raw
+
+// redução que o alvo recebe (selo, bastião, couraça/exposição do chefe): vale para qualquer golpe
+export function takenFactor(b: Battle, t: Unit) {
+  let f = 1
+  if (t.team === 'ally' && sealAt(b, t.x, t.y)) f *= SEAL_FACTOR
+  if (bastion(b, t)) f *= 0.75
+  if (t.armor !== undefined) f *= t.exposed ? 1.5 : t.armor
+  return f
 }
 
-export interface Evaluation { ok: boolean; reason?: string; cells: XY[]; targets: Unit[] }
+// dano de uma habilidade num alvo: a prévia da interface e a batalha usam exatamente esta função
+export function previewDamage(b: Battle, u: Unit, spell: SpellId, t: Unit, idx = 0, n = 1) {
+  const s = SPELLS[spell]
+  let flat = s.flat, mult = 1
+  if (spell === 'dardo' && has(u, 'mago_foco')) flat += 2
+  if (spell === 'luz') { if (has(u, 'cle_luz_ardente')) flat += 2; const se = sealAt(b, u.x, u.y); if (se && se.owner === u.id) flat += 2 }
+  if (spell === 'disparo' && has(u, 'arq_olho_falcao') && dist(u.x, u.y, t.x, t.y) >= 4) flat += 3
+  if (spell === 'espadada' && has(u, 'pal_golpe_firme') && t.taunt) mult *= 1.4
+  if (spell === 'tiro_perfurante') { if (has(u, 'arq_disparo_preparado')) flat += 2 * (n - 1); else if (idx > 0) mult *= 0.75 }
+  let raw = Math.max(1, Math.round((u.atk * s.power + flat) * mult) - t.def)
+  if (guarded(b, t)) raw = Math.max(1, Math.round(raw * GUARD_FACTOR))
+  const f = takenFactor(b, t)
+  return f === 1 ? raw : Math.max(1, Math.round(raw * f))
+}
+export const healOf = (u: Unit, spell: SpellId) => Math.round(SPELLS[spell].flat + u.atk * SPELLS[spell].power + (u.pot ?? 0) * (SPELLS[spell].pot ?? 0)) + (has(u, 'cle_prece') && spell === 'cura' ? 4 : 0)
+export const shieldOf = (u: Unit, spell: SpellId) => Math.round(SPELLS[spell].flat + u.atk * SPELLS[spell].power + (u.pot ?? 0) * (SPELLS[spell].pot ?? 0))
+export const tauntTurns = (u: Unit) => (has(u, 'pal_provocacao_longa') ? 3 : SPELLS.provocar.turns ?? 2)
+const resistsTaunt = (t: Unit) => !!t.boss && !!t.charge?.length
+
+export interface Evaluation { ok: boolean; reason?: string; cells: XY[]; targets: Unit[]; resisted?: Unit[] }
 
 export function evaluate(b: Battle, u: Unit, spell: SpellId, x: number, y: number): Evaluation {
   const s = SPELLS[spell]
-  const fail = (reason: string): Evaluation => ({ ok: false, reason, cells: inBounds(x, y) ? areaCells(spell, x, y) : [], targets: [] })
-  if (!s || !canUse(u, spell)) return fail('Magia não preparada')
-  if (u.mp < s.cost) return fail('Mana insuficiente')
+  const fail = (reason: string, cells: XY[] = inBounds(x, y) && s.shape !== 'line' ? areaCells(spell, x, y, u) : []): Evaluation => ({ ok: false, reason, cells, targets: [] })
+  if (!s || !canUse(u, spell, b)) return fail('Habilidade não preparada')
+  if (u.mp < spellCost(u, spell)) return fail(`${CLASSES[u.cls ?? 'mago']?.res ?? 'Mana'} insuficiente`)
   if (!inBounds(x, y)) return fail('Fora do tabuleiro')
-  if (dist(u.x, u.y, x, y) > s.range) return fail('Fora de alcance')
+  const range = spellRange(u, spell)
+  if (s.target === 'self') {
+    const cells = areaCells(spell, u.x, u.y, u)
+    if (s.effect === 'taunt') {
+      const inArea = cells.map(([cx, cy]) => unitAt(b, cx, cy)).filter((t): t is Unit => !!t && t.team !== u.team)
+      if (!inArea.length) return { ok: false, reason: 'Nenhum inimigo ao alcance da provocação', cells, targets: [] }
+      return { ok: true, cells, targets: inArea.filter((t) => !resistsTaunt(t)), resisted: inArea.filter(resistsTaunt) }
+    }
+    return { ok: true, cells: [[u.x, u.y]], targets: [u, ...(spell === 'erguer_escudo' && has(u, 'pal_escudo_partilhado') ? friendsOf(b, u).filter((f) => f.id !== u.id && dist(f.x, f.y, u.x, u.y) === 1) : [])] }
+  }
+  if (s.effect === 'dash') {
+    if (b.dashed) return fail('Passo Ágil já usado neste turno', [])
+    const reach = reachable(b, { ...u, slowed: false }, range)
+    const path = pathTo(reach, x, y)
+    if (!path || !path.length) return fail('Casa fora do salto', [])
+    return { ok: true, cells: path, targets: [] }
+  }
+  if (s.effect === 'lever') {
+    const f = b.forge
+    const i = f ? f.levers.findIndex((l) => l.x === x && l.y === y) : -1
+    if (!f || i < 0) return fail('Escolha uma alavanca', [])
+    if (dist(u.x, u.y, x, y) !== 1) return fail('Fique ao lado da alavanca', [])
+    if (!f.warn.length) return fail('Os pisos ainda não acenderam', [])
+    if (f.pulled.includes(i)) return fail('Esta alavanca já foi operada neste ciclo', [])
+    return { ok: true, cells: f.warn.filter((c) => leverCovers(mapOf(b), f.levers[i], c)), targets: [] }
+  }
+  if (s.shape === 'line') {
+    const line = lineFrom(b, u, x, y, range)
+    if (!line) return fail('Mire numa linha reta (mesma fileira ou coluna)', [])
+    if (!line.length) return fail('Um obstáculo bloqueia o disparo', [])
+    if (!inCells(line, x, y)) return fail('Fora de alcance', line)
+    const targets = line.map(([cx, cy]) => unitAt(b, cx, cy)).filter((t): t is Unit => !!t && t.team !== u.team)
+    if (!targets.length) return { ok: false, reason: 'Nenhum inimigo nesta linha', cells: line, targets }
+    return { ok: true, cells: line, targets }
+  }
+  if (dist(u.x, u.y, x, y) > range) return fail('Fora de alcance')
   if (needsSight(spell) && !lineOfSight(mapOf(b), u.x, u.y, x, y)) return fail('Um pilar bloqueia a linha de visão')
-  const cells = areaCells(spell, x, y)
+  const cells = areaCells(spell, x, y, u)
   const at = unitAt(b, x, y)
   if (s.target === 'enemy') {
     if (!at || at.team === u.team) return fail('Escolha um inimigo')
@@ -205,6 +334,10 @@ export function evaluate(b: Battle, u: Unit, spell: SpellId, x: number, y: numbe
   if (s.target === 'ally') {
     if (!at || at.team !== u.team) return fail('Escolha um aliado')
     return { ok: true, cells, targets: [at] }
+  }
+  if (s.effect === 'seal') {
+    if (!standable(mapOf(b), x, y)) return fail('Consagre uma casa de chão')
+    return { ok: true, cells, targets: cells.map(([cx, cy]) => unitAt(b, cx, cy)).filter((t): t is Unit => !!t && t.team === u.team) }
   }
   const targets = cells.map(([cx, cy]) => unitAt(b, cx, cy)).filter((t): t is Unit => !!t && t.team !== u.team)
   if (!targets.length) return { ok: false, reason: 'Nenhum inimigo na área', cells, targets }
@@ -217,6 +350,25 @@ function face(u: Unit, tx: number, ty: number) {
   else if (sx < 0) u.facing = -1
 }
 
+// objetivo de "chegar até": conta quando um herói termina o movimento numa das casas
+function checkReach(b: Battle, u: Unit): Ev[] {
+  const g = b.goal
+  if (!g || g.kind !== 'reach' || g.done || u.kind !== 'hero') return []
+  if (!inCells(g.cells, u.x, u.y)) return []
+  g.done = true
+  return [{ k: 'goal', text: `${u.name} chegou ao objetivo. Agora vença a luta.` }]
+}
+
+// Broche de Escolta / Insígnia: terminar o movimento ao lado de um aliado vira escudo
+function allyGuard(b: Battle, u: Unit): number {
+  if (!u.allyGuard || u.team !== 'ally') return 0
+  if (!friendsOf(b, u).some((f) => f.id !== u.id && dist(f.x, f.y, u.x, u.y) === 1)) return 0
+  if (u.shield >= u.allyGuard) return 0
+  u.shield = u.allyGuard
+  u.shieldTurns = Math.max(u.shieldTurns, 1)
+  return u.allyGuard
+}
+
 export function applyMove(b: Battle, u: Unit, x: number, y: number): Ev[] {
   if (b.moved) throw new Error('Você já se moveu neste turno')
   const reach = reachable(b, u)
@@ -227,7 +379,8 @@ export function applyMove(b: Battle, u: Unit, x: number, y: number): Ev[] {
   u.x = lx
   u.y = ly
   b.moved = true
-  return [{ k: 'move', u: u.id, path }]
+  const g = allyGuard(b, u)
+  return [{ k: 'move', u: u.id, path, ...(g ? { guard: g } : {}) }, ...checkReach(b, u)]
 }
 
 function strike(b: Battle, t: Unit, dmg: number): Hit {
@@ -236,35 +389,117 @@ function strike(b: Battle, t: Unit, dmg: number): Hit {
   if (t.shield <= 0) { t.shield = 0; t.shieldTurns = 0 }
   dmg -= absorbed
   t.hp = Math.max(0, t.hp - dmg)
-  if (t.hp <= 0) { t.frozen = false; t.charge = null; t.webbed = 0; t.slowed = false }
+  if (t.hp <= 0) { t.frozen = false; t.charge = null; t.webbed = 0; t.slowed = false; t.taunt = null }
   return { u: t.id, dmg, absorbed, hp: t.hp, died: t.hp <= 0 }
 }
 
+// objetivo "vença sem ser atingido por …": falha quando um herói leva o golpe
+function markAvoid(b: Battle, hits: Hit[], src: 'charge' | 'eclipse') {
+  const g = b.goal
+  if (!g || g.kind !== 'avoid' || g.avoid !== src || g.failed) return
+  if (hits.some((h) => (h.dmg > 0 || h.absorbed > 0) && b.units.find((x) => x.id === h.u)?.kind === 'hero')) g.failed = true
+}
+
 export function applyCast(b: Battle, u: Unit, spell: SpellId, x: number, y: number): Ev[] {
-  if (b.acted) throw new Error('Você já agiu neste turno')
+  const s = SPELLS[spell]
+  if (s.free ? b.dashed : b.acted) throw new Error(s.free ? 'Passo Ágil já usado neste turno' : 'Você já agiu neste turno')
   const ev = evaluate(b, u, spell, x, y)
   if (!ev.ok) throw new Error(ev.reason)
-  const s = SPELLS[spell]
-  u.mp -= s.cost
-  face(u, x, y)
+  u.mp -= spellCost(u, spell)
+  if (s.effect !== 'dash' && s.target !== 'self') face(u, x, y)
+  if (s.effect === 'dash') {
+    u.x = x
+    u.y = y
+    face(u, x, y)
+    b.dashed = true
+    if (has(u, 'arq_pes_leves')) { u.webbed = 0; u.slowed = false }
+    const g = allyGuard(b, u)
+    return [{ k: 'move', u: u.id, path: ev.cells, dash: true, ...(g ? { guard: g } : {}) }, ...checkReach(b, u)]
+  }
+  if (s.effect === 'lever') {
+    const f = b.forge!
+    const i = f.levers.findIndex((l) => l.x === x && l.y === y)
+    f.pulled.push(i)
+    const safe = ev.cells
+    f.warn = f.warn.filter(([cx, cy]) => !inCells(safe, cx, cy))
+    f.safe.push(...safe)
+    // o vapor da alavanca expõe o chefe: dano cheio +50% até o fim da próxima rodada
+    let exposed = 0
+    for (const boss of b.units.filter((e) => alive(e) && e.armor !== undefined)) { boss.exposed = Math.max(boss.exposed ?? 0, 2); exposed = boss.exposed }
+    b.acted = true
+    return [{ k: 'lever', u: u.id, x, y, safe, exposed }]
+  }
   const hits: Hit[] = []
-  for (const t of ev.targets) {
-    if (s.effect === 'shield') {
-      t.shield = s.flat
-      t.shieldTurns = 2
-      hits.push({ u: t.id, dmg: 0, absorbed: 0, hp: t.hp, died: false, shield: t.shield })
-      continue
+  const recoil: Hit[] = []
+  if (s.effect === 'seal') {
+    b.seals = (b.seals ?? []).filter((se) => se.owner !== u.id) // um selo por clérigo
+    b.seals.push({ owner: u.id, x, y, cells: ev.cells, turns: s.turns ?? 3, burn: has(u, 'cle_selo_ardente') ? 4 + (u.pot ?? 0) : 0 })
+    for (const t of ev.targets) hits.push({ u: t.id, dmg: 0, absorbed: 0, hp: t.hp, died: false, sealed: true })
+    b.acted = true
+    return [{ k: 'cast', u: u.id, spell, x, y, cells: ev.cells, hits }]
+  }
+  if (s.effect === 'taunt') {
+    const turns = tauntTurns(u)
+    for (const t of ev.targets) { t.taunt = { by: u.id, turns }; hits.push({ u: t.id, dmg: 0, absorbed: 0, hp: t.hp, died: false, taunt: turns }) }
+    for (const t of ev.resisted ?? []) hits.push({ u: t.id, dmg: 0, absorbed: 0, hp: t.hp, died: false, resisted: true })
+    if (has(u, 'pal_juramento')) { u.shield = Math.max(u.shield, 8 + (u.pot ?? 0)); u.shieldTurns = 2; hits.push({ u: u.id, dmg: 0, absorbed: 0, hp: u.hp, died: false, shield: u.shield }) }
+    b.acted = true
+    return [{ k: 'cast', u: u.id, spell, x: u.x, y: u.y, cells: ev.cells, hits }]
+  }
+  if (s.effect === 'shield') {
+    const amount = shieldOf(u, spell)
+    const extra: Unit[] = spell === 'barreira' && has(u, 'mago_barreira_dupla')
+      ? friendsOf(b, u).filter((f) => !ev.targets.includes(f) && ev.targets.some((t) => dist(f.x, f.y, t.x, t.y) === 1)) : []
+    for (const t of ev.targets) { t.shield = Math.max(t.shield, amount); t.shieldTurns = s.turns ?? 2; hits.push({ u: t.id, dmg: 0, absorbed: 0, hp: t.hp, died: false, shield: t.shield }) }
+    for (const t of extra) { t.shield = Math.max(t.shield, Math.round(amount / 2)); t.shieldTurns = s.turns ?? 2; hits.push({ u: t.id, dmg: 0, absorbed: 0, hp: t.hp, died: false, shield: t.shield }) }
+    b.acted = true
+    return [{ k: 'cast', u: u.id, spell, x, y, cells: ev.cells, hits }]
+  }
+  if (s.effect === 'heal') {
+    const amount = healOf(u, spell)
+    const heal = (t: Unit, v: number) => {
+      const before = t.hp
+      t.hp = Math.min(t.hpMax, t.hp + v)
+      const h: Hit = { u: t.id, dmg: 0, absorbed: 0, hp: t.hp, died: false, heal: t.hp - before }
+      if (has(u, 'cle_graca')) { t.webbed = 0; t.slowed = false; t.shield = Math.max(t.shield, 6); t.shieldTurns = Math.max(t.shieldTurns, 2); h.shield = t.shield }
+      hits.push(h)
     }
+    for (const t of ev.targets) heal(t, amount)
+    if (has(u, 'cle_cura_partilhada')) {
+      const t0 = ev.targets[0]
+      const near = friendsOf(b, u).filter((f) => f.id !== t0.id && dist(f.x, f.y, t0.x, t0.y) <= 1 && f.hp < f.hpMax).sort((a, c) => a.hp / a.hpMax - c.hp / c.hpMax)[0]
+      if (near) heal(near, Math.round(amount / 2))
+    }
+    b.acted = true
+    return [{ k: 'cast', u: u.id, spell, x, y, cells: ev.cells, hits }]
+  }
+  const targets = ev.targets
+  targets.forEach((t, i) => {
     const isGuarded = guarded(b, t)
-    const h = strike(b, t, previewDamage(b, u, spell, t))
+    const dmg = previewDamage(b, u, spell, t, i, targets.length)
+    const exposed = !!t.exposed && t.armor !== undefined
+    const h = strike(b, t, dmg)
     if (isGuarded) h.guarded = true
+    if (exposed) h.exposed = true
     if (s.effect === 'freeze' && t.hp > 0) { t.frozen = true; t.charge = null; h.frozen = true } // congelar cancela a investida marcada
     if (s.effect === 'web' && t.hp > 0) { t.webbed = Math.max(t.webbed ?? 0, s.web ?? 2); h.webbed = t.webbed }
+    if (spell === 'disparo' && has(u, 'arq_flecha_lacada') && t.hp > 0) { t.webbed = Math.max(t.webbed ?? 0, 1); h.webbed = t.webbed }
+    if (spell === 'tempestade' && has(u, 'mago_congelar') && t.hp > 0 && t.x === x && t.y === y) { t.frozen = true; t.charge = null; h.frozen = true }
+    // Retaliação: golpear de perto o paladino de escudo erguido custa caro
+    if (s.melee && has(t, 'pal_retaliacao') && t.shield + h.absorbed > 0 && h.absorbed > 0 && alive(u)) recoil.push(strike(b, u, 4 + (t.pot ?? 0)))
     hits.push(h)
+  })
+  // respingos de talentos: Estilhaço (Lança de Gelo) e Tiro Duplo (Disparo)
+  if ((spell === 'lanca_gelo' && has(u, 'mago_estilhaco')) || (spell === 'disparo' && has(u, 'arq_tiro_duplo'))) {
+    const t0 = targets[0]
+    const near = foesOf(b, u).filter((f) => f.id !== t0.id && dist(f.x, f.y, t0.x, t0.y) === 1)
+    for (const f of spell === 'disparo' ? near.slice(0, 1) : near) hits.push(strike(b, f, Math.max(1, Math.round(previewDamage(b, u, spell, f) / 2))))
   }
+  if (spell === 'eclipse') markAvoid(b, hits, 'eclipse')
   b.acted = true
   const out: Extract<Ev, { k: 'cast' }> = { k: 'cast', u: u.id, spell, x, y, cells: ev.cells, hits }
-  // Anel da Vigília: mana no primeiro ataque que acerta em cada encontro
+  if (recoil.length) out.recoil = recoil
+  // Anel da Vigília: recurso no primeiro ataque que acerta em cada encontro
   if (u.ringMana && !u.ringUsed && hits.some((h) => h.dmg > 0)) {
     const before = u.mp
     u.mp = Math.min(u.mpMax, u.mp + u.ringMana)
@@ -305,16 +540,46 @@ export function applyCharge(b: Battle, u: Unit): Ev[] {
   for (const [x, y] of cells) {
     const t = unitAt(b, x, y)
     if (t) {
-      if (t.team !== u.team) hits.push(strike(b, t, damageOf(Math.round(u.atk * CHARGE_POWER), 'pancada', t.def)))
+      if (t.team !== u.team) hits.push(strike(b, t, Math.max(1, Math.round(damageOf(Math.round(u.atk * CHARGE_POWER), 'pancada', t.def) * takenFactor(b, t)))))
       break
     }
     if (!standable(mapOf(b), x, y)) break
     path.push([x, y])
   }
   if (path.length) { const [lx, ly] = path[path.length - 1]; u.x = lx; u.y = ly }
+  markAvoid(b, hits, 'charge')
   b.moved = true
   b.acted = true
   return [{ k: 'charge', u: u.id, path, cells, hits }]
+}
+// Sino Partido: marca as casas em volta (Badalada) e, no turno seguinte, acerta quem continuar nelas
+export function ringCells(b: Battle, u: Unit): XY[] {
+  const m = mapOf(b)
+  const out: XY[] = []
+  for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+    const x = u.x + dx, y = u.y + dy
+    if ((dx || dy) && Math.abs(dx) + Math.abs(dy) <= 2 && standable(m, x, y)) out.push([x, y])
+  }
+  return out
+}
+export function applyRingMark(b: Battle, u: Unit): Ev[] {
+  u.charge = ringCells(b, u)
+  u.taunt = null // preparando a Badalada: a provocação não segura o chefe
+  b.acted = true
+  return [{ k: 'telegraph', u: u.id, cells: u.charge, ring: true }]
+}
+export function applyRing(b: Battle, u: Unit): Ev[] {
+  const cells = u.charge ?? []
+  u.charge = null
+  u.chargeCd = 2
+  const hits: Hit[] = []
+  for (const [x, y] of cells) {
+    const t = unitAt(b, x, y)
+    if (t && t.team !== u.team) hits.push(strike(b, t, Math.max(1, Math.round(damageOf(Math.round(u.atk * RING_POWER), 'badalo', t.def) * takenFactor(b, t)))))
+  }
+  b.acted = true
+  b.moved = true
+  return [{ k: 'ring', u: u.id, cells, hits }]
 }
 
 export function checkEnd(b: Battle): Ev | null {
@@ -324,23 +589,94 @@ export function checkEnd(b: Battle): Ev | null {
   return null
 }
 
-// passa a vez e aplica os efeitos de início de turno (congelado perde a vez, teia, escudo expira, mana regenera)
+// início de rodada: selos perdem uma rodada, pisos da Fundição acendem ou descarregam, chefe deixa de ficar exposto
+function roundStart(b: Battle): Ev[] {
+  const evs: Ev[] = []
+  if (b.seals?.length) {
+    for (const s of b.seals) s.turns--
+    b.seals = b.seals.filter((s) => s.turns > 0)
+  }
+  for (const u of b.units) if (u.exposed) u.exposed--
+  const f = b.forge
+  if (!f) return evs
+  if (f.warn.length || f.safe.length) {
+    // descarga: quem ficou nas casas acesas leva o dano (a couraça das criaturas de escória aguenta)
+    const hits: Hit[] = []
+    for (const [x, y] of f.warn) {
+      const t = unitAt(b, x, y)
+      if (t && !t.fireproof) hits.push(strike(b, t, Math.max(1, Math.round(f.dmg * (t.team === 'ally' && sealAt(b, t.x, t.y) ? SEAL_FACTOR : 1)))))
+    }
+    const spawn: string[] = []
+    if (f.desafio) {
+      // no Desafio, a cada descarga uma Escória Viva sai da fornalha (no máximo uma por jogador viva ao mesmo tempo)
+      const heroes = b.units.filter((u) => u.kind === 'hero').length
+      const adds = b.units.filter((u) => alive(u) && u.enemy === 'escoria_viva').length
+      const spot = ([[1, 0], [6, 0], [1, 1], [6, 1]] as XY[]).find(([x, y]) => !unitAt(b, x, y))
+      if (adds < heroes - 1 && spot) {
+        f.spawned = (f.spawned ?? 0) + 1
+        const e = enemyUnit('a' + f.spawned, ENEMIES.escoria_viva, spot[0], spot[1], 1)
+        b.units.push(e)
+        b.order.push(e.id)
+        spawn.push(e.id)
+      }
+    }
+    evs.push({ k: 'forge', phase: 'fire', cells: f.warn, hits, ...(spawn.length ? { spawn } : {}) })
+    f.warn = []
+    f.safe = []
+    f.pulled = []
+  } else if (b.round % 2 === 0) {
+    f.set = (f.set ? 0 : 1) as 0 | 1
+    f.warn = forgeSet(mapOf(b), f.set)
+    evs.push({ k: 'forge', phase: 'warn', cells: f.warn, hits: [] })
+  }
+  return evs
+}
+
+// passa a vez e aplica os efeitos de início de turno (congelado perde a vez, teia, escudo expira, selo, recurso regenera)
 export function advance(b: Battle): Ev[] {
   const evs: Ev[] = []
   const end = checkEnd(b)
   if (end) return [end]
   const prev = current(b)
-  if (prev) prev.slowed = false
+  if (prev) {
+    prev.slowed = false
+    // a provocação conta os turnos do inimigo provocado
+    if (prev.taunt) { prev.taunt.turns--; if (prev.taunt.turns <= 0) prev.taunt = null }
+  }
+  b.dashed = false
   for (let guard = 0; guard < 64; guard++) {
     b.turn++
-    if (b.turn >= b.order.length) { b.turn = 0; b.round++ }
+    if (b.turn >= b.order.length) {
+      b.turn = 0
+      b.round++
+      evs.push(...roundStart(b))
+      const e2 = checkEnd(b)
+      if (e2) { evs.push(e2); return evs }
+    }
     const u = current(b)
     if (!u || !alive(u)) continue
     b.moved = false
     b.acted = false
+    if (u.taunt && !b.units.some((t) => t.id === u.taunt!.by && alive(t))) u.taunt = null
     if (u.shieldTurns > 0) {
       u.shieldTurns--
       if (u.shieldTurns === 0 && u.shield > 0) { u.shield = 0; evs.push({ k: 'unshield', u: u.id }) }
+    }
+    // Selo de Vigília: aliado dentro recupera vida; com Selo Ardente, inimigo dentro queima
+    const se = sealAt(b, u.x, u.y)
+    if (se) {
+      const owner = b.units.find((o) => o.id === se.owner)
+      if (u.team === 'ally' && u.hp < u.hpMax) {
+        const before = u.hp
+        u.hp = Math.min(u.hpMax, u.hp + SPELLS.selo.flat + Math.floor((owner?.pot ?? 0) / 2))
+        evs.push({ k: 'seal', u: u.id, heal: [{ u: u.id, dmg: 0, absorbed: 0, hp: u.hp, died: false, heal: u.hp - before }], burn: [] })
+      } else if (u.team === 'enemy' && se.burn) {
+        const h = strike(b, u, se.burn)
+        evs.push({ k: 'seal', u: u.id, heal: [], burn: [h] })
+        const e3 = checkEnd(b)
+        if (e3) { evs.push(e3); return evs }
+        if (!alive(u)) continue
+      }
     }
     if (u.frozen) {
       u.frozen = false
@@ -352,7 +688,8 @@ export function advance(b: Battle): Ev[] {
     if (u.webbed) u.webbed--
     if (u.team === 'ally' && u.mpMax > 0 && u.mp < u.mpMax) {
       const before = u.mp
-      u.mp = Math.min(u.mpMax, u.mp + 3)
+      const regen = 3 + (has(u, 'mago_fluxo') || has(u, 'arq_folego') || has(u, 'cle_prece') ? 3 : 0)
+      u.mp = Math.min(u.mpMax, u.mp + regen)
       evs.push({ k: 'regen', u: u.id, mp: u.mp - before })
     }
     evs.push({ k: 'turn', u: u.id, round: b.round })
@@ -364,23 +701,26 @@ export function advance(b: Battle): Ev[] {
 // ------------------------------------------------------------------ criação de unidades e encontros
 export function heroUnit(owner: string, c: Character, x: number, y: number): Unit {
   const s = effectiveStats(c)
+  const cls = c.classe ?? 'mago'
   return {
-    id: 'h:' + owner, team: 'ally', kind: 'hero', name: c.name, sprite: LOOKS[c.look ?? 'violeta']?.sprite ?? 'mage', x, y,
+    id: 'h:' + owner, team: 'ally', kind: 'hero', name: c.name, sprite: spriteOf(cls, c.look), x, y,
     hp: s.hpMax, hpMax: s.hpMax, mp: s.mpMax, mpMax: s.mpMax, atk: s.atk, def: s.def, mov: s.mov,
-    spells: [...c.prepared], basic: 'dardo', shield: 0, shieldTurns: 0, frozen: false, owner, level: c.level, facing: 1,
-    webResist: s.webResist, ringMana: s.ringMana, ringUsed: false,
+    spells: [...c.prepared], basic: CLASSES[cls].basic, shield: 0, shieldTurns: 0, frozen: false, owner, level: c.level, facing: 1,
+    cls, talents: [...(c.talents ?? [])], pot: s.pot,
+    webResist: s.webResist, ringMana: s.ringMana, ringUsed: false, allyGuard: s.allyGuard,
     potions: { pocao_vida: c.inventory.pocao_vida ?? 0, pocao_mana: c.inventory.pocao_mana ?? 0 },
   }
 }
-export function liaUnit(x: number, y: number): Unit {
+export function liaUnit(x: number, y: number, level = 9): Unit {
+  const s = liaStats(level)
   return {
     id: 'lia', team: 'ally', kind: 'companion', name: LIA.name, sprite: LIA.sprite, x, y,
-    hp: LIA.hp, hpMax: LIA.hp, mp: 0, mpMax: 0, atk: LIA.atk, def: LIA.def, mov: LIA.mov,
-    spells: [], basic: LIA.attack, shield: 0, shieldTurns: 0, frozen: false, owner: null, level: 9, facing: 1,
+    hp: s.hp, hpMax: s.hp, mp: s.mp, mpMax: s.mp, atk: s.atk, def: s.def, mov: s.mov,
+    spells: ['escudo_lia'], basic: LIA.attack, shield: 0, shieldTurns: 0, frozen: false, owner: null, level, facing: 1,
   }
 }
-export function enemyUnit(id: string, d: EnemyDef, x: number, y: number, scale = 1): Unit {
-  const hp = Math.max(8, Math.round(d.hp * scale))
+export function enemyUnit(id: string, d: EnemyDef, x: number, y: number, scale = 1, hpScale = 1): Unit {
+  const hp = Math.max(8, Math.round(d.hp * scale * hpScale))
   return {
     id, team: 'enemy', kind: 'enemy', name: scale < 1 ? d.name.replace('Guerreiro', 'Rachado') : d.name, sprite: d.sprite, x, y,
     hp, hpMax: hp, mp: 0, mpMax: 0, atk: Math.max(3, Math.round(d.atk * scale)), def: Math.round(d.def * Math.min(1, scale + 0.2)), mov: d.mov,
@@ -388,21 +728,21 @@ export function enemyUnit(id: string, d: EnemyDef, x: number, y: number, scale =
     spells: d.behavior === 'brood' ? ['teia_mae'] : d.behavior === 'warden' ? ['eclipse'] : [],
     basic: d.behavior === 'brood' ? 'mordida' : d.behavior === 'warden' ? 'escudada' : d.attack,
     shield: 0, shieldTurns: 0, frozen: false, owner: null, level: 3, facing: -1,
-    enemy: d.id, behavior: d.behavior, fly: d.fly, boss: d.boss, charge: null, chargeCd: 0,
+    enemy: d.id, behavior: d.behavior, fly: d.fly, boss: d.boss, fireproof: d.fireproof, charge: null, chargeCd: 0,
   }
 }
 
 export function createBattle(id: string, encounter: Battle['encounter'], allies: Unit[], enemies: Unit[], region: RegionId = 'cripta'): Battle {
   const units = [...allies, ...enemies]
-  const order = units.map((u) => u.id) // herói do anfitrião, depois a vaga da companheira, depois os inimigos
+  const order = units.map((u) => u.id) // heróis (anfitrião primeiro), a Lia, depois os inimigos
   return { id, encounter, map: REGIONS[region].map, region, units, order, turn: 0, round: 1, moved: false, acted: false, status: encounter === 'lobby' ? 'lobby' : 'active' }
 }
 
 // posições dos esqueletos da Cripta. "intro" reproduz a arte: dois lado a lado, ao alcance da Tempestade.
 export function formation(kind: 'intro' | 'patrulha', rand: () => number, count = 2): XY[] {
-  if (kind === 'intro') return [[3, 2], [5, 2]]
+  if (kind === 'intro') return ([[3, 2], [5, 2], [4, 1], [2, 1]] as XY[]).slice(0, Math.max(2, count))
   const m = MAPS.cripta
-  const free = (x: number, y: number, used: XY[]) => standable(m, x, y) && y < 4 && !used.some(([ux, uy]) => ux === x && uy === y)
+  const free = (x: number, y: number, used: XY[]) => standable(m, x, y) && y < 4 && !(x === 0 && y === 0) && !used.some(([ux, uy]) => ux === x && uy === y)
   const used: XY[] = []
   const pick = (cands: XY[]) => {
     const ok = cands.filter(([x, y]) => free(x, y, used))
@@ -414,7 +754,7 @@ export function formation(kind: 'intro' | 'patrulha', rand: () => number, count 
   const all: XY[] = []
   for (let y = 0; y < 4; y++) for (let x = 0; x < N; x++) all.push([x, y])
   if (rand() < 0.55) {
-    // par próximo (bom para a Tempestade) + avulsos
+    // par próximo (bom para a Tempestade e para o Tiro Perfurante) + avulsos
     const a = pick(all.filter(([, y]) => y >= 1))!
     const near = all.filter(([x, y]) => dist(x, y, a[0], a[1]) === 1 || (Math.abs(x - a[0]) === 1 && Math.abs(y - a[1]) === 1))
     pick(near) ?? pick(all)
@@ -426,11 +766,16 @@ export function formation(kind: 'intro' | 'patrulha', rand: () => number, count 
   return used
 }
 
-export interface EncounterOpts { first: boolean; level: number; sino?: string; easy?: boolean }
+// party: quantos aliados entram (heróis + Lia). Solo é o padrão; grupos maiores trazem mais criaturas e mais vida
+export interface EncounterOpts { first: boolean; level: number; sino?: string; easy?: boolean; party?: number; stage?: number; desafio?: boolean }
+export const PARTY_HP = [0.85, 1, 1.12, 1.24] // criaturas comuns
+export const BOSS_HP = [0.8, 1, 1.35, 1.65]
+export const DESAFIO_HP = [1, 1.25, 1.65, 2.05] // chefe do Desafio, por número de jogadores (1–4)
 
 // monta os inimigos de uma caça. Usa as mesmas criaturas que o quadro de caças lista para a região.
-export function encounterFor(region: RegionId, rand: () => number, o: EncounterOpts): { kind: Battle['encounter']; enemies: Unit[] } {
+export function encounterFor(region: RegionId, rand: () => number, o: EncounterOpts): { kind: Battle['encounter']; enemies: Unit[]; forge?: Forge } {
   const m = MAPS[REGIONS[region].map]
+  const n = Math.max(1, Math.min(4, o.party ?? 2))
   const used: XY[] = []
   const pick = (cands: XY[]): XY => {
     const ok = cands.filter(([x, y]) => standable(m, x, y) && !used.some(([ux, uy]) => ux === x && uy === y))
@@ -440,51 +785,76 @@ export function encounterFor(region: RegionId, rand: () => number, o: EncounterO
     return c
   }
   const list: [string, XY][] = []
+  // criaturas comuns extras para grupos de 3 e 4 (entram pelos cantos do fundo, longe da passagem)
+  const extras = (id: string) => { for (let i = 2; i < n; i++) list.push([id, pick(i === 2 ? [[1, 0], [0, 1], [1, 1]] : [[6, 0], [7, 1], [6, 1]])]) }
   if (region === 'cripta') {
     const kind = o.first ? 'intro' : 'patrulha'
-    const count = o.first ? 2 : o.sino === 'tocar' ? 3 : 2 + (rand() < 0.35 ? 1 : 0)
+    const count = (o.first ? 2 : o.sino === 'tocar' ? 3 : 2 + (rand() < 0.35 ? 1 : 0)) + Math.max(0, n - 2)
     // heróis recém-criados (abaixo do nível 10) enfrentam esqueletos rachados, mais fracos
     const base = o.level < 10 ? Math.min(1, Math.max(0.4, (o.level + 4) / 14)) : 1
     // nova tentativa depois de perder a primeira caça do tutorial: esqueletos ainda mais rachados
     const scale = o.easy ? base * 0.7 : base
-    return { kind, enemies: formation(kind, rand, count).map(([x, y], i) => enemyUnit('e' + (i + 1), ENEMIES.esqueleto, x, y, scale)) }
+    return { kind, enemies: formation(kind, rand, count).map(([x, y], i) => enemyUnit('e' + (i + 1), ENEMIES.esqueleto, x, y, scale, PARTY_HP[n - 1])) }
   }
+  let forge: Forge | undefined
   if (region === 'bosque') {
     list.push(['aranha_mae', pick([[4, 1], [3, 1], [4, 0]])])
     list.push(['lobo', pick([[0, 1], [1, 2], [1, 0]])])
-    list.push(['lobo', pick([[7, 1], [7, 2], [6, 0]])])
+    if (n >= 2) list.push(['lobo', pick([[7, 1], [7, 2], [6, 0]])])
     if (!o.first && rand() < 0.5) list.push(['aranha', pick([[3, 2], [5, 2], [2, 2]])])
+    extras('aranha')
   } else if (region === 'mina') {
     list.push(['golem', pick([[3, 1], [4, 1], [4, 0]])])
     list.push(['morcego', pick([[0, 0], [1, 1], [0, 2]])])
     list.push(['morcego', pick([[7, 0], [6, 1], [7, 2]])])
-    list.push(['morcego', pick([[4, 2], [1, 0], [6, 2]])])
-  } else {
+    if (n >= 2) list.push(['morcego', pick([[4, 2], [1, 0], [6, 2]])])
+    extras('morcego')
+  } else if (region === 'ruinas') {
     list.push(['vigia', pick([[3, 0], [4, 0]])])
     const left = pick([[1, 0], [0, 1]])
     const right = pick([[6, 0], [7, 1]])
     list.push(['arqueiro', left], ['arqueiro', right])
     // a sentinela fica do lado do herói (mais perto da frente) de um dos arqueiros
     const ward = rand() < 0.5 ? left : right
-    list.push(['sentinela', pick([[ward[0], ward[1] + 1], [ward[0] + 1, ward[1]], [ward[0] - 1, ward[1]]])])
-    if (!o.first && rand() < 0.5) { const w2 = ward === left ? right : left; list.push(['sentinela', pick([[w2[0], w2[1] + 1], [w2[0] - 1, w2[1]], [w2[0] + 1, w2[1]]])]) }
+    if (n >= 2) list.push(['sentinela', pick([[ward[0], ward[1] + 1], [ward[0] + 1, ward[1]], [ward[0] - 1, ward[1]]])])
+    if (!o.first && n >= 2 && rand() < 0.5) { const w2 = ward === left ? right : left; list.push(['sentinela', pick([[w2[0], w2[1] + 1], [w2[0] - 1, w2[1]], [w2[0] + 1, w2[1]]])]) }
+    extras('arqueiro')
+  } else {
+    // Fundição: dois encontros curtos e o chefe; o Desafio é só o chefe (mais forte) com escórias
+    const stage = o.desafio ? 3 : Math.max(1, Math.min(3, o.stage ?? 1))
+    if (stage === 1) { list.push(['escoria_viva', pick([[3, 1], [4, 1]])], ['fagulha', pick([[1, 1], [6, 1]])]); if (n >= 2) list.push(['escoria_viva', pick([[2, 2], [5, 2]])]) }
+    else if (stage === 2) { list.push(['fagulha', pick([[1, 1], [2, 0]])], ['fagulha', pick([[6, 1], [5, 0]])], ['escoria_viva', pick([[3, 2], [4, 2]])]); if (n >= 2) list.push(['escoria_viva', pick([[3, 0], [4, 0]])]) }
+    else { list.push(['sino_partido', pick([[3, 1], [4, 1]])]); if (n >= 2 || !o.desafio) list.push(['fagulha', pick([[1, 1], [6, 1]])]) }
+    if (!o.desafio) extras('escoria_viva')
+    forge = { set: 1, warn: [], safe: [], pulled: [], dmg: o.desafio ? 22 : 18, levers: leversOf(m), desafio: o.desafio, spawned: 0 }
   }
-  return { kind: 'caca', enemies: list.map(([id, [x, y]], i) => enemyUnit('e' + (i + 1), ENEMIES[id], x, y)) }
+  const enemies = list.map(([id, [x, y]], i) => {
+    const d = ENEMIES[id]
+    const hpScale = o.desafio && d.boss ? DESAFIO_HP[n - 1] : d.boss ? BOSS_HP[n - 1] : PARTY_HP[n - 1]
+    const e = enemyUnit('e' + (i + 1), d, x, y, 1, hpScale)
+    if (id === 'sino_partido') e.armor = o.desafio ? 0.5 : 0.7
+    return e
+  })
+  return { kind: 'caca', enemies, forge }
 }
 
 // tempo de animação de um lote de eventos (o servidor espera isso antes da próxima jogada automática)
 export function animMs(evs: Ev[]): number {
   let t = 0
   for (const e of evs) {
-    if (e.k === 'move') t += 190 * e.path.length + 80
-    else if (e.k === 'cast') t += e.spell === 'tempestade' ? 1000 : e.spell === 'barreira' ? 650 : SPELLS[e.spell].melee ? 560 : SPELLS[e.spell].area ? 900 : 760
+    if (e.k === 'move') t += (e.dash ? 120 : 190) * e.path.length + 80
+    else if (e.k === 'cast') t += e.spell === 'tempestade' ? 1000 : SPELLS[e.spell].effect === 'shield' || SPELLS[e.spell].effect === 'heal' ? 650 : SPELLS[e.spell].melee ? 560 : SPELLS[e.spell].area || SPELLS[e.spell].shape ? 900 : 760
     else if (e.k === 'turn') t += 220
     else if (e.k === 'skip') t += 650
     else if (e.k === 'end') t += 600
     else if (e.k === 'start') t += 300
     else if (e.k === 'telegraph') t += 700
     else if (e.k === 'charge') t += 140 * Math.max(1, e.path.length) + 500
+    else if (e.k === 'ring') t += 800
     else if (e.k === 'item') t += 600
+    else if (e.k === 'forge') t += e.phase === 'fire' ? 900 : 600
+    else if (e.k === 'lever') t += 700
+    else if (e.k === 'seal') t += 400
   }
   return t
 }

@@ -17,6 +17,20 @@ Primeiro acesso, no celular:
 | --- | --- | --- |
 | ![Conta vazia abre a criação: nome, classe com sprite e aparência](docs/05-criar-personagem.jpg) | ![Praça da vila com a Lia, objetivo e seta dourada no portão](docs/06-lia-recebe-o-heroi.jpg) | ![Dica do mago fora do tabuleiro, sem cobrir alvos nem o Conjurar](docs/07-dica-da-primeira-caca.jpg) |
 
+Classes, capítulo e Fundição (celular, 375×812):
+
+| Quatro classes | Arqueiro: linha do Tiro Perfurante | Clérigo: Selo de Vigília |
+| --- | --- | --- |
+| ![Criação com Mago, Paladino, Arqueiro e Clérigo, cada um com papel e ação básica](docs/08-quatro-classes.jpg) | ![Prévia da linha atravessando os inimigos](docs/09-arqueiro-linha-de-tiro.jpg) | ![As 4 casas consagradas em volta do clérigo](docs/13-clerigo-selo-de-vigilia.jpg) |
+| **Recompensa: Equipar ou Guardar** | **O sino toca sozinho** | **Pontos com prévia do valor real** |
+| ![Comparação do Arco do Sino com o equipado](docs/10-recompensa-equipar-ou-guardar.jpg) | ![Depois da primeira caça o sino da praça toca e a Lia chama](docs/11-capitulo-o-sino-toca-sozinho.jpg) | ![Espírito +1 mostra Graça 70→72 e Potência 0→1 antes de confirmar](docs/15-pontos-e-talentos.jpg) |
+| **Oficina do Ivo** | **Fundição: aviso dos pisos** | **Fundição: alavanca e faixa segura** |
+| ![Receita comparada ao equipado, materiais com onde achar e o que falta](docs/16-oficina-do-ivo.jpg) | ![Pisos listrados avisam onde o fogo cai no próximo turno](docs/12-fundicao-aviso-dos-pisos.jpg) | ![Casas seguras marcadas depois de puxar a alavanca](docs/14-fundicao-alavanca-faixa-segura.jpg) |
+
+| Cooperativo: sala com código e Pronto | Cooperativo: recompensa de cada um |
+| --- | --- |
+| ![Sala TYCNGQ com o anfitrião, a arqueira Pronto e a mensagem do chat](docs/17-cooperativo-sala.jpg) | ![A arqueira vê o próprio Arco do Sino e o que o parceiro recebeu](docs/18-cooperativo-recompensas-individuais.jpg) |
+
 Este projeto é separado do bot de WhatsApp. O repositório
 [mhacks-cloud/mundo-das-sombras](https://github.com/mhacks-cloud/mundo-das-sombras) serviu só de referência
 para nomes de classes, magias, itens e progressão. Mapas, interface, nomes de lugares e personagens da vila,
@@ -34,7 +48,8 @@ npm run dev          # http://localhost:5180  (servidor + Vite com recarga autom
 
 | comando | o que faz |
 | --- | --- |
-| `npm test` | testes do motor: primeiro acesso e tutorial, vila, caçadas, recompensa única, dois heróis, regiões, save antigo, patrulha e cooperativo |
+| `npm test` | testes do motor: tutorial, vila, caçadas, recompensa única, save antigo, patrulha, as 4 classes, Lia, pontos e talentos, oficina, capítulo, Fundição e grupo de 4 |
+| `node tools/sim.ts` | simulação de balanceamento: primeira Cripta de cada classe, cada região perto do nível (sozinho e com a Lia), XP/hora da patrulha e grupos de 2 a 4 |
 | `npm run build && npm start` | build de produção servido pelo mesmo servidor (porta 5180, ou `PORT`) |
 | `npm run build:offline` | prévia estática em `dist-offline/` (solo + patrulha, save no navegador) |
 | `npm run build:artifact` | igual à offline, mas carrega o PixiJS do jsDelivr (usada para publicar a prévia) |
@@ -49,6 +64,19 @@ dela mantém nível, ouro, itens e regiões. Quem já tinha vencido a Cripta enc
 - `?sala=CÓDIGO` entra numa sala cooperativa com o herói escolhido.
 - `?offline` força o modo local sem servidor.
 
+**Jogar online (servidor com sala cooperativa):**
+
+```bash
+npm install
+npm run build && npm start                         # http://localhost:5180
+PORT=8080 MDS_DB=/caminho/jogo.sqlite npm start    # outra porta ou outro banco
+MDS_TURN_LIMIT=60000 npm start                     # limite de turno do grupo, em ms (padrão 90000)
+```
+
+Os amigos abrem o mesmo endereço (na rede local ou por um túnel), criam o herói e entram com o código da
+sala em **Companhia → Amigos**, ou direto por `?sala=CÓDIGO`. No PowerShell, defina as variáveis antes:
+`$env:MDS_DB="D:/jogo.sqlite"; npm start`.
+
 ## Como se joga
 
 **Primeiro acesso.** Uma conta vazia abre direto em **Criar personagem**: nome, classe (com o sprite e
@@ -59,7 +87,7 @@ nem o botão de ação:
 1. **Portão.** A Lia cumprimenta o herói pelo nome e o objetivo é ir até o portão de caçadas, marcado por
    uma seta dourada. Andar até lá ou tocar em **Caçadas** conta igual.
 2. **Primeira caça.** O quadro abre na Cripta do Sino em destaque: esqueletos, nível recomendado e o que a
-   primeira vitória rende. A luta é manual, com a Lia, e a dica depende da classe e da posição (para o
+   primeira vitória rende. A luta é manual e sozinha, e a dica depende da classe e da posição (para o
    mago: tocar no esqueleto e depois em Conjurar). Ela some quando o herói age. Se perder, **Tentar
    novamente** traz esqueletos mais fracos.
 3. **Volta e Odete.** A vitória mostra o ouro, a XP e os itens recebidos, e oferece **Voltar à vila**; a
@@ -74,8 +102,57 @@ existiam, como o Zarathos, entram como antes, com o progresso e a patrulha que j
 **Seus personagens.** Cada conta tem até 6 heróis, cada um com mochila, ouro, equipamento, regiões e
 caçadas próprios. O card mostra retrato, nome, classe e nível. Com um herói escolhido, **Entrar no mundo**
 leva à vila, **Retomar batalha** volta a uma luta ou patrulha em andamento e **Retomar aventura** continua
-o tutorial de um herói novo. **Criar personagem** só
-oferece classes com combate pronto (por enquanto, o Mago, em três paletas).
+o tutorial de um herói novo. **Criar personagem** oferece as quatro classes,
+cada uma em três paletas.
+
+**Classes.** O card mostra sprite, papel, ação básica (ícone e verbo) e o que o herói recebe no nível 1.
+Cada classe tem equipamento inicial próprio, recurso próprio e uma regra de patrulha, e todas vencem a
+primeira Cripta sozinhas. Heróis antigos continuam com classe, magias e itens.
+
+| classe | papel | recurso | ações | na patrulha |
+| --- | --- | --- | --- | --- |
+| Mago | controle à distância | mana | Tempestade Arcana (cruz), Barreira, Lança de Gelo, Dardo Arcano | Tempestade quando dois inimigos se juntam |
+| Paladino | linha de frente | fé | Erguer Escudo, Provocar (marca e turnos visíveis; chefe preparando golpe resiste), Golpe de Espada | provoca quem ameaça um aliado e segura a passagem |
+| Arqueiro | atirador | fôlego | Disparo, Tiro Perfurante (linha até o primeiro pilar, mostrada antes), Passo Ágil (não gasta a ação) | perfura quando dois ficam em linha, salta para longe de quem chega perto |
+| Clérigo | suporte | graça | Curar, Selo de Vigília (4 casas, −30% de dano e cura no turno), Raio de Luz | sela a posição, cura abaixo de metade da vida |
+
+Na luta, a primeira vez aparece uma dica da classe, que muda conforme o talento escolhido.
+
+**Companhia.** Toda caçada mostra **Companhia: Solo · Alterar**. A primeira é sempre solo. A Lia pode ser
+contratada uma vez por 120 de ouro: antes de confirmar aparecem o preço, o saldo depois e o que ela faz, e
+depois disso você escolhe a cada saída se ela vai. **Amigos** abre uma sala por código (até 4); fica
+marcado como "só no servidor" na prévia offline. O quadro mostra a composição do grupo.
+
+**Pontos e talentos.** 1 ponto de atributo por nível depois do 1 (Poder, Vigor, Espírito) e 1 ponto de
+talento nos níveis 10, 20 e 30, um por faixa. A aba **Pontos** mostra o valor real que muda antes de
+confirmar (ex.: Ataque 18 → 20), usando o mesmo cálculo da batalha e da ficha. Na vila a redistribuição é
+livre. Talentos que mudam o tabuleiro vêm com diagrama (a Tempestade Ampla passa da cruz de 5 casas ao
+quadrado de 9). Saves antigos recebem os pontos do nível que já têm, sem duplicar ao recarregar.
+
+**Oficina do Ivo.** Cada receita mostra o resultado comparado ao que está equipado, os materiais (tem /
+precisa) e onde achar cada um, com a chance de drop. Forjar é atômico: ouro e materiais saem juntos ou
+nada muda. A peça pronta abre com **Equipar** ou **Guardar**, como os drops das caçadas. Peças de outra
+classe ficam no fim da lista, marcadas.
+
+**Capítulo: o Sino Partido.** Depois da primeira caçada o sino da praça toca sozinho. A Lia reconhece a
+marca no bronze e manda o herói ao Ivo, que investiga. Cada região ganha um objetivo no canto do
+tabuleiro: Cripta, chegar ao sino; Bosque, abrir caminho pelas teias; Mina, não ser pego pela investida do
+golem; Ruínas, usar os pilares contra o Vigia. Com as quatro pistas a **Fundição do Sino Partido** é
+revelada. Saves antigos recebem as pistas das regiões que já venceram.
+
+**Fundição do Sino Partido (23–30).** Dois encontros e o chefe, em sequência (a vida volta só em parte). Quem cai num encontro pode **tentar de novo aquele mesmo encontro** com a vida cheia; voltar à vila recomeça do primeiro.
+Os pisos de fundição avisam uma rodada antes: casas listradas laranja e preto com "!", e um aviso em texto
+acima da barra. Uma alavanca ao lado do herói abre uma faixa segura (casas ciano com ✓) e expõe o chefe
+(+50% de dano). Todas as classes vencem sozinhas. A primeira vitória dá a receita do Badalo Partido e
+refunde o sino da praça, que aparece novo na vila.
+
+**Cooperativo (até 4).** Sala com código; cada vaga mostra classe, nível e **Pronto**. Cada jogador usa a
+própria ficha e mochila, recebe XP, ouro e drops na própria conta e conversa no chat do grupo. O servidor
+valida a vez, a composição e o limite: o quinto é recusado. Quem recarrega volta para a mesma vaga; quem
+não joga dentro do limite de turno tem a vez jogada automaticamente. As caçadas trazem mais criaturas e
+mais vida conforme o grupo (1 a 4). O **Desafio da Fundição** é para 2 a 4 jogadores, sem a Lia: o Sino
+Partido só sente o golpe quando uma alavanca o expõe, então alguém puxa e alguém guarda. O prêmio é a
+receita da Insígnia da Fundição.
 
 **Vila do Sino.** Mesmo ângulo isométrico da cripta, sem turnos. Ande com WASD, setas, clique ou toque.
 Tocar num NPC distante faz o herói ir até uma casa livre ao lado dele e então conversar. Oficina, forja,
@@ -101,10 +178,16 @@ tabelas que o servidor usa para montar o encontro e sortear as recompensas.
 
 | região | níveis | cenário e decisões | destaque |
 | --- | --- | --- | --- |
-| Cripta do Sino | 9–11 | canal com ponte única; a Lia segura a passagem | 1ª vitória: Cajado do Sino + Lança de Gelo; revela o Bosque |
+| Cripta do Sino | 9–11 | canal com ponte única; quem segura a ponte controla a luta | 1ª vitória: Cajado do Sino + Lança de Gelo; revela o Bosque |
 | Bosque do Breu | 12–14 | tronco caído no meio, duas rotas; lobos cercam pelos dois lados; aranhas prendem na teia (−2 de movimento) | Aranha-Mãe: Botas do Batedor (teia tira só 1) |
 | Mina das Cinzas | 15–18 | trilhos e vagonetes formam corredores; morcegos voam por cima e mergulham no conjurador; o golem marca a linha da investida um turno antes | Golem: Couraça de Escória. Lança de Gelo cancela a investida |
 | Ruínas da Vigília | 19–22 | pilares cortam a linha de visão (sua e dos arqueiros); sentinelas coladas protegem arqueiros (metade do dano) | Vigia do Eclipse: Anel da Vigília (+8 de mana no primeiro acerto de cada encontro) |
+| Fundição do Sino Partido | 23–30 | pisos que avisam e descarregam; alavancas abrem faixa segura; escória e fagulhas; o Sino Partido prepara a Badalada | 1ª vitória: receita do Badalo Partido, sino da vila refundido |
+
+**Balanceamento (`node tools/sim.ts`, medido até o nível 30).** Todas as classes vencem a primeira Cripta
+e cada região perto do nível sozinhas (100% nas simulações; com a Lia, o pior caso foi o Clérigo no Bosque,
+92%). Para um Mago nível 20 patrulhando, caçar perto do nível rende mais XP por hora: Cripta ≈ 36 mil,
+Bosque ≈ 42 mil, Mina ≈ 45 mil, Ruínas ≈ 59 mil. Os níveis salvos não foram alterados.
 
 Heróis novos (abaixo do nível 10) enfrentam esqueletos rachados na Cripta. No cooperativo, cada jogador
 recebe XP, ouro e drops na própria ficha.
@@ -141,13 +224,23 @@ tests/     node --test
 - O servidor é a autoridade: cada ação passa pela validação de turno, dono da unidade, alcance, linha de
   visão, mana e caminho. Compra, venda e troca de equipamento são recusadas durante uma batalha ativa.
 - Recompensas usam `grantOnce(herói, chave)` em transação. Recarregar ou reconectar não duplica nada.
-- Os 109 sprites são PNGs gerados por código (`npm run sprites`): três magos, guerreira, oito criaturas,
-  dois NPCs, pisos e paredes de cada região, construções da vila, objetos, efeitos, ícones e itens.
+- Os 179 sprites são PNGs gerados por código (`npm run sprites`): as quatro classes em três paletas,
+  guerreira, ferreiro, criaturas de cada região (inclui escória, fagulha e o Sino Partido), pisos e paredes,
+  pisos da fundição (aviso, faixa segura, fogo), alavancas, construções da vila, ícones de ação e itens.
+- Pontos, talentos e equipamento passam por um único cálculo usado pela ficha, pela prévia de dano e pelo
+  combate. Forjar, contratar e as recompensas do capítulo usam transações.
+
+## Planos registrados (não implementados)
+
+- **Fim de jogo, nível 100+:** grupos de 4 com papéis definidos (frente, dano, controle, suporte), encontros
+  que exigem as quatro funções ao mesmo tempo.
+- **Chefes de mundo para 12 jogadores:** três grupos de 4 no mesmo tabuleiro grande, cada grupo com uma
+  tarefa (alavancas, reforços, chefe), recompensa individual.
+- **Expansões:** 100–300, 300–500 e 500–1000, cada uma com regiões, talentos de faixa e uma oficina nova.
+- Casa e fazenda continuam como expansões planejadas.
 
 ## Limitações conhecidas
 
-- Só existe a classe Mago. O refinamento dos sprites fica para uma etapa posterior.
 - A patrulha só roda enquanto alguém está com o jogo aberto (o servidor pausa sem conexões).
-- A prévia offline e o artefato publicado não têm sala cooperativa (precisam do servidor).
+- A prévia offline e o artefato publicado não têm Amigos nem o Desafio da Fundição (precisam do servidor).
 - Em telas de baixa densidade a cena usa escala inteira, então pode sobrar margem ao redor do tabuleiro.
-- Casa, fazenda e chefes de mundo são expansões planejadas e não fazem parte desta versão.
