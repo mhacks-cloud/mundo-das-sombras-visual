@@ -12,12 +12,12 @@ export function testHero(classe: Classe, level: number): Character {
   const c = newCharacter('Teste', classe, 'violeta', level)
   c.tutorial = null
   const pts = Math.max(0, level - 1)
-  const split: Record<Classe, [number, number, number]> = { mago: [0.5, 0.3, 0.2], paladino: [0.4, 0.5, 0.1], arqueiro: [0.6, 0.4, 0], clerigo: [0.3, 0.3, 0.4] }
+  const split: Record<Classe, [number, number, number]> = { mago: [0.5, 0.3, 0.2], paladino: [0.4, 0.5, 0.1], arqueiro: [0.6, 0.4, 0], clerigo: [0.3, 0.3, 0.4], assassino: [0.6, 0.4, 0], necromante: [0.4, 0.3, 0.3] }
   const [p, v] = split[classe]
   c.attrs = { poder: Math.round(pts * p), vigor: Math.round(pts * v), espirito: 0 }
   c.attrs.espirito = pts - c.attrs.poder - c.attrs.vigor
   c.talents = TALENTS.filter((t) => t.classe === classe && t.tier <= level).filter((t, i, a) => a.findIndex((x) => x.tier === t.tier) === i).map((t) => t.id)
-  const weapon: Record<Classe, string[]> = { mago: ['cajado_aprendiz', 'cajado_sino', 'cajado_vigia'], paladino: ['espada_curta', 'espada_sino', 'espada_vigilia'], arqueiro: ['arco_curto', 'arco_sino', 'arco_vigilia'], clerigo: ['maca_bento', 'maca_sino', 'maca_vigilia'] }
+  const weapon: Record<Classe, string[]> = { mago: ['cajado_aprendiz', 'cajado_sino', 'cajado_vigia'], paladino: ['espada_curta', 'espada_sino', 'espada_vigilia'], arqueiro: ['arco_curto', 'arco_sino', 'arco_vigilia'], clerigo: ['maca_bento', 'maca_sino', 'maca_vigilia'], assassino: ['adaga_curta', 'adaga_sino', 'adaga_vigilia'], necromante: ['cetro_aprendiz', 'cetro_sino', 'cetro_vigilia'] }
   c.equipment.arma = weapon[classe][level >= 22 ? 2 : level >= 10 ? 1 : 0]
   if (level >= 15) c.equipment.botas = 'botas_batedor'
   if (classe === 'mago' && level >= 10) { c.learned = ['tempestade', 'barreira', 'lanca_gelo']; c.prepared = ['tempestade', 'lanca_gelo'] }

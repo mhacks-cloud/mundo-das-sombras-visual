@@ -3,8 +3,8 @@
 import { N, inBounds } from './layout.ts'
 import { MAPS, standable, passable, lineOfSight, lineCells, forgeSet, leversOf, leverCovers, tileAt, type MapId, type MapDef, type Lever } from './maps.ts'
 import {
-  SPELLS, ENEMIES, LIA, REGIONS, CLASSES, WEB_PENALTY, GUARD_FACTOR, CHARGE_POWER, RING_POWER, SEAL_FACTOR, effectiveStats, liaStats, spriteOf,
-  type SpellId, type Character, type EnemyDef, type Behavior, type RegionId, type Classe,
+  SPELLS, ENEMIES, LIA, REGIONS, CLASSES, WEB_PENALTY, GUARD_FACTOR, CHARGE_POWER, RING_POWER, SEAL_FACTOR, SERVANT, effectiveStats, liaStats, spriteOf, servantStats,
+  type SpellId, type Character, type EnemyDef, type Behavior, type RegionId, type Classe, type Element,
 } from './data.ts'
 
 export type XY = [number, number]
@@ -12,7 +12,7 @@ export type XY = [number, number]
 export interface Unit {
   id: string
   team: 'ally' | 'enemy'
-  kind: 'hero' | 'companion' | 'enemy'
+  kind: 'hero' | 'companion' | 'enemy' | 'summon'
   name: string
   sprite: string
   x: number
@@ -53,6 +53,15 @@ export interface Unit {
   taunt?: { by: string; turns: number } | null // provocado: só ataca quem provocou
   armor?: number // chefe da Fundição: fração do dano que passa pela couraça
   exposed?: number // rodadas exposto pela alavanca (dano cheio +50%)
+  // estados da fase 5 (contam os turnos do próprio alvo)
+  marked?: number // Marca Sombria: punhaladas críticas
+  markAmp?: number // Marca Profunda: dano extra recebido enquanto marcado
+  cursed?: number // Maldição: +25% de todo dano recebido
+  evade?: number // Evasão: esquiva dos próximos golpes
+  poison?: { dmg: number; turns: number } | null
+  master?: string // servo: id do necromante
+  res?: Partial<Record<Element, number>> // multiplicador por elemento (<1 resiste, >1 fraqueza)
+  elite?: boolean
 }
 
 export interface Seal { owner: string; x: number; y: number; cells: XY[]; turns: number; burn: number }
@@ -80,11 +89,14 @@ export interface Battle {
   stages?: number
 }
 
-export interface Hit { u: string; dmg: number; absorbed: number; hp: number; died: boolean; frozen?: boolean; shield?: number; webbed?: number; guarded?: boolean; heal?: number; taunt?: number; resisted?: boolean; exposed?: boolean; sealed?: boolean }
+export interface Hit { u: string; dmg: number; absorbed: number; hp: number; died: boolean; crit?: boolean; dodged?: boolean; marked?: number; cursed?: number; poison?: number; weak?: boolean; resist?: boolean; frozen?: boolean; shield?: number; webbed?: number; guarded?: boolean; heal?: number; taunt?: number; resisted?: boolean; exposed?: boolean; sealed?: boolean }
 
 export type Ev =
   | { k: 'move'; u: string; path: XY[]; dash?: boolean; guard?: number }
-  | { k: 'cast'; u: string; spell: SpellId; x: number; y: number; cells: XY[]; hits: Hit[]; mana?: number; recoil?: Hit[] }
+  | { k: 'cast'; u: string; spell: SpellId; x: number; y: number; cells: XY[]; hits: Hit[]; mana?: number; recoil?: Hit[]; drain?: Hit }
+  | { k: 'blink'; u: string; from: XY; to: XY; target: string }
+  | { k: 'summon'; u: string; unit: Unit }
+  | { k: 'poison'; u: string; hit: Hit }
   | { k: 'turn'; u: string; round: number }
   | { k: 'skip'; u: string }
   | { k: 'unshield'; u: string }
@@ -182,10 +194,14 @@ export function spellRange(u: Unit | undefined, spell: SpellId) {
   if (spell === 'luz' && has(u, 'cle_luz_ardente')) r += 1
   if (spell === 'disparo' && has(u, 'arq_olho_falcao')) r += 1
   if (spell === 'passo_agil' && has(u, 'arq_pes_leves')) r += 1
+  if (spell === 'passo_sombrio' && has(u, 'ass_sombra_longa')) r += 2
+  if (spell === 'erguer_servo' && has(u, 'nec_ossos_eternos')) r += 1
   return r
 }
 export function spellCost(u: Unit | undefined, spell: SpellId) {
   if (spell === 'passo_agil' && has(u, 'arq_pes_leves')) return 2
+  if (spell === 'passo_sombrio' && has(u, 'ass_sombra_longa')) return 4
+  if (spell === 'erguer_servo' && has(u, 'nec_ossos_eternos')) return 6
   return SPELLS[spell].cost
 }
 export function spellShape(u: Unit | undefined, spell: SpellId): { r: number; shape: 'cross' | 'square' | 'line' } {
@@ -194,6 +210,7 @@ export function spellShape(u: Unit | undefined, spell: SpellId): { r: number; sh
   if (spell === 'tempestade' && has(u, 'mago_tempestade_ampla')) shape = 'square'
   if (spell === 'selo' && has(u, 'cle_selo_amplo')) r = 2
   if (spell === 'provocar' && has(u, 'pal_provocacao_longa')) r = 3
+  if (spell === 'maldicao' && has(u, 'nec_praga')) shape = 'square'
   return { r, shape }
 }
 
@@ -228,6 +245,12 @@ export function rangeCells(u: Unit, spell: SpellId, b?: Battle): XY[] {
   const m = b ? mapOf(b) : null
   if (s.target === 'self') return areaCells(spell, u.x, u.y, u)
   if (s.shape === 'line' && b) return DIRS.flatMap(([dx, dy]) => lineFrom(b, u, u.x + dx, u.y + dy, r) ?? [])
+  if (s.effect === 'summon' && b) {
+    const out: XY[] = []
+    for (let y = u.y - r; y <= u.y + r; y++) for (let x = u.x - r; x <= u.x + r; x++)
+      if (inBounds(x, y) && dist(u.x, u.y, x, y) <= r && (x !== u.x || y !== u.y) && standable(mapOf(b), x, y) && !unitAt(b, x, y)) out.push([x, y])
+    return out
+  }
   if (s.effect === 'dash' && b) return destinations(reachable(b, { ...u, slowed: false }, r)).filter((n) => n.d > 0).map((n) => [n.x, n.y] as XY)
   const out: XY[] = []
   for (let y = 0; y < N; y++)
@@ -240,7 +263,8 @@ export function rangeCells(u: Unit, spell: SpellId, b?: Battle): XY[] {
   return out
 }
 
-export const needsSight = (spell: SpellId) => SPELLS[spell].target !== 'ally' && SPELLS[spell].target !== 'self' && !SPELLS[spell].melee && SPELLS[spell].effect !== 'dash' && SPELLS[spell].effect !== 'lever'
+const NO_SIGHT = new Set(['dash', 'lever', 'shadowstep', 'summon'])
+export const needsSight = (spell: SpellId) => SPELLS[spell].target !== 'ally' && SPELLS[spell].target !== 'self' && !SPELLS[spell].melee && !NO_SIGHT.has(SPELLS[spell].effect)
 export const canUse = (u: Unit, spell: SpellId, b?: Battle) => spell === u.basic || u.spells.includes(spell) || (spell === 'alavanca' && u.kind === 'hero' && !!b?.forge)
 
 // arqueiro colado numa sentinela viva sofre metade do dano
@@ -258,8 +282,21 @@ export function takenFactor(b: Battle, t: Unit) {
   if (t.team === 'ally' && sealAt(b, t.x, t.y)) f *= SEAL_FACTOR
   if (bastion(b, t)) f *= 0.75
   if (t.armor !== undefined) f *= t.exposed ? 1.5 : t.armor
+  if (t.cursed) f *= 1.25
+  if (t.marked && t.markAmp) f *= 1 + t.markAmp
   return f
 }
+
+// crítico da Punhalada: alvo marcado, ou um aliado do assassino colado no lado oposto (flanco)
+export function isCrit(b: Battle, u: Unit, spell: SpellId, t: Unit) {
+  if (spell !== 'punhalada') return false
+  if (t.marked) return true
+  const dx = t.x - u.x, dy = t.y - u.y
+  if (Math.abs(dx) + Math.abs(dy) !== 1) return false
+  const o = unitAt(b, t.x + dx, t.y + dy)
+  return !!o && o.team === u.team && o.id !== u.id
+}
+export const elementOf = (spell: SpellId): Element => SPELLS[spell].element ?? 'fisico'
 
 // dano de uma habilidade num alvo: a prévia da interface e a batalha usam exatamente esta função
 export function previewDamage(b: Battle, u: Unit, spell: SpellId, t: Unit, idx = 0, n = 1) {
@@ -270,6 +307,9 @@ export function previewDamage(b: Battle, u: Unit, spell: SpellId, t: Unit, idx =
   if (spell === 'disparo' && has(u, 'arq_olho_falcao') && dist(u.x, u.y, t.x, t.y) >= 4) flat += 3
   if (spell === 'espadada' && has(u, 'pal_golpe_firme') && t.taunt) mult *= 1.4
   if (spell === 'tiro_perfurante') { if (has(u, 'arq_disparo_preparado')) flat += 2 * (n - 1); else if (idx > 0) mult *= 0.75 }
+  if (isCrit(b, u, spell, t)) mult *= 1.5
+  if (spell === 'punhalada' && has(u, 'ass_execucao') && t.hp < t.hpMax * 0.35) mult *= 1.5
+  mult *= t.res?.[elementOf(spell)] ?? 1
   let raw = Math.max(1, Math.round((u.atk * s.power + flat) * mult) - t.def)
   if (guarded(b, t)) raw = Math.max(1, Math.round(raw * GUARD_FACTOR))
   const f = takenFactor(b, t)
@@ -304,6 +344,21 @@ export function evaluate(b: Battle, u: Unit, spell: SpellId, x: number, y: numbe
     const path = pathTo(reach, x, y)
     if (!path || !path.length) return fail('Casa fora do salto', [])
     return { ok: true, cells: path, targets: [] }
+  }
+  if (s.effect === 'shadowstep') {
+    if (b.dashed) return fail('Passo já usado neste turno', [])
+    const t = unitAt(b, x, y)
+    if (!t || t.team === u.team) return fail('Escolha um inimigo', [])
+    if (dist(u.x, u.y, x, y) > range) return fail('Fora de alcance', [])
+    const land = shadowLanding(b, u, t)
+    if (!land) return fail('Não há sombra livre ao lado do alvo', [])
+    return { ok: true, cells: [land], targets: [t] }
+  }
+  if (s.effect === 'summon') {
+    if (b.units.some((o) => o.master === u.id && alive(o))) return fail('Seu servo ainda está de pé', [])
+    if (dist(u.x, u.y, x, y) > range || (x === u.x && y === u.y)) return fail('Fora de alcance', [])
+    if (!standable(mapOf(b), x, y) || unitAt(b, x, y)) return fail('Escolha uma casa livre', [])
+    return { ok: true, cells: [[x, y]], targets: [] }
   }
   if (s.effect === 'lever') {
     const f = b.forge
@@ -342,6 +397,28 @@ export function evaluate(b: Battle, u: Unit, spell: SpellId, x: number, y: numbe
   const targets = cells.map(([cx, cy]) => unitAt(b, cx, cy)).filter((t): t is Unit => !!t && t.team !== u.team)
   if (!targets.length) return { ok: false, reason: 'Nenhum inimigo na área', cells, targets }
   return { ok: true, cells, targets }
+}
+
+// onde o assassino reaparece: atrás do alvo (lado oposto ao assassino), senão a casa livre mais longe dos outros inimigos
+export function shadowLanding(b: Battle, u: Unit, t: Unit): XY | null {
+  const m = mapOf(b)
+  const free = DIRS.map(([dx, dy]) => [t.x + dx, t.y + dy] as XY).filter(([x, y]) => standable(m, x, y) && (!unitAt(b, x, y) || (x === u.x && y === u.y)))
+  if (!free.length) return null
+  const bx = t.x + Math.sign(t.x - u.x) * (Math.abs(t.x - u.x) >= Math.abs(t.y - u.y) ? 1 : 0)
+  const by = t.y + Math.sign(t.y - u.y) * (Math.abs(t.x - u.x) >= Math.abs(t.y - u.y) ? 0 : 1)
+  const others = foesOf(b, u).filter((f) => f.id !== t.id)
+  const score = ([x, y]: XY) => (x === bx && y === by ? 100 : 0) + Math.min(6, ...others.map((f) => dist(x, y, f.x, f.y)), 6) - dist(x, y, u.x, u.y) * 0.1
+  return free.sort((a, c) => score(c) - score(a))[0]
+}
+
+export function servantUnit(b: Battle, master: Unit, x: number, y: number): Unit {
+  const st = servantStats(master, has(master, 'nec_servo_robusto'))
+  const n = b.units.filter((o) => o.master === master.id).length + 1
+  return {
+    id: 's:' + master.id + ':' + n, team: master.team, kind: 'summon', name: SERVANT.name, sprite: SERVANT.sprite, x, y,
+    hp: st.hp, hpMax: st.hp, mp: 0, mpMax: 0, atk: st.atk, def: st.def, mov: st.mov, spells: [], basic: SERVANT.attack,
+    shield: 0, shieldTurns: 0, frozen: false, owner: null, level: master.level, facing: master.facing, master: master.id,
+  }
 }
 
 function face(u: Unit, tx: number, ty: number) {
@@ -384,12 +461,14 @@ export function applyMove(b: Battle, u: Unit, x: number, y: number): Ev[] {
 }
 
 function strike(b: Battle, t: Unit, dmg: number): Hit {
+  // Evasão: a próxima pancada passa de raspão
+  if (t.evade && dmg > 0 && t.hp > 0) { t.evade--; return { u: t.id, dmg: 0, absorbed: 0, hp: t.hp, died: false, dodged: true } }
   const absorbed = Math.min(t.shield, dmg)
   t.shield -= absorbed
   if (t.shield <= 0) { t.shield = 0; t.shieldTurns = 0 }
   dmg -= absorbed
   t.hp = Math.max(0, t.hp - dmg)
-  if (t.hp <= 0) { t.frozen = false; t.charge = null; t.webbed = 0; t.slowed = false; t.taunt = null }
+  if (t.hp <= 0) { t.frozen = false; t.charge = null; t.webbed = 0; t.slowed = false; t.taunt = null; t.poison = null }
   return { u: t.id, dmg, absorbed, hp: t.hp, died: t.hp <= 0 }
 }
 
@@ -402,11 +481,29 @@ function markAvoid(b: Battle, hits: Hit[], src: 'charge' | 'eclipse') {
 
 export function applyCast(b: Battle, u: Unit, spell: SpellId, x: number, y: number): Ev[] {
   const s = SPELLS[spell]
-  if (s.free ? b.dashed : b.acted) throw new Error(s.free ? 'Passo Ágil já usado neste turno' : 'Você já agiu neste turno')
+  if (s.free ? b.dashed : b.acted) throw new Error(s.free ? SPELLS[spell].name + ' já usado neste turno' : 'Você já agiu neste turno')
   const ev = evaluate(b, u, spell, x, y)
   if (!ev.ok) throw new Error(ev.reason)
   u.mp -= spellCost(u, spell)
   if (s.effect !== 'dash' && s.target !== 'self') face(u, x, y)
+  if (s.effect === 'shadowstep') {
+    const t = ev.targets[0]
+    const [lx, ly] = ev.cells[0]
+    const from: XY = [u.x, u.y]
+    u.x = lx
+    u.y = ly
+    face(u, t.x, t.y)
+    u.evade = Math.max(u.evade ?? 0, 1)
+    b.dashed = true
+    return [{ k: 'blink', u: u.id, from, to: [lx, ly], target: t.id }, ...checkReach(b, u)]
+  }
+  if (s.effect === 'summon') {
+    const sv = servantUnit(b, u, x, y)
+    b.units.push(sv)
+    b.order.splice(b.order.indexOf(u.id) + 1, 0, sv.id)
+    b.acted = true
+    return [{ k: 'summon', u: u.id, unit: { ...sv } }]
+  }
   if (s.effect === 'dash') {
     u.x = x
     u.y = y
@@ -478,7 +575,18 @@ export function applyCast(b: Battle, u: Unit, spell: SpellId, x: number, y: numb
     const isGuarded = guarded(b, t)
     const dmg = previewDamage(b, u, spell, t, i, targets.length)
     const exposed = !!t.exposed && t.armor !== undefined
+    const crit = isCrit(b, u, spell, t)
+    const mult = t.res?.[elementOf(spell)] ?? 1
     const h = strike(b, t, dmg)
+    if (crit && !h.dodged) h.crit = true
+    if (mult > 1 && !h.dodged) h.weak = true
+    if (mult < 1 && !h.dodged) h.resist = true
+    if (!h.dodged && t.hp > 0) {
+      if (s.effect === 'mark') { t.marked = has(u, 'ass_marca_profunda') ? 3 : s.turns ?? 2; t.markAmp = has(u, 'ass_marca_profunda') ? 0.2 : 0; h.marked = t.marked }
+      if (s.effect === 'curse') { t.cursed = has(u, 'nec_praga') ? 3 : s.turns ?? 2; h.cursed = t.cursed }
+      const pz = s.poison ?? (spell === 'punhalada' && has(u, 'ass_lamina_envenenada') ? 2 : 0)
+      if (pz) { t.poison = { dmg: spell === 'punhalada' ? 3 : Math.max(2, Math.round(u.atk * 0.25)), turns: pz }; h.poison = pz }
+    }
     if (isGuarded) h.guarded = true
     if (exposed) h.exposed = true
     if (s.effect === 'freeze' && t.hp > 0) { t.frozen = true; t.charge = null; h.frozen = true } // congelar cancela a investida marcada
@@ -499,6 +607,21 @@ export function applyCast(b: Battle, u: Unit, spell: SpellId, x: number, y: numb
   b.acted = true
   const out: Extract<Ev, { k: 'cast' }> = { k: 'cast', u: u.id, spell, x, y, cells: ev.cells, hits }
   if (recoil.length) out.recoil = recoil
+  // Toque Espectral: parte do dano volta como vida
+  if (s.drain && alive(u)) {
+    const dealt = hits.reduce((a, h) => a + h.dmg, 0)
+    const amount = Math.round(dealt * (has(u, 'nec_dreno') ? 0.6 : s.drain))
+    if (amount > 0 && u.hp < u.hpMax) {
+      const before = u.hp
+      u.hp = Math.min(u.hpMax, u.hp + amount)
+      out.drain = { u: u.id, dmg: 0, absorbed: 0, hp: u.hp, died: false, heal: u.hp - before }
+    }
+  }
+  // Colheita: inimigo amaldiçoado que cai devolve essência
+  if (has(u, 'nec_colheita')) {
+    const reaped = hits.filter((h) => h.died && b.units.find((o) => o.id === h.u)?.cursed).length
+    if (reaped) { const before = u.mp; u.mp = Math.min(u.mpMax, u.mp + 6 * reaped); out.mana = (out.mana ?? 0) + u.mp - before }
+  }
   // Anel da Vigília: recurso no primeiro ataque que acerta em cada encontro
   if (u.ringMana && !u.ringUsed && hits.some((h) => h.dmg > 0)) {
     const before = u.mp
@@ -642,6 +765,8 @@ export function advance(b: Battle): Ev[] {
     prev.slowed = false
     // a provocação conta os turnos do inimigo provocado
     if (prev.taunt) { prev.taunt.turns--; if (prev.taunt.turns <= 0) prev.taunt = null }
+    if (prev.marked) { prev.marked--; if (!prev.marked) prev.markAmp = 0 }
+    if (prev.cursed) prev.cursed--
   }
   b.dashed = false
   for (let guard = 0; guard < 64; guard++) {
@@ -678,6 +803,19 @@ export function advance(b: Battle): Ev[] {
         if (!alive(u)) continue
       }
     }
+    // veneno: dano no começo do turno (não passa pelo escudo nem pela evasão)
+    if (u.poison && u.poison.turns > 0) {
+      const dmg = Math.min(u.hp, u.poison.dmg)
+      u.hp -= dmg
+      u.poison.turns--
+      const died = u.hp <= 0
+      if (died) { u.frozen = false; u.charge = null; u.taunt = null }
+      evs.push({ k: 'poison', u: u.id, hit: { u: u.id, dmg, absorbed: 0, hp: u.hp, died, poison: u.poison.turns } })
+      if (!u.poison.turns || died) u.poison = null
+      const e4 = checkEnd(b)
+      if (e4) { evs.push(e4); return evs }
+      if (died) continue
+    }
     if (u.frozen) {
       u.frozen = false
       evs.push({ k: 'skip', u: u.id })
@@ -688,7 +826,7 @@ export function advance(b: Battle): Ev[] {
     if (u.webbed) u.webbed--
     if (u.team === 'ally' && u.mpMax > 0 && u.mp < u.mpMax) {
       const before = u.mp
-      const regen = 3 + (has(u, 'mago_fluxo') || has(u, 'arq_folego') || has(u, 'cle_prece') ? 3 : 0)
+      const regen = 3 + (['mago_fluxo', 'arq_folego', 'cle_prece', 'ass_folego', 'nec_pacto'].some((t) => has(u, t)) ? 3 : 0)
       u.mp = Math.min(u.mpMax, u.mp + regen)
       evs.push({ k: 'regen', u: u.id, mp: u.mp - before })
     }
@@ -709,6 +847,7 @@ export function heroUnit(owner: string, c: Character, x: number, y: number): Uni
     cls, talents: [...(c.talents ?? [])], pot: s.pot,
     webResist: s.webResist, ringMana: s.ringMana, ringUsed: false, allyGuard: s.allyGuard,
     potions: { pocao_vida: c.inventory.pocao_vida ?? 0, pocao_mana: c.inventory.pocao_mana ?? 0 },
+    ...((c.talents ?? []).includes('ass_evasao') ? { evade: 1 } : {}),
   }
 }
 export function liaUnit(x: number, y: number, level = 9): Unit {
@@ -843,7 +982,7 @@ export function animMs(evs: Ev[]): number {
   let t = 0
   for (const e of evs) {
     if (e.k === 'move') t += (e.dash ? 120 : 190) * e.path.length + 80
-    else if (e.k === 'cast') t += e.spell === 'tempestade' ? 1000 : SPELLS[e.spell].effect === 'shield' || SPELLS[e.spell].effect === 'heal' ? 650 : SPELLS[e.spell].melee ? 560 : SPELLS[e.spell].area || SPELLS[e.spell].shape ? 900 : 760
+    else if (e.k === 'cast') t += e.spell === 'tempestade' || e.spell === 'meteoro' ? 1000 : SPELLS[e.spell].effect === 'shield' || SPELLS[e.spell].effect === 'heal' ? 650 : SPELLS[e.spell].melee ? 560 : SPELLS[e.spell].area || SPELLS[e.spell].shape ? 900 : 760
     else if (e.k === 'turn') t += 220
     else if (e.k === 'skip') t += 650
     else if (e.k === 'end') t += 600
@@ -855,6 +994,9 @@ export function animMs(evs: Ev[]): number {
     else if (e.k === 'forge') t += e.phase === 'fire' ? 900 : 600
     else if (e.k === 'lever') t += 700
     else if (e.k === 'seal') t += 400
+    else if (e.k === 'blink') t += 520
+    else if (e.k === 'summon') t += 800
+    else if (e.k === 'poison') t += 450
   }
   return t
 }

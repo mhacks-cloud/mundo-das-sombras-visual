@@ -8,6 +8,7 @@ import * as E from './art-env.ts'
 import * as W from './art-world.ts'
 import * as C from './art-creatures.ts'
 import * as K from './art-classes.ts'
+import * as F from './art-fase5.ts'
 import { TW, TH } from '../shared/layout.ts'
 import { ITEMS } from '../shared/data.ts'
 
@@ -89,7 +90,7 @@ for (const k of ['tempestade', 'barreira', 'lanca_gelo', 'dardo'] as const) save
 for (const k of ['cajado_aprendiz', 'cajado_sino', 'tunica_arcana', 'manto_ossos', 'costela_antiga', 'cranio_runico', 'ouro', 'xp']) save('item_' + k, [E.item(k)], 0, 0)
 for (const k of Object.keys(ITEMS)) {
   if (manifest['item_' + k]) continue
-  const pix = C.item2(k) ?? K.item3(k)
+  const pix = C.item2(k) ?? K.item3(k) ?? F.item4(k)
   if (!pix) throw new Error('item sem ícone: ' + k)
   save('item_' + k, [pix], 0, 0)
 }
@@ -108,6 +109,7 @@ for (const [name, fn] of [['paladin', K.paladin], ['ranger', K.ranger], ['cleric
     save('portrait_' + id, [C.portraitOf(fn('idle0', look), PORTRAIT_BG[look])], 0, 0)
   }
 for (const k of ['espadada', 'erguer_escudo', 'provocar', 'disparo', 'tiro_perfurante', 'passo_agil', 'luz', 'cura', 'selo', 'alavanca']) save('icon_' + k, [K.classIcon(k)], 0, 0)
+for (const k of ['punhalada', 'passo_sombrio', 'marca_sombria', 'toque_espectral', 'erguer_servo', 'maldicao', 'meteoro', 'flecha_venenosa']) save('icon_' + k, [F.spellIcon(k)], 0, 0)
 
 // criaturas
 save('wolf', POSES.map((p) => C.wolf(p)), 17, 24, POSES)

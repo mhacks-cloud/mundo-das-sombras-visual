@@ -2,7 +2,7 @@
 import { Application, Assets, Container, Sprite, Texture, Rectangle, Graphics, TextureStyle } from 'pixi.js'
 import { TW, TH, WALL_H, originOf, sceneW, sceneH } from '../../../shared/layout.ts'
 import { MAPS, charAt, tileAt, type MapId, type MapDef } from '../../../shared/maps.ts'
-import { SPELLS } from '../../../shared/data.ts'
+import { SPELLS, type Element } from '../../../shared/data.ts'
 import type { Battle, Ev, Unit, XY } from '../../../shared/rules.ts'
 
 TextureStyle.defaultOptions.scaleMode = 'nearest'
@@ -21,6 +21,12 @@ type Pose = 'idle0' | 'idle1' | 'walk0' | 'walk1' | 'atk0' | 'atk1' | 'hurt' | '
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 const easeOut = (t: number) => 1 - (1 - t) * (1 - t)
+// cor de cada elemento (efeitos ficam separados do sprite: trocar a arte não muda a regra)
+export const ELEMENT_COLOR: Record<Element, number> = {
+  fisico: 0xffffff, arcano: 0xb27cff, fogo: 0xff7a2a, gelo: 0x8fe6ff, raio: 0xc8ecff, luz: 0xffe08a, sombra: 0xe0404a, veneno: 0x8fe05a, espectral: 0x5bffb0,
+}
+// paleta de cada classe para os círculos de conjuração
+const CLASS_COLOR: Record<string, number> = { mago: 0xb27cff, paladino: 0xffd774, arqueiro: 0x9ad85a, clerigo: 0xfff2c0, assassino: 0xe0404a, necromante: 0x5bffb0 }
 const ALLY_SHEETS = new Set(['mage', 'mage_guest', 'mage_verde', 'warrior', 'merchant', 'scout', 'smith',
   ...['paladin', 'ranger', 'cleric'].flatMap((c) => [c, c + '_azul', c + '_verde'])])
 
@@ -50,6 +56,7 @@ class UnitView {
   web: Sprite
   taunt: Sprite
   pips = new Graphics()
+  status = new Graphics()
   pose: 'idle' | 'walk' | 'atk0' | 'atk1' | 'hurt' | 'down' = 'idle'
   action: { anim: string; from: number; to: number; start: number } | null = null
   downAt = 0
@@ -84,7 +91,7 @@ class UnitView {
     this.shield.visible = false
     this.ice.visible = false
     this.web.visible = false
-    this.c.addChild(this.shadow, this.base, this.web, this.body, this.ice, this.shield, this.bar, this.taunt, this.pips)
+    this.c.addChild(this.shadow, this.base, this.web, this.body, this.ice, this.shield, this.bar, this.taunt, this.pips, this.status)
     this.body.y = meta.anims ? 1 : 3
     this.ice.y = 4
     this.shield.y = 5
@@ -135,7 +142,21 @@ class UnitView {
     this.bar.rect(-w / 2, y, Math.max(1, Math.round((w * u.hp) / u.hpMax)), 2).fill(u.team === 'ally' ? 0x5fb0ff : 0xe2404e)
   }
   // provocado: escudo vermelho sobre a cabeça e um ponto por turno restante
+  // estados (marca, maldição, veneno, evasão): ícones pequenos ao lado da barra de vida
+  drawStatus() {
+    const u = this.u
+    this.status.clear()
+    if (u.hp <= 0) return
+    const y = -Math.round(this.height) - 1
+    let x = (u.boss ? 10 : 7) + 3
+    const icon = (draw: (g: Graphics, x: number) => void) => { draw(this.status, x); x += 6 }
+    if (u.marked) icon((g, ix) => g.poly([ix, y - 3, ix + 3, y, ix, y + 3, ix - 3, y]).fill(0x140c1c).poly([ix, y - 2, ix + 2, y, ix, y + 2, ix - 2, y]).fill(0xff4d5e))
+    if (u.cursed) icon((g, ix) => g.circle(ix, y, 3).fill(0x140c1c).circle(ix, y, 2).fill(0xa87ae0))
+    if (u.poison) icon((g, ix) => g.circle(ix, y + 0.5, 2.6).fill(0x140c1c).circle(ix, y + 0.5, 1.8).fill(0x8fe05a).rect(ix - 0.5, y - 3, 1, 2).fill(0x8fe05a))
+    if (u.evade) icon((g, ix) => g.poly([ix - 3, y + 2, ix, y - 3, ix + 3, y + 2]).fill(0x140c1c).poly([ix - 2, y + 1, ix, y - 2, ix + 2, y + 1]).fill(0xc8d8ff))
+  }
   drawTaunt() {
+    this.drawStatus()
     const t = this.u.hp > 0 ? this.u.taunt : null
     this.taunt.visible = !!t
     this.pips.clear()
@@ -369,14 +390,24 @@ export class Scene {
       ctx.drawImage(this.images[name], sx, sy, m.fw, m.fh, 0, 0, m.fw * scale, m.fh * scale)
       return c
     }
-    // folha fina (recortada das referências): guarda os pixels originais e só reduz pelo CSS, no tamanho do mundo
+    // folha fina (recortada das referências): recorta o quadro justo no personagem, guarda os pixels originais
+    // e só reduz pelo CSS (object-fit nas caixas da interface)
     const k = m.scale * scale
-    const pad = Math.round(m.fw * 0.12)
-    c.width = m.fw - 2 * pad
-    c.height = m.fh
-    ctx.drawImage(this.images[name], sx + pad, sy, m.fw - 2 * pad, m.fh, 0, 0, m.fw - 2 * pad, m.fh)
+    const tmp = document.createElement('canvas')
+    tmp.width = m.fw
+    tmp.height = m.fh
+    const tc = tmp.getContext('2d', { willReadFrequently: true })!
+    tc.drawImage(this.images[name], sx, sy, m.fw, m.fh, 0, 0, m.fw, m.fh)
+    const d = tc.getImageData(0, 0, m.fw, m.fh).data
+    let x0 = m.fw, y0 = m.fh, x1 = 0, y1 = 0
+    for (let y = 0; y < m.fh; y++) for (let x = 0; x < m.fw; x++) if (d[(y * m.fw + x) * 4 + 3] > 16) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y }
+    if (x1 < x0) { x0 = 0; y0 = 0; x1 = m.fw - 1; y1 = m.fh - 1 }
+    c.width = x1 - x0 + 1
+    c.height = y1 - y0 + 1
+    ctx.drawImage(tmp, x0, y0, c.width, c.height, 0, 0, c.width, c.height)
     c.style.width = Math.round(c.width * k) + 'px'
     c.style.height = Math.round(c.height * k) + 'px'
+    c.classList.add('fit')
     return c
   }
 
@@ -888,6 +919,63 @@ export class Scene {
       return
     }
     if (e.k === 'goal') return
+    if (e.k === 'blink') {
+      const v = this.views.get(e.u)
+      if (!v) return
+      const a = this.g.center(e.from[0], e.from[1]), b = this.g.center(e.to[0], e.to[1])
+      this.smoke(a.x, a.y, 0x2a1a3a)
+      v.cast()
+      await this.tween(160, (t) => { v.c.alpha = 1 - t })
+      // rastro: três silhuetas escuras entre a origem e o destino
+      for (let i = 1; i <= 3; i++) {
+        const g = this.sprite(v.body.label, 0)
+        g.scale.set(v.body.scale.x, v.body.scale.y)
+        g.tint = 0x3a1a4a
+        g.alpha = 0.35
+        g.position.set(lerp(a.x, b.x, i / 4), lerp(a.y, b.y, i / 4) + 1)
+        this.fx.addChild(g)
+        void this.tween(360, (t) => { g.alpha = 0.35 * (1 - t) }).then(() => g.destroy())
+      }
+      v.place(b.x, b.y)
+      const tv = this.views.get(e.target)
+      if (tv && tv.c.x !== b.x) v.face(tv.c.x > b.x ? 1 : -1)
+      this.smoke(b.x, b.y, 0x2a1a3a)
+      await this.tween(180, (t) => { v.c.alpha = t })
+      v.u = { ...v.u, x: e.to[0], y: e.to[1], evade: Math.max(1, v.u.evade ?? 0) }
+      this.floatText(b.x, b.y - v.height - 4, 'evasão', 'shield')
+      v.drawStatus()
+      return
+    }
+    if (e.k === 'summon') {
+      const caster = this.views.get(e.u)
+      caster?.cast()
+      const c = this.g.center(e.unit.x, e.unit.y)
+      const circle = this.castCircle(c.x, c.y, 0x5bffb0, 1.2)
+      await this.wait(240)
+      const nv = new UnitView(this, e.unit)
+      this.views.set(e.unit.id, nv)
+      this.units.addChild(nv.c)
+      nv.cell(e.unit.x, e.unit.y)
+      nv.c.alpha = 0
+      for (let i = 0; i < 6; i++) this.ember(c.x + (i - 2.5) * 4, c.y, 0x5bffb0, 26)
+      await this.tween(420, (t) => { nv.c.alpha = t; nv.body.y = 1 + (1 - easeOut(t)) * 10 })
+      nv.body.y = 1
+      circle.destroy()
+      this.floatText(c.x, c.y - nv.height - 4, 'Servo de Ossos', 'heal')
+      await this.wait(160)
+      return
+    }
+    if (e.k === 'poison') {
+      const v = this.views.get(e.u)
+      if (!v) return
+      for (let i = 0; i < 4; i++) this.ember(v.c.x + (i - 1.5) * 4, v.c.y - 10, 0x8fe05a, 14)
+      this.floatText(v.c.x, v.c.y - 34, '-' + e.hit.dmg + ' veneno', 'poison')
+      v.u = { ...v.u, hp: e.hit.hp, poison: e.hit.poison ? v.u.poison : null }
+      v.drawBar()
+      v.drawStatus()
+      if (e.hit.dmg > 0) await this.hurt(v, e.hit.died)
+      return
+    }
     if (e.k === 'item') {
       const v = this.views.get(e.u)
       if (!v) return
@@ -941,8 +1029,25 @@ export class Scene {
     const s = SPELLS[e.spell]
     const target = this.g.center(e.x, e.y)
     if (target.x !== v.c.x) v.face(target.x > v.c.x ? 1 : -1)
+    const color = ELEMENT_COLOR[s.element ?? 'fisico']
+    const spellLike = !s.basic || s.effect !== 'damage'
+    let circle: Container | null = null
+    if (spellLike && v.u.team === 'ally') { circle = this.castCircle(v.c.x, v.c.y, CLASS_COLOR[v.u.cls ?? ''] ?? color); v.cast() }
     v.pose = 'atk0'
-    v.setPose('atk0')
+    if (!spellLike || v.u.team !== 'ally') v.setPose('atk0')
+    try {
+      await this.castBody(e, next, v, s, target, color)
+    } finally { circle?.destroy() }
+    if (e.drain?.heal) {
+      const tv = this.views.get(e.hits[0]?.u)
+      if (tv) await this.stream(tv.c.x, tv.c.y - 16, v.c.x, v.c.y - 20, 0x5bffb0)
+      this.floatText(v.c.x, v.c.y - 40, '+' + e.drain.heal + ' vida', 'heal')
+    }
+    if (e.mana) this.floatText(v.c.x, v.c.y - 40, `+${e.mana} ${v.u.cls === 'necromante' ? 'essência' : 'mana (Anel)'}`, 'mana')
+    v.pose = 'idle'
+  }
+
+  private async castBody(e: Extract<Ev, { k: 'cast' }>, next: Battle, v: UnitView, s: (typeof SPELLS)[keyof typeof SPELLS], target: { x: number; y: number }, color: number) {
     if (s.melee) {
       const a = { x: v.c.x, y: v.c.y }
       const dx = Math.sign(target.x - a.x) * 5, dy = Math.sign(target.y - a.y) * 3
@@ -951,7 +1056,12 @@ export class Scene {
       const sl = this.sprite('slash')
       sl.position.set(target.x, target.y - 14)
       sl.scale.x = v.facing
+      if (e.spell === 'punhalada') sl.tint = 0xff5a6a
+      if (e.spell === 'garra_ossea') sl.tint = 0xd8ffe8
       this.fx.addChild(sl)
+      // golpe crítico: corte de sangue por cima e tremor
+      if (e.hits.some((h) => h.crit)) { this.fxSprite('fx_corte_sangue', target.x, target.y - 16, 0.55, 260, v.facing); this.shake(2) }
+      if (e.spell === 'espadada') this.fxSprite('fx_brilho_espada', target.x, target.y - 18, 0.6, 220, v.facing)
       this.hits(e, next)
       for (let f = 0; f < 3; f++) { sl.texture = this.tex.slash[f]; await this.wait(70) }
       sl.destroy()
@@ -962,7 +1072,49 @@ export class Scene {
       v.setPose('atk1')
       const ally = v.u.team === 'ally'
       const orb = ally ? { x: v.c.x + v.facing * 12, y: v.c.y - 32 } : { x: v.c.x + v.facing * 6, y: v.c.y - Math.min(30, v.height - 8) }
-      if (e.spell === 'tempestade') {
+      if (e.spell === 'meteoro') {
+        for (const [x, y] of e.cells) this.flashCell(x, y, 0xff9a3c)
+        const rock = new Graphics().circle(0, 0, 5).fill(0x6a3a24).circle(-1, -1, 3.6).fill(0xff7a2a).circle(-1.5, -1.5, 2).fill(0xffe08a)
+        rock.blendMode = 'add'
+        this.fx.addChild(rock)
+        const sx = target.x + 70, sy = target.y - 150
+        await this.tween(420, (t) => {
+          const k = t * t
+          rock.position.set(lerp(sx, target.x, k), lerp(sy, target.y - 6, k))
+          if (Math.random() < 0.7) this.ember(rock.x, rock.y, 0xff9a3c, 8)
+        })
+        rock.destroy()
+        this.explode(target.x, target.y - 4, 0xff7a2a, 30)
+        this.shake(4)
+        this.hits(e, next)
+        await this.wait(460)
+      } else if (s.effect === 'curse') {
+        for (const [x, y] of e.cells) this.flashCell(x, y, 0xa87ae0)
+        for (const h of e.hits) { const t = this.views.get(h.u); if (t) { this.fxSprite('fx_chama_espectral', t.c.x, t.c.y - 16, 0.6, 520, 1, 0xd0a0ff); this.ember(t.c.x, t.c.y - 4, 0xa87ae0, 20) } }
+        this.hits(e, next)
+        await this.wait(480)
+      } else if (e.spell === 'toque_espectral' || e.spell === 'marca_sombria' || e.spell === 'flecha_venenosa' || (e.spell === 'disparo' && v.u.sprite.startsWith('arqueiro')) || e.spell === 'dardo' && v.u.sprite.startsWith('mago')) {
+        // projéteis desenhados a partir das referências (efeitos separados do sprite)
+        const tv = this.views.get(e.hits[0]?.u)
+        const dest = tv ? { x: tv.c.x, y: tv.c.y - 16 } : { x: target.x, y: target.y - 14 }
+        const ang = Math.atan2(dest.y - orb.y, dest.x - orb.x)
+        const name = e.spell === 'toque_espectral' ? 'fx_mao_espectral' : e.spell === 'dardo' ? 'fx_orbe_arcano' : e.spell === 'marca_sombria' ? 'fx_corte_sangue' : 'fx_flecha_verde'
+        const sc = name === 'fx_flecha_verde' ? 0.45 : name === 'fx_mao_espectral' ? 0.42 : 0.38
+        const pr = this.sprite(name)
+        pr.scale.set(sc)
+        pr.position.set(orb.x, orb.y)
+        if (name === 'fx_flecha_verde' || name === 'fx_corte_sangue') pr.rotation = ang
+        if (e.spell === 'flecha_venenosa') pr.tint = 0xc8ff9a
+        this.fx.addChild(pr)
+        await this.tween(e.spell === 'toque_espectral' ? 300 : 240, (t) => {
+          pr.position.set(lerp(orb.x, dest.x, t), lerp(orb.y, dest.y, t) - Math.sin(t * Math.PI) * 4)
+          if (name !== 'fx_flecha_verde' && Math.random() < 0.5) this.ember(pr.x, pr.y, color, 6)
+        })
+        pr.destroy()
+        this.explode(dest.x, dest.y + 4, color, 10)
+        this.hits(e, next)
+        await this.wait(360)
+      } else if (e.spell === 'tempestade') {
         for (const [x, y] of e.cells) this.flashCell(x, y)
         const bolts: Sprite[] = []
         const targets = e.hits.map((h) => this.views.get(h.u)).filter(Boolean) as UnitView[]
@@ -997,7 +1149,7 @@ export class Scene {
         this.hits(e, next)
         await this.wait(300)
       } else if (s.effect === 'heal') {
-        for (const h of e.hits) { const t = this.views.get(h.u); if (t) this.burst(t.c.x, t.c.y - 14) }
+        for (const h of e.hits) { const t = this.views.get(h.u); if (t) { this.burst(t.c.x, t.c.y - 14); this.fxSprite('fx_cruz_sagrada', t.c.x, t.c.y - 22, 0.5, 520); for (let i = 0; i < 5; i++) this.ember(t.c.x + (i - 2) * 4, t.c.y - 2, 0xfff2c0, 22) } }
         this.hits(e, next)
         await this.wait(380)
       } else if (s.effect === 'seal') {
@@ -1053,8 +1205,6 @@ export class Scene {
         await this.wait(380)
       }
     }
-    if (e.mana) this.floatText(v.c.x, v.c.y - 40, `+${e.mana} mana (Anel)`, 'mana')
-    v.pose = 'idle'
   }
 
   private hits(e: Extract<Ev, { k: 'cast' }>, next: Battle) { this.applyHits(e.hits, next); if (e.recoil) this.applyHits(e.recoil, next, 'retaliação') }
@@ -1068,13 +1218,19 @@ export class Scene {
       if (h.taunt) this.floatText(t.c.x, t.c.y - t.height, 'provocado · ' + h.taunt + ' turnos', 'warn')
       if (h.resisted) this.floatText(t.c.x, t.c.y - t.height, 'resiste: preparando golpe', 'ice')
       if (h.exposed && h.dmg > 0) this.floatText(t.c.x + 8, t.c.y - 20, 'exposto +50%', 'warn')
+      if (h.dodged) { this.floatText(t.c.x, t.c.y - 34, 'esquivou!', 'dodge'); void this.sway(t) }
+      if (h.marked) this.floatText(t.c.x, t.c.y - t.height - 6, 'marcado · ' + h.marked, 'crit')
+      if (h.cursed) this.floatText(t.c.x, t.c.y - t.height - 6, 'amaldiçoado · ' + h.cursed, 'curse')
+      if (h.poison) this.floatText(t.c.x + 6, t.c.y - 22, 'envenenado', 'poison')
+      if (h.weak && h.dmg > 0) this.floatText(t.c.x - 8, t.c.y - 22, 'fraqueza', 'warn')
+      if (h.resist && h.dmg > 0) this.floatText(t.c.x - 8, t.c.y - 22, 'resiste', 'ice')
       if (h.dmg > 0 || h.absorbed > 0) {
-        if (h.dmg > 0) this.floatText(t.c.x, t.c.y - 34, '-' + h.dmg, t.u.team === 'enemy' ? 'dmg' : 'hurt')
+        if (h.dmg > 0) this.floatText(t.c.x, t.c.y - 34, (h.crit ? 'CRÍTICO −' : '-') + h.dmg, h.crit ? 'crit big' : t.u.team === 'enemy' ? 'dmg' : 'hurt')
         if (h.absorbed > 0) this.floatText(t.c.x + 6, t.c.y - 26, 'bloqueou ' + h.absorbed, 'shield')
         if (h.guarded) this.floatText(t.c.x, t.c.y - 20, 'protegido: metade', 'shield')
         void this.hurt(t, h.died)
       }
-      t.u = { ...t.u, hp: h.hp, frozen: !!h.frozen, shield: h.shield ?? (nu?.shield ?? t.u.shield), webbed: h.webbed ?? t.u.webbed }
+      t.u = { ...t.u, hp: h.hp, frozen: !!h.frozen, shield: h.shield ?? (nu?.shield ?? t.u.shield), webbed: h.webbed ?? t.u.webbed, marked: nu?.marked, cursed: nu?.cursed, poison: nu?.poison, evade: nu?.evade }
       if (h.frozen) { t.ice.visible = true; this.floatText(t.c.x, t.c.y - 24, 'congelado', 'ice') }
       if (h.webbed && h.hp > 0) { t.web.visible = true; this.floatText(t.c.x, t.c.y - 22, 'teia: −mov.', 'web') }
       t.shield.visible = (nu?.shield ?? 0) > 0 && h.hp > 0
@@ -1101,6 +1257,96 @@ export class Scene {
       v.bar.clear()
     } else v.pose = 'idle'
   }
+
+  // círculo mágico no chão (anel duplo com runas girando), na cor da classe
+  castCircle(x: number, y: number, color: number, size = 1) {
+    const c = new Container()
+    const g = new Graphics()
+    g.ellipse(0, 0, 15 * size, 9 * size).stroke({ color, width: 1, alpha: 0.9 })
+    g.ellipse(0, 0, 11 * size, 6.6 * size).stroke({ color, width: 1, alpha: 0.6 })
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; g.rect(Math.cos(a) * 13 * size - 0.5, Math.sin(a) * 7.8 * size - 0.5, 1.5, 1.5).fill({ color, alpha: 0.95 }) }
+    c.addChild(g)
+    c.position.set(x, y + 1)
+    c.blendMode = 'add'
+    // logo acima das marcas do chão, abaixo das unidades
+    const par = this.ground.parent
+    if (par) par.addChildAt(c, par.getChildIndex(this.ground) + 1)
+    const t0 = performance.now()
+    const step = () => {
+      if (c.destroyed) { this.app.ticker.remove(step); return }
+      const k = (performance.now() - t0) / 1000
+      g.rotation = 0
+      g.skew.set(0, 0)
+      c.alpha = Math.min(1, k * 5) * (0.75 + Math.sin(k * 12) * 0.25)
+      g.scale.set(1 + Math.sin(k * 6) * 0.04)
+    }
+    this.app.ticker.add(step)
+    return c
+  }
+  // efeito tirado das referências (aditivo), some sozinho
+  fxSprite(name: string, x: number, y: number, scale: number, ms: number, flip = 1, tint?: number) {
+    if (!this.meta[name] || this.lowFx && ms < 300) return
+    const s = this.sprite(name)
+    s.scale.set(scale * flip, scale)
+    s.position.set(x, y)
+    if (tint !== undefined) s.tint = tint
+    this.fx.addChild(s)
+    void this.tween(ms, (t) => { s.alpha = t < 0.3 ? t / 0.3 : 1 - (t - 0.3) / 0.7; s.y = y - t * 4 }).then(() => s.destroy())
+  }
+  // partícula simples que sobe e some
+  ember(x: number, y: number, color: number, rise = 16) {
+    if (this.lowFx && Math.random() < 0.6) return
+    const g = new Graphics().rect(0, 0, 1.5, 1.5).fill(color)
+    g.position.set(x, y)
+    g.blendMode = 'add'
+    this.fx.addChild(g)
+    const dx = (Math.random() - 0.5) * 8
+    void this.tween(420 + Math.random() * 300, (t) => { g.position.set(x + dx * t, y - rise * t); g.alpha = 1 - t }).then(() => g.destroy())
+  }
+  // explosão: anel que abre + clarão + faíscas
+  explode(x: number, y: number, color: number, r: number) {
+    const ring = new Graphics().ellipse(0, 0, r, r * 0.6).stroke({ color, width: 2 })
+    ring.position.set(x, y)
+    ring.blendMode = 'add'
+    this.fx.addChild(ring)
+    void this.tween(380, (t) => { ring.scale.set(0.3 + easeOut(t) * 0.9); ring.alpha = 1 - t }).then(() => ring.destroy())
+    const flash = new Graphics().circle(0, 0, r * 0.5).fill({ color, alpha: 0.6 })
+    flash.position.set(x, y - 4)
+    flash.blendMode = 'add'
+    this.fx.addChild(flash)
+    void this.tween(220, (t) => { flash.alpha = 0.6 * (1 - t); flash.scale.set(1 + t) }).then(() => flash.destroy())
+    for (let i = 0; i < (this.lowFx ? 4 : 10); i++) {
+      const a = (i / 10) * Math.PI * 2
+      const g = new Graphics().rect(0, 0, 2, 2).fill(color)
+      g.position.set(x, y)
+      g.blendMode = 'add'
+      this.fx.addChild(g)
+      void this.tween(420, (t) => { g.position.set(x + Math.cos(a) * r * 0.8 * t, y + Math.sin(a) * r * 0.45 * t - Math.sin(t * Math.PI) * 6); g.alpha = 1 - t }).then(() => g.destroy())
+    }
+  }
+  // fumaça escura (Passo Sombrio)
+  smoke(x: number, y: number, color: number) {
+    for (let i = 0; i < 7; i++) {
+      const g = new Graphics().circle(0, 0, 3 + Math.random() * 3).fill({ color, alpha: 0.75 })
+      g.position.set(x + (Math.random() - 0.5) * 14, y - Math.random() * 20)
+      this.fx.addChild(g)
+      const y0 = g.y
+      void this.tween(460, (t) => { g.alpha = 0.75 * (1 - t); g.scale.set(1 + t); g.y = y0 - t * 8 }).then(() => g.destroy())
+    }
+  }
+  // corrente de partículas de a até b (dreno de vida)
+  async stream(ax: number, ay: number, bx: number, by: number, color: number) {
+    const n = this.lowFx ? 4 : 9
+    const ps = Array.from({ length: n }, () => { const g = new Graphics().rect(0, 0, 2, 2).fill(color); g.blendMode = 'add'; this.fx.addChild(g); return g })
+    await this.tween(360, (t) => ps.forEach((g, i) => { const k = Math.max(0, Math.min(1, t * 1.6 - i / n * 0.6)); g.position.set(lerp(ax, bx, k), lerp(ay, by, k) - Math.sin(k * Math.PI) * 10); g.alpha = k > 0 && k < 1 ? 1 : 0 }))
+    ps.forEach((g) => g.destroy())
+  }
+  private async sway(v: UnitView) {
+    const x0 = v.c.x
+    await this.tween(220, (t) => { v.c.x = x0 - Math.sin(t * Math.PI) * 5 * v.facing })
+    v.c.x = x0
+  }
+  lowFx = false
 
   private flashCell(x: number, y: number, tint = 0xffffff) {
     const t = this.g.top(x, y)

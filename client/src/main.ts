@@ -217,7 +217,7 @@ function showSelect() {
       <h3>Classe</h3>
       <div class="classes">${CLASS_ORDER.map((id) => { const d = CLASSES[id], bs = SPELLS[d.basic]; return `<button class="row class-pick ${st.newClass === id ? 'on' : ''}" data-cls="${id}" aria-pressed="${st.newClass === id}"><span class="class-art" data-sprite="${spriteOf(id, st.newLook)}"></span><div class="grow"><b>${d.name} <span class="tag">${esc(d.role)}</span></b><small>${esc(d.pitch)}</small><small class="basic">${icon(bs.icon)} Ação básica: <b>${esc(bs.name)}</b> · ${esc(bs.verb)}</small></div></button>` }).join('')}</div>
       ${classStart(st.newClass)}
-      <h3>Aparência</h3><div class="looks">${(Object.keys(LOOKS) as Look[]).map((l) => `<button class="look ${st.newLook === l ? 'on' : ''}" data-look="${l}"><span data-sprite="${spriteOf(st.newClass, l)}"></span><small>${LOOKS[l].name}</small></button>`).join('')}</div>
+      <h3>Aparência</h3><div class="looks">${(Object.keys(LOOKS) as Look[]).map((l) => `<button class="look ${st.newLook === l ? 'on' : ''}" data-look="${l}"><span data-sprite="${spriteOf(st.newClass, l)}"></span><small>${esc(scene.meta[spriteOf(st.newClass, 'violeta')]?.looks?.[l] ?? LOOKS[l].name)}</small></button>`).join('')}</div>
       <div class="btns">${empty ? '' : '<button class="btn alt" data-sel="cancel">Voltar</button>'}<button class="btn big" data-sel="create">Começar aventura</button></div></div>`
   } else {
     const h = st.heroes.find((x) => x.id === st.card)
@@ -284,7 +284,7 @@ const CLASS_TIP: Record<Classe, { cast: string; move: string; tip: string }> = {
   paladino: {
     cast: 'Toque no esqueleto ao seu lado e em Atacar. Cercado? Proteger ergue o escudo.',
     move: 'Avance pela ponte: toque numa casa e confirme em Mover. Na ponte só passa um de cada vez.',
-    tip: 'Paladino: Provocar prende em você quem está a até 2 casas. Chefe preparando golpe resiste.',
+    tip: 'Cavaleiro: Provocar prende em você quem está a até 2 casas. Chefe preparando golpe resiste.',
   },
   arqueiro: {
     cast: 'Toque no esqueleto e em Disparar. A flecha precisa de linha de visão.',
@@ -294,7 +294,17 @@ const CLASS_TIP: Record<Classe, { cast: string; move: string; tip: string }> = {
   clerigo: {
     cast: 'Toque no esqueleto e em Atacar: o Raio de Luz alcança 3 casas. Ferido? Use Curar.',
     move: 'Consagre o Selo onde vai lutar e deixe os esqueletos virem até você.',
-    tip: 'Clérigo: dentro do Selo vocês sofrem 30% menos dano e o Raio de Luz fica mais forte.',
+    tip: 'Healer: dentro do Selo vocês sofrem 30% menos dano e o Raio de Luz fica mais forte.',
+  },
+  assassino: {
+    cast: 'Toque no esqueleto ao seu lado e em Apunhalar. Longe? Passo Sombrio leva você até as costas dele sem gastar a ação.',
+    move: 'Você anda 4 casas. Marque um esqueleto com a Marca Sombria: a próxima Punhalada nele é crítica.',
+    tip: 'Assassino: Punhalada é crítica em alvo marcado ou com um aliado seu do outro lado. Passo Sombrio dá Evasão.',
+  },
+  necromante: {
+    cast: 'Toque no esqueleto e em Drenar: o Toque Espectral alcança 3 casas e devolve parte do dano como vida.',
+    move: 'Erga o Servo de Ossos numa casa perto da ponte: ele segura os esqueletos enquanto você drena de longe.',
+    tip: 'Necromante: um servo por vez. A Maldição faz os inimigos na cruz sofrerem 25% a mais por 2 turnos.',
   },
 }
 const TUTORIAL_GOAL: Record<Step, string> = { portao: 'vá até o portão de caçadas', caca: 'vença a primeira caça na Cripta do Sino', odete: 'visite a Banca da Odete' }

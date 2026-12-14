@@ -575,6 +575,96 @@
    "ay": 0,
    "category": "equipment"
   },
+  "item_adaga_curta": {
+   "file": "equipment/item_adaga_curta.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "equipment"
+  },
+  "item_adagas_gemeas": {
+   "file": "equipment/item_adagas_gemeas.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "equipment"
+  },
+  "item_adaga_seda": {
+   "file": "equipment/item_adaga_seda.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "equipment"
+  },
+  "item_adaga_sino": {
+   "file": "equipment/item_adaga_sino.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "equipment"
+  },
+  "item_adaga_vigilia": {
+   "file": "equipment/item_adaga_vigilia.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "equipment"
+  },
+  "item_cetro_aprendiz": {
+   "file": "equipment/item_cetro_aprendiz.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "equipment"
+  },
+  "item_cetro_ebano": {
+   "file": "equipment/item_cetro_ebano.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "equipment"
+  },
+  "item_cetro_costela": {
+   "file": "equipment/item_cetro_costela.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "equipment"
+  },
+  "item_cetro_sino": {
+   "file": "equipment/item_cetro_sino.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "equipment"
+  },
+  "item_cetro_vigilia": {
+   "file": "equipment/item_cetro_vigilia.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "equipment"
+  },
   "item_cota_malha": {
    "file": "equipment/item_cota_malha.png",
    "fw": 16,
@@ -1172,6 +1262,78 @@
   },
   "icon_alavanca": {
    "file": "icons/icon_alavanca.png",
+   "fw": 24,
+   "fh": 24,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "icons"
+  },
+  "icon_punhalada": {
+   "file": "icons/icon_punhalada.png",
+   "fw": 24,
+   "fh": 24,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "icons"
+  },
+  "icon_passo_sombrio": {
+   "file": "icons/icon_passo_sombrio.png",
+   "fw": 24,
+   "fh": 24,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "icons"
+  },
+  "icon_marca_sombria": {
+   "file": "icons/icon_marca_sombria.png",
+   "fw": 24,
+   "fh": 24,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "icons"
+  },
+  "icon_toque_espectral": {
+   "file": "icons/icon_toque_espectral.png",
+   "fw": 24,
+   "fh": 24,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "icons"
+  },
+  "icon_erguer_servo": {
+   "file": "icons/icon_erguer_servo.png",
+   "fw": 24,
+   "fh": 24,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "icons"
+  },
+  "icon_maldicao": {
+   "file": "icons/icon_maldicao.png",
+   "fw": 24,
+   "fh": 24,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "icons"
+  },
+  "icon_meteoro": {
+   "file": "icons/icon_meteoro.png",
+   "fw": 24,
+   "fh": 24,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "icons"
+  },
+  "icon_flecha_venenosa": {
+   "file": "icons/icon_flecha_venenosa.png",
    "fw": 24,
    "fh": 24,
    "frames": 1,

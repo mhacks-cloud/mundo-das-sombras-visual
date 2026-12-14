@@ -8,10 +8,16 @@ export type SpellId =
   | 'espadada' | 'erguer_escudo' | 'provocar'
   | 'disparo' | 'tiro_perfurante' | 'passo_agil'
   | 'luz' | 'cura' | 'selo'
+  | 'punhalada' | 'passo_sombrio' | 'marca_sombria'
+  | 'toque_espectral' | 'erguer_servo' | 'maldicao' | 'garra_ossea'
+  | 'meteoro' | 'flecha_venenosa'
   | 'alavanca' | 'escudo_lia'
   | 'golpe' | 'corte' | 'mordida' | 'teia' | 'teia_mae' | 'rasante' | 'pancada' | 'flecha' | 'escudada' | 'eclipse'
   | 'jato_escoria' | 'badalo' | 'fagulha'
-export type Effect = 'damage' | 'shield' | 'freeze' | 'web' | 'heal' | 'taunt' | 'dash' | 'seal' | 'lever'
+export type Effect = 'damage' | 'shield' | 'freeze' | 'web' | 'heal' | 'taunt' | 'dash' | 'seal' | 'lever' | 'shadowstep' | 'mark' | 'summon' | 'curse'
+// elemento de cada golpe: decide a cor do efeito, as resistências e as fraquezas das criaturas
+export type Element = 'fisico' | 'arcano' | 'fogo' | 'gelo' | 'raio' | 'luz' | 'sombra' | 'veneno' | 'espectral'
+export const ELEMENT_NAMES: Record<Element, string> = { fisico: 'Físico', arcano: 'Arcano', fogo: 'Fogo', gelo: 'Gelo', raio: 'Raio', luz: 'Luz', sombra: 'Sombra', veneno: 'Veneno', espectral: 'Espectral' }
 
 export interface SpellDef {
   id: SpellId
@@ -31,28 +37,43 @@ export interface SpellDef {
   basic?: boolean
   free?: boolean // não gasta a ação do turno (Passo Ágil): uma vez por turno
   web?: number // turnos de teia aplicados
+  element?: Element // padrão: físico
+  drain?: number // fração do dano causado que volta como vida (Toque Espectral)
+  poison?: number // turnos de veneno aplicados
   verb: string
   desc: string
 }
 
 export const SPELLS: Record<SpellId, SpellDef> = {
   // Mago
-  dardo: { id: 'dardo', name: 'Dardo Arcano', icon: 'icon_dardo', cost: 0, range: 4, area: 0, target: 'enemy', effect: 'damage', power: 0.6, flat: 0, basic: true, verb: 'Atacar', desc: 'Ataque básico à distância. Não gasta mana.' },
-  tempestade: { id: 'tempestade', name: 'Tempestade Arcana', icon: 'icon_tempestade', cost: 12, range: 6, area: 1, target: 'cell', effect: 'damage', power: 1, flat: 4, verb: 'Conjurar', desc: 'Raios caem numa cruz de 5 casas. Atinge só inimigos.' },
-  barreira: { id: 'barreira', name: 'Barreira Arcana', icon: 'icon_barreira', cost: 8, range: 3, area: 0, target: 'ally', effect: 'shield', power: 0, flat: 12, pot: 1, turns: 2, verb: 'Conjurar', desc: 'Escudo em você ou num aliado: absorve 12 de dano por 2 turnos.' },
-  lanca_gelo: { id: 'lanca_gelo', name: 'Lança de Gelo', icon: 'icon_lanca_gelo', cost: 10, range: 5, area: 0, target: 'enemy', effect: 'freeze', power: 0.9, flat: 0, verb: 'Conjurar', desc: 'Fere e congela o alvo: ele perde o próximo turno.' },
+  dardo: { id: 'dardo', name: 'Dardo Arcano', icon: 'icon_dardo', cost: 0, range: 4, area: 0, target: 'enemy', effect: 'damage', power: 0.6, flat: 0, basic: true, element: 'arcano', verb: 'Atacar', desc: 'Ataque básico à distância. Não gasta mana.' },
+  tempestade: { id: 'tempestade', name: 'Tempestade Arcana', icon: 'icon_tempestade', cost: 12, range: 6, area: 1, target: 'cell', effect: 'damage', power: 1, flat: 4, element: 'raio', verb: 'Conjurar', desc: 'Raios caem numa cruz de 5 casas. Atinge só inimigos.' },
+  barreira: { id: 'barreira', name: 'Barreira Arcana', icon: 'icon_barreira', cost: 8, range: 3, area: 0, target: 'ally', effect: 'shield', power: 0, flat: 12, pot: 1, turns: 2, element: 'arcano', verb: 'Conjurar', desc: 'Escudo em você ou num aliado: absorve 12 de dano por 2 turnos.' },
+  lanca_gelo: { id: 'lanca_gelo', name: 'Lança de Gelo', icon: 'icon_lanca_gelo', cost: 10, range: 5, area: 0, target: 'enemy', effect: 'freeze', power: 0.9, flat: 0, element: 'gelo', verb: 'Conjurar', desc: 'Fere e congela o alvo: ele perde o próximo turno.' },
   // Paladino
   espadada: { id: 'espadada', name: 'Golpe de Espada', icon: 'icon_espadada', cost: 0, range: 1, area: 0, target: 'enemy', effect: 'damage', power: 1, flat: 1, melee: true, basic: true, verb: 'Atacar', desc: 'Ataque básico corpo a corpo. Não gasta fé.' },
-  erguer_escudo: { id: 'erguer_escudo', name: 'Erguer Escudo', icon: 'icon_erguer_escudo', cost: 6, range: 0, area: 0, target: 'self', effect: 'shield', power: 0.8, flat: 8, pot: 2, turns: 2, verb: 'Proteger', desc: 'O paladino ergue o escudo: absorve 8 + 80% do Ataque + 2×Potência de dano por 2 turnos.' },
-  provocar: { id: 'provocar', name: 'Provocar', icon: 'icon_provocar', cost: 5, range: 0, area: 2, target: 'self', effect: 'taunt', power: 0, flat: 0, turns: 2, verb: 'Provocar', desc: 'Inimigos a até 2 casas atacam só o paladino por 2 turnos. Chefe preparando um golpe resiste.' },
+  erguer_escudo: { id: 'erguer_escudo', name: 'Erguer Escudo', icon: 'icon_erguer_escudo', cost: 6, range: 0, area: 0, target: 'self', effect: 'shield', power: 0.8, flat: 8, pot: 2, turns: 2, verb: 'Proteger', desc: 'O cavaleiro ergue o escudo: absorve 8 + 80% do Ataque + 2×Potência de dano por 2 turnos.' },
+  provocar: { id: 'provocar', name: 'Provocar', icon: 'icon_provocar', cost: 5, range: 0, area: 2, target: 'self', effect: 'taunt', power: 0, flat: 0, turns: 2, verb: 'Provocar', desc: 'Inimigos a até 2 casas atacam só o cavaleiro por 2 turnos. Chefe preparando um golpe resiste.' },
   // Arqueiro
   disparo: { id: 'disparo', name: 'Disparo', icon: 'icon_disparo', cost: 0, range: 5, area: 0, target: 'enemy', effect: 'damage', power: 0.9, flat: 0, basic: true, verb: 'Disparar', desc: 'Flecha à distância; precisa de linha de visão. Não gasta fôlego.' },
   tiro_perfurante: { id: 'tiro_perfurante', name: 'Tiro Perfurante', icon: 'icon_tiro_perfurante', cost: 8, range: 5, area: 0, shape: 'line', target: 'cell', effect: 'damage', power: 1, flat: 2, verb: 'Disparar', desc: 'Atravessa uma fila reta de inimigos até um pilar. Cada inimigo depois do primeiro sofre 25% menos.' },
   passo_agil: { id: 'passo_agil', name: 'Passo Ágil', icon: 'icon_passo_agil', cost: 4, range: 2, area: 0, target: 'cell', effect: 'dash', power: 0, flat: 0, free: true, verb: 'Saltar', desc: 'Salta até 2 casas, mesmo depois de atacar, sem perder a ação. Uma vez por turno.' },
   // Clérigo
-  luz: { id: 'luz', name: 'Raio de Luz', icon: 'icon_luz', cost: 0, range: 3, area: 0, target: 'enemy', effect: 'damage', power: 1, flat: 0, basic: true, verb: 'Atacar', desc: 'Ataque básico de luz a até 3 casas. Mais forte de dentro do Selo.' },
-  cura: { id: 'cura', name: 'Cura', icon: 'icon_cura', cost: 8, range: 3, area: 0, target: 'ally', effect: 'heal', power: 0.6, flat: 8, pot: 2, verb: 'Curar', desc: 'Recupera vida de você ou de um aliado a até 3 casas.' },
-  selo: { id: 'selo', name: 'Selo de Vigília', icon: 'icon_selo', cost: 8, range: 3, area: 1, target: 'cell', effect: 'seal', power: 0, flat: 3, turns: 3, verb: 'Consagrar', desc: 'Consagra uma cruz de casas por 3 rodadas: aliados nela sofrem 30% menos dano e recuperam vida no turno; seu Raio de Luz ganha +2 lá dentro.' },
+  luz: { id: 'luz', name: 'Raio de Luz', icon: 'icon_luz', cost: 0, range: 3, area: 0, target: 'enemy', effect: 'damage', power: 1, flat: 0, basic: true, element: 'luz', verb: 'Atacar', desc: 'Ataque básico de luz a até 3 casas. Mais forte de dentro do Selo.' },
+  cura: { id: 'cura', name: 'Cura', icon: 'icon_cura', cost: 8, range: 3, area: 0, target: 'ally', effect: 'heal', power: 0.6, flat: 8, pot: 2, element: 'luz', verb: 'Curar', desc: 'Recupera vida de você ou de um aliado a até 3 casas.' },
+  selo: { id: 'selo', name: 'Selo de Vigília', icon: 'icon_selo', cost: 8, range: 3, area: 1, target: 'cell', effect: 'seal', power: 0, flat: 3, turns: 3, element: 'luz', verb: 'Consagrar', desc: 'Consagra uma cruz de casas por 3 rodadas: aliados nela sofrem 30% menos dano e recuperam vida no turno; seu Raio de Luz ganha +2 lá dentro.' },
+  // Assassino
+  punhalada: { id: 'punhalada', name: 'Punhalada', icon: 'icon_punhalada', cost: 0, range: 1, area: 0, target: 'enemy', effect: 'damage', power: 1, flat: 1, melee: true, basic: true, element: 'fisico', verb: 'Apunhalar', desc: 'Golpe corpo a corpo. Crítico (+50%) em alvo marcado ou com um aliado seu do outro lado. Não gasta energia.' },
+  passo_sombrio: { id: 'passo_sombrio', name: 'Passo Sombrio', icon: 'icon_passo_sombrio', cost: 6, range: 4, area: 0, target: 'enemy', effect: 'shadowstep', power: 0, flat: 0, free: true, element: 'sombra', verb: 'Sumir', desc: 'Some nas sombras e reaparece colado num inimigo a até 4 casas, de preferência pelas costas. Ganha Evasão: esquiva do próximo golpe. Não gasta a ação; uma vez por turno.' },
+  marca_sombria: { id: 'marca_sombria', name: 'Marca Sombria', icon: 'icon_marca_sombria', cost: 5, range: 4, area: 0, target: 'enemy', effect: 'mark', power: 0.5, flat: 0, turns: 2, element: 'sombra', verb: 'Marcar', desc: 'Lâmina arremessada: dano leve e marca o alvo por 2 turnos. Punhaladas em alvo marcado são sempre críticas.' },
+  // Necromante
+  toque_espectral: { id: 'toque_espectral', name: 'Toque Espectral', icon: 'icon_toque_espectral', cost: 0, range: 3, area: 0, target: 'enemy', effect: 'damage', power: 0.8, flat: 0, basic: true, drain: 0.3, element: 'espectral', verb: 'Drenar', desc: 'Mão espectral a até 3 casas: 30% do dano volta como vida. Não gasta essência.' },
+  erguer_servo: { id: 'erguer_servo', name: 'Erguer Servo', icon: 'icon_erguer_servo', cost: 10, range: 2, area: 0, target: 'cell', effect: 'summon', power: 0, flat: 0, element: 'espectral', verb: 'Erguer', desc: 'Ergue um Servo de Ossos numa casa livre a até 2 casas. Ele luta sozinho logo depois do necromante. Um servo por vez.' },
+  maldicao: { id: 'maldicao', name: 'Maldição', icon: 'icon_maldicao', cost: 9, range: 4, area: 1, target: 'cell', effect: 'curse', power: 0.4, flat: 0, turns: 2, element: 'sombra', verb: 'Amaldiçoar', desc: 'Cruz de 5 casas: dano leve e os inimigos amaldiçoados sofrem 25% a mais de todo dano por 2 turnos.' },
+  garra_ossea: { id: 'garra_ossea', name: 'Garra Óssea', icon: 'icon_dardo', cost: 0, range: 1, area: 0, target: 'enemy', effect: 'damage', power: 1, flat: 0, melee: true, basic: true, verb: 'Atacar', desc: '' },
+  // magias aprendidas no Coração do Breu
+  meteoro: { id: 'meteoro', name: 'Meteoro', icon: 'icon_meteoro', cost: 14, range: 5, area: 1, shape: 'square', target: 'cell', effect: 'damage', power: 1.1, flat: 5, element: 'fogo', verb: 'Conjurar', desc: 'Uma rocha em chamas cai num quadrado de 9 casas. Atinge só inimigos.' },
+  flecha_venenosa: { id: 'flecha_venenosa', name: 'Flecha de Espinhos', icon: 'icon_flecha_venenosa', cost: 6, range: 5, area: 0, target: 'enemy', effect: 'damage', power: 0.8, flat: 0, poison: 3, element: 'veneno', verb: 'Disparar', desc: 'Flecha com espinhos do Breu: fere e envenena por 3 turnos (dano no início de cada turno do alvo).' },
   // ações de todos
   alavanca: { id: 'alavanca', name: 'Operar alavanca', icon: 'icon_alavanca', cost: 0, range: 1, area: 0, target: 'cell', effect: 'lever', power: 0, flat: 0, verb: 'Operar', desc: 'Abre uma faixa segura antes da descarga e expõe o chefe da Fundição. Gasta a ação.' },
   escudo_lia: { id: 'escudo_lia', name: 'Escudo da Lia', icon: 'icon_erguer_escudo', cost: 9, range: 1, area: 0, target: 'ally', effect: 'shield', power: 0, flat: 8, turns: 2, verb: 'Proteger', desc: '' },
@@ -60,18 +81,18 @@ export const SPELLS: Record<SpellId, SpellDef> = {
   golpe: { id: 'golpe', name: 'Golpe de Espada', icon: 'icon_dardo', cost: 0, range: 1, area: 0, target: 'enemy', effect: 'damage', power: 1, flat: 0, melee: true, basic: true, verb: 'Atacar', desc: '' },
   corte: { id: 'corte', name: 'Corte Enferrujado', icon: 'icon_dardo', cost: 0, range: 1, area: 0, target: 'enemy', effect: 'damage', power: 1, flat: 0, melee: true, basic: true, verb: 'Atacar', desc: '' },
   mordida: { id: 'mordida', name: 'Mordida', icon: 'icon_dardo', cost: 0, range: 1, area: 0, target: 'enemy', effect: 'damage', power: 1, flat: 0, melee: true, basic: true, verb: 'Atacar', desc: '' },
-  teia: { id: 'teia', name: 'Fio de Teia', icon: 'icon_dardo', cost: 0, range: 3, area: 0, target: 'enemy', effect: 'web', power: 0.6, flat: 0, web: 2, basic: true, verb: 'Atacar', desc: '' },
+  teia: { id: 'teia', name: 'Fio de Teia', icon: 'icon_dardo', cost: 0, range: 3, area: 0, target: 'enemy', effect: 'web', power: 0.6, flat: 0, web: 2, basic: true, element: 'fisico', verb: 'Atacar', desc: '' },
   teia_mae: { id: 'teia_mae', name: 'Rede da Aranha-Mãe', icon: 'icon_dardo', cost: 0, range: 3, area: 1, target: 'cell', effect: 'web', power: 0.7, flat: 0, web: 2, verb: 'Atacar', desc: '' },
   rasante: { id: 'rasante', name: 'Rasante', icon: 'icon_dardo', cost: 0, range: 1, area: 0, target: 'enemy', effect: 'damage', power: 1, flat: 0, melee: true, basic: true, verb: 'Atacar', desc: '' },
   pancada: { id: 'pancada', name: 'Pancada de Escória', icon: 'icon_dardo', cost: 0, range: 1, area: 0, target: 'enemy', effect: 'damage', power: 1, flat: 0, melee: true, basic: true, verb: 'Atacar', desc: '' },
-  flecha: { id: 'flecha', name: 'Flecha Espectral', icon: 'icon_dardo', cost: 0, range: 5, area: 0, target: 'enemy', effect: 'damage', power: 1, flat: 0, basic: true, verb: 'Atacar', desc: '' },
+  flecha: { id: 'flecha', name: 'Flecha Espectral', icon: 'icon_dardo', cost: 0, range: 5, area: 0, target: 'enemy', effect: 'damage', power: 1, flat: 0, basic: true, element: 'espectral', verb: 'Atacar', desc: '' },
   escudada: { id: 'escudada', name: 'Escudada', icon: 'icon_dardo', cost: 0, range: 1, area: 0, target: 'enemy', effect: 'damage', power: 1, flat: 0, melee: true, basic: true, verb: 'Atacar', desc: '' },
-  eclipse: { id: 'eclipse', name: 'Lâmina do Eclipse', icon: 'icon_dardo', cost: 0, range: 4, area: 1, target: 'cell', effect: 'damage', power: 0.9, flat: 0, basic: true, verb: 'Atacar', desc: '' },
-  jato_escoria: { id: 'jato_escoria', name: 'Jato de Escória', icon: 'icon_dardo', cost: 0, range: 1, area: 0, target: 'enemy', effect: 'damage', power: 1, flat: 0, melee: true, basic: true, verb: 'Atacar', desc: '' },
-  fagulha: { id: 'fagulha', name: 'Fagulha', icon: 'icon_dardo', cost: 0, range: 4, area: 0, target: 'enemy', effect: 'damage', power: 0.9, flat: 0, basic: true, verb: 'Atacar', desc: '' },
-  badalo: { id: 'badalo', name: 'Badalo', icon: 'icon_dardo', cost: 0, range: 1, area: 0, target: 'enemy', effect: 'damage', power: 1, flat: 0, melee: true, basic: true, verb: 'Atacar', desc: '' },
+  eclipse: { id: 'eclipse', name: 'Lâmina do Eclipse', icon: 'icon_dardo', cost: 0, range: 4, area: 1, target: 'cell', effect: 'damage', power: 0.9, flat: 0, basic: true, element: 'sombra', verb: 'Atacar', desc: '' },
+  jato_escoria: { id: 'jato_escoria', name: 'Jato de Escória', icon: 'icon_dardo', cost: 0, range: 1, area: 0, target: 'enemy', effect: 'damage', power: 1, flat: 0, melee: true, basic: true, element: 'fogo', verb: 'Atacar', desc: '' },
+  fagulha: { id: 'fagulha', name: 'Fagulha', icon: 'icon_dardo', cost: 0, range: 4, area: 0, target: 'enemy', effect: 'damage', power: 0.9, flat: 0, basic: true, element: 'fogo', verb: 'Atacar', desc: '' },
+  badalo: { id: 'badalo', name: 'Badalo', icon: 'icon_dardo', cost: 0, range: 1, area: 0, target: 'enemy', effect: 'damage', power: 1, flat: 0, melee: true, basic: true, element: 'fisico', verb: 'Atacar', desc: '' },
 }
-export const MAGE_SPELLS: SpellId[] = ['tempestade', 'barreira', 'lanca_gelo']
+export const MAGE_SPELLS: SpellId[] = ['tempestade', 'barreira', 'lanca_gelo', 'meteoro']
 export const PREPARED_SLOTS = 2
 export const CHARGE_POWER = 1.4 // investida do Golem de Escória
 export const RING_POWER = 1.2 // Badalada do Sino Partido
@@ -81,8 +102,9 @@ export const SEAL_FACTOR = 0.7 // aliado dentro do Selo de Vigília
 export const LIA_PRICE = 120 // contratação da Lia (uma vez por herói)
 
 // ------------------------------------------------------------------ classes
-export type Classe = 'mago' | 'paladino' | 'arqueiro' | 'clerigo'
-export const CLASS_ORDER: Classe[] = ['mago', 'paladino', 'arqueiro', 'clerigo']
+// ids salvos continuam os mesmos: 'paladino' é o Cavaleiro e 'clerigo' é o Healer (fase 5)
+export type Classe = 'mago' | 'paladino' | 'arqueiro' | 'clerigo' | 'assassino' | 'necromante'
+export const CLASS_ORDER: Classe[] = ['paladino', 'mago', 'arqueiro', 'clerigo', 'assassino', 'necromante']
 export type Look = 'violeta' | 'azul' | 'verde'
 export interface ClassDef {
   name: string
@@ -109,7 +131,7 @@ export const CLASSES: Record<Classe, ClassDef> = {
     patrol: 'Tempestade quando dois inimigos cabem na cruz; senão, Dardo no alvo mais fraco, de longe.',
   },
   paladino: {
-    name: 'Paladino', role: 'Linha de frente', desc: 'Espada, escudo e provocação. Segura os inimigos longe dos aliados.',
+    name: 'Cavaleiro', role: 'Linha de frente', desc: 'Armadura dourada, espada, escudo e provocação. Segura os inimigos longe dos aliados.',
     pitch: 'Vai na frente, aguenta a pancada e obriga os inimigos próximos a atacá-lo.',
     basic: 'espadada', spells: ['erguer_escudo', 'provocar'], start: ['erguer_escudo', 'provocar'], res: 'Fé', sprite: 'cavaleiro',
     base: { hp: 24, mp: 12, atk: 5, def: 3, mov: 3 }, grow: { hp: 6, mp: 1, atk: 1 },
@@ -117,21 +139,43 @@ export const CLASSES: Record<Classe, ClassDef> = {
     patrol: 'Avança até o inimigo mais próximo; ergue o escudo cercado ou ferido; provoca quando há aliado em perigo.',
   },
   arqueiro: {
-    name: 'Arqueiro', role: 'Atirador', desc: 'Flechas de longe, tiros que atravessam filas e saltos curtos.',
+    name: 'Arqueiro', role: 'Atirador', desc: 'Flechas de longe, tiros que atravessam filas, flechas de espinhos e saltos curtos.',
     pitch: 'Mantém distância, procura a linha de visão e atravessa filas de inimigos com uma flecha.',
-    basic: 'disparo', spells: ['tiro_perfurante', 'passo_agil'], start: ['tiro_perfurante', 'passo_agil'], res: 'Fôlego', sprite: 'arqueiro',
+    basic: 'disparo', spells: ['tiro_perfurante', 'passo_agil', 'flecha_venenosa'], start: ['tiro_perfurante', 'passo_agil'], res: 'Fôlego', sprite: 'arqueiro',
     base: { hp: 18, mp: 14, atk: 6, def: 2, mov: 3 }, grow: { hp: 4, mp: 1, atk: 1 },
     equipment: { arma: 'arco_curto', armadura: 'gibao_couro' },
     patrol: 'Tiro Perfurante quando dois inimigos ficam em linha; senão, Disparo; salta para longe de quem chegar perto.',
   },
   clerigo: {
-    name: 'Clérigo', role: 'Suporte', desc: 'Luz que fere, cura e um selo que protege uma posição.',
+    name: 'Healer', role: 'Suporte', desc: 'Luz que fere, cura e um selo sagrado que protege uma posição.',
     pitch: 'Cura a si e aos aliados, consagra uma posição e ataca com luz de dentro dela.',
     basic: 'luz', spells: ['cura', 'selo'], start: ['cura', 'selo'], res: 'Graça', sprite: 'healer',
     base: { hp: 20, mp: 20, atk: 4, def: 2, mov: 3 }, grow: { hp: 5, mp: 2, atk: 1 },
     equipment: { arma: 'maca_bento', armadura: 'veste_clerigo' },
     patrol: 'Cura quem estiver abaixo da metade; consagra o Selo onde está; senão, Raio de Luz no alvo mais fraco.',
   },
+  assassino: {
+    name: 'Assassino', role: 'Dano rápido', desc: 'Velocidade, evasão e críticos. Some nas sombras e reaparece nas costas do alvo.',
+    pitch: 'Anda mais que todos, marca um alvo e aparece colado nele para uma punhalada crítica.',
+    basic: 'punhalada', spells: ['passo_sombrio', 'marca_sombria'], start: ['passo_sombrio', 'marca_sombria'], res: 'Energia', sprite: 'assassino',
+    base: { hp: 17, mp: 14, atk: 6, def: 2, mov: 4 }, grow: { hp: 4, mp: 1, atk: 1 },
+    equipment: { arma: 'adaga_curta', armadura: 'gibao_couro' },
+    patrol: 'Marca o alvo mais fraco; usa o Passo Sombrio para aparecer nas costas dele e apunhala; com vida baixa, se afasta.',
+  },
+  necromante: {
+    name: 'Necromante', role: 'Invocador', desc: 'Servos de ossos, maldições e toques espectrais que roubam vida.',
+    pitch: 'Fica atrás de um servo de ossos, amaldiçoa grupos e se cura drenando os inimigos.',
+    basic: 'toque_espectral', spells: ['erguer_servo', 'maldicao'], start: ['erguer_servo', 'maldicao'], res: 'Essência', sprite: 'necromante',
+    base: { hp: 17, mp: 20, atk: 5, def: 2, mov: 3 }, grow: { hp: 4, mp: 2, atk: 1 },
+    equipment: { arma: 'cetro_aprendiz', armadura: 'tunica_arcana' },
+    patrol: 'Ergue o servo se ele não estiver de pé; Maldição quando dois inimigos cabem na cruz; senão, Toque Espectral no alvo mais fraco.',
+  },
+}
+// servo do necromante: cresce com o mestre (o talento Servo Robusto dá +50%)
+export const SERVANT = { name: 'Servo de Ossos', sprite: 'm_servo_ossos', attack: 'garra_ossea' as SpellId }
+export const servantStats = (master: { hpMax: number; atk: number; def: number }, strong = false) => {
+  const k = strong ? 1.5 : 1
+  return { hp: Math.max(10, Math.round(master.hpMax * 0.55 * k)), atk: Math.max(3, Math.round(master.atk * 0.8 * k)), def: master.def, mov: 3 }
 }
 export const LOOKS: Record<Look, { name: string }> = {
   violeta: { name: 'Violeta' },
@@ -200,6 +244,18 @@ export const ITEMS: Record<string, ItemDef> = {
   relicario_osso: W('relicario_osso', 'Relicário de Osso', 'clerigo', 5, 240, 'raro', '+5 Ataque, +4 Graça. Um foco feito de costelas e pele do Breu.', { mp: 4 }),
   maca_sino: W('maca_sino', 'Maça do Sino', 'clerigo', 6, 400, 'epico', '+6 Ataque. Bate como um badalo.'),
   maca_vigilia: W('maca_vigilia', 'Maça da Vigília', 'clerigo', 9, 900, 'epico', '+9 Ataque, +4 Graça.', { mp: 4 }),
+  // armas do assassino
+  adaga_curta: W('adaga_curta', 'Adaga Curta', 'assassino', 2, 40, 'comum', '+2 Ataque', { shop: true }),
+  adagas_gemeas: W('adagas_gemeas', 'Adagas Gêmeas', 'assassino', 4, 180, 'comum', '+4 Ataque', { shop: true }),
+  adaga_seda: W('adaga_seda', 'Adaga de Seda', 'assassino', 5, 240, 'raro', '+5 Ataque, +2 Energia. Cabo trançado com seda do Breu.', { mp: 2 }),
+  adaga_sino: W('adaga_sino', 'Adaga do Sino', 'assassino', 6, 400, 'epico', '+6 Ataque. Uma lasca do sino, afiada até cantar.'),
+  adaga_vigilia: W('adaga_vigilia', 'Adaga da Vigília', 'assassino', 9, 900, 'epico', '+9 Ataque, +2 Energia.', { mp: 2 }),
+  // armas (cetros) do necromante
+  cetro_aprendiz: W('cetro_aprendiz', 'Cetro de Aprendiz', 'necromante', 2, 40, 'comum', '+2 Ataque', { shop: true }),
+  cetro_ebano: W('cetro_ebano', 'Cetro de Ébano', 'necromante', 4, 180, 'comum', '+4 Ataque', { shop: true }),
+  cetro_costela: W('cetro_costela', 'Cetro de Costelas', 'necromante', 5, 240, 'raro', '+5 Ataque, +4 Essência. Costelas da Cripta e um crânio que ainda sussurra.', { mp: 4 }),
+  cetro_sino: W('cetro_sino', 'Cetro do Sino', 'necromante', 6, 400, 'epico', '+6 Ataque. O bronze do sino vibra quando um servo se ergue.'),
+  cetro_vigilia: W('cetro_vigilia', 'Cetro da Vigília', 'necromante', 9, 900, 'epico', '+9 Ataque, +4 Essência.', { mp: 4 }),
   // armaduras
   tunica_arcana: { id: 'tunica_arcana', name: 'Túnica Arcana', slot: 'armadura', kind: 'equip', def: 1, price: 30, shop: true, rarity: 'comum', desc: '+1 Defesa' },
   cota_malha: { id: 'cota_malha', name: 'Cota de Malha', slot: 'armadura', kind: 'equip', def: 2, price: 60, shop: true, rarity: 'comum', desc: '+2 Defesa' },
@@ -308,7 +364,7 @@ export const REGIONS: Record<RegionId, RegionDef> = {
     blurb: 'A sala do sino, com o canal e a ponte de tábuas. Quem atravessa a ponte escolhe onde a luta acontece.',
     creatures: ['esqueleto'],
     // 30 de ouro: dá para a primeira poção da Odete
-    firstClear: { items: {}, classItems: { mago: { cajado_sino: 1 }, paladino: { espada_sino: 1 }, arqueiro: { arco_sino: 1 }, clerigo: { maca_sino: 1 } }, learn: { mago: ['lanca_gelo'] }, gold: 30 },
+    firstClear: { items: {}, classItems: { mago: { cajado_sino: 1 }, paladino: { espada_sino: 1 }, arqueiro: { arco_sino: 1 }, clerigo: { maca_sino: 1 }, assassino: { adaga_sino: 1 }, necromante: { cetro_sino: 1 } }, learn: { mago: ['lanca_gelo'] }, gold: 30 },
     goal: 'Chegue até o sino da Cripta e veja a marca no bronze',
   },
   bosque: {
@@ -332,7 +388,7 @@ export const REGIONS: Record<RegionId, RegionDef> = {
     discover: 'Reveladas pela primeira vitória manual na Mina das Cinzas.',
     blurb: 'Pátio de pilares partidos. Cada pilar corta a linha de visão: escolha o lado por onde contornar.',
     creatures: ['sentinela', 'arqueiro', 'vigia'],
-    firstClear: { items: {}, classItems: { mago: { cajado_vigia: 1 }, paladino: { espada_vigilia: 1 }, arqueiro: { arco_vigilia: 1 }, clerigo: { maca_vigilia: 1 } }, gold: 90 },
+    firstClear: { items: {}, classItems: { mago: { cajado_vigia: 1 }, paladino: { espada_vigilia: 1 }, arqueiro: { arco_vigilia: 1 }, clerigo: { maca_vigilia: 1 }, assassino: { adaga_vigilia: 1 }, necromante: { cetro_vigilia: 1 } }, gold: 90 },
     goal: 'Use os pilares: vença sem ser atingido pela Lâmina do Eclipse',
   },
   fundicao: {
@@ -371,6 +427,8 @@ export const RECIPES: Recipe[] = [
   { id: 'espada_runica', result: 'espada_runica', mats: { cranio_runico: 1, costela_antiga: 3 }, gold: 30, known: true },
   { id: 'arco_seda', result: 'arco_seda', mats: { seda_aranha: 3, costela_antiga: 2 }, gold: 30, known: true },
   { id: 'relicario_osso', result: 'relicario_osso', mats: { costela_antiga: 3, pele_lobo: 2 }, gold: 30, known: true },
+  { id: 'adaga_seda', result: 'adaga_seda', mats: { seda_aranha: 2, pele_lobo: 2 }, gold: 30, known: true },
+  { id: 'cetro_costela', result: 'cetro_costela', mats: { costela_antiga: 4, cranio_runico: 1 }, gold: 30, known: true },
   { id: 'amuleto_tecelao', result: 'amuleto_tecelao', mats: { seda_aranha: 3, costela_antiga: 2 }, gold: 40, known: true, note: 'Bom para o Bosque sozinho: as teias deixam de prender.' },
   { id: 'broche_escolta', result: 'broche_escolta', mats: { cranio_runico: 1, fragmento_escoria: 1, pele_lobo: 1 }, gold: 40, known: true, note: 'Bom em grupo: andar até um aliado vira escudo.' },
   { id: 'badalo_partido', result: 'badalo_partido', mats: { bronze_partido: 2, lasca_eclipse: 1, brasa_viva: 2 }, gold: 120, known: false, note: 'Receita da Fundição: liberada na primeira vitória sobre o Sino Partido.' },
@@ -399,12 +457,12 @@ export const TALENTS: TalentDef[] = [
   { id: 'mago_foco', classe: 'mago', tier: 20, name: 'Foco Arcano', desc: 'Dardo Arcano: +2 de alcance e +2 de dano.' },
   { id: 'mago_congelar', classe: 'mago', tier: 30, name: 'Tempestade Gélida', desc: 'O inimigo no centro da Tempestade fica congelado.' },
   { id: 'mago_fluxo', classe: 'mago', tier: 30, name: 'Fluxo de Mana', desc: '+3 de mana recuperada por turno.' },
-  { id: 'pal_escudo_partilhado', classe: 'paladino', tier: 10, name: 'Escudo Partilhado', desc: 'Erguer Escudo também protege os aliados colados no paladino.' },
+  { id: 'pal_escudo_partilhado', classe: 'paladino', tier: 10, name: 'Escudo Partilhado', desc: 'Erguer Escudo também protege os aliados colados no cavaleiro.' },
   { id: 'pal_provocacao_longa', classe: 'paladino', tier: 10, name: 'Brado Longo', desc: 'Provocar alcança 3 casas e dura 3 turnos.' },
-  { id: 'pal_retaliacao', classe: 'paladino', tier: 20, name: 'Retaliação', desc: 'Com o escudo erguido, quem golpeia o paladino de perto sofre 4 + Potência de dano.' },
+  { id: 'pal_retaliacao', classe: 'paladino', tier: 20, name: 'Retaliação', desc: 'Com o escudo erguido, quem golpeia o cavaleiro de perto sofre 4 + Potência de dano.' },
   { id: 'pal_golpe_firme', classe: 'paladino', tier: 20, name: 'Golpe Firme', desc: 'Golpe de Espada causa +40% em inimigos provocados.' },
-  { id: 'pal_bastiao', classe: 'paladino', tier: 30, name: 'Bastião', desc: 'Aliados colados no paladino sofrem 25% menos dano.' },
-  { id: 'pal_juramento', classe: 'paladino', tier: 30, name: 'Juramento', desc: 'Provocar também ergue um escudo de 8 + Potência no paladino.' },
+  { id: 'pal_bastiao', classe: 'paladino', tier: 30, name: 'Bastião', desc: 'Aliados colados no cavaleiro sofrem 25% menos dano.' },
+  { id: 'pal_juramento', classe: 'paladino', tier: 30, name: 'Juramento', desc: 'Provocar também ergue um escudo de 8 + Potência no cavaleiro.' },
   { id: 'arq_disparo_preparado', classe: 'arqueiro', tier: 10, name: 'Disparo Preparado', desc: 'Tiro Perfurante: sem perda de dano pela fila e +2 de dano para cada inimigo a mais na linha.' },
   { id: 'arq_pes_leves', classe: 'arqueiro', tier: 10, name: 'Pés Leves', desc: 'Passo Ágil salta 3 casas, custa 2 e solta da teia.' },
   { id: 'arq_olho_falcao', classe: 'arqueiro', tier: 20, name: 'Olho de Falcão', desc: 'Disparo: +1 de alcance e +3 de dano em alvos a 4 casas ou mais.' },
@@ -417,6 +475,18 @@ export const TALENTS: TalentDef[] = [
   { id: 'cle_selo_ardente', classe: 'clerigo', tier: 20, name: 'Selo Ardente', desc: 'Inimigo que começa o turno dentro do Selo sofre 4 + Potência de dano.' },
   { id: 'cle_graca', classe: 'clerigo', tier: 30, name: 'Graça', desc: 'A Cura também solta da teia e dá um escudo de 6.' },
   { id: 'cle_prece', classe: 'clerigo', tier: 30, name: 'Prece', desc: '+3 de graça por turno e curas +4.' },
+  { id: 'ass_lamina_envenenada', classe: 'assassino', tier: 10, name: 'Lâmina Envenenada', desc: 'A Punhalada envenena: 3 de dano no início dos 2 próximos turnos do alvo.' },
+  { id: 'ass_sombra_longa', classe: 'assassino', tier: 10, name: 'Sombra Longa', desc: 'Passo Sombrio alcança 6 casas e custa 4.' },
+  { id: 'ass_execucao', classe: 'assassino', tier: 20, name: 'Execução', desc: 'Punhalada causa +50% em alvos abaixo de 35% da vida.' },
+  { id: 'ass_marca_profunda', classe: 'assassino', tier: 20, name: 'Marca Profunda', desc: 'A Marca dura 3 turnos e o alvo marcado sofre 20% a mais de todo dano.' },
+  { id: 'ass_evasao', classe: 'assassino', tier: 30, name: 'Reflexos', desc: 'Começa cada encontro com Evasão (esquiva do primeiro golpe).' },
+  { id: 'ass_folego', classe: 'assassino', tier: 30, name: 'Fôlego das Sombras', desc: '+3 de energia recuperada por turno.' },
+  { id: 'nec_servo_robusto', classe: 'necromante', tier: 10, name: 'Servo Robusto', desc: 'O Servo de Ossos tem +50% de vida e de ataque.' },
+  { id: 'nec_dreno', classe: 'necromante', tier: 10, name: 'Dreno Profundo', desc: 'Toque Espectral devolve 60% do dano como vida (em vez de 30%).' },
+  { id: 'nec_praga', classe: 'necromante', tier: 20, name: 'Praga', desc: 'A Maldição cai num quadrado de 9 casas e dura 3 turnos.' },
+  { id: 'nec_ossos_eternos', classe: 'necromante', tier: 20, name: 'Ossos Eternos', desc: 'Erguer Servo custa 6 e alcança 3 casas.' },
+  { id: 'nec_colheita', classe: 'necromante', tier: 30, name: 'Colheita', desc: 'Inimigo amaldiçoado que cai devolve 6 de essência ao necromante.' },
+  { id: 'nec_pacto', classe: 'necromante', tier: 30, name: 'Pacto', desc: '+3 de essência recuperada por turno.' },
 ]
 export const TALENT_BY_ID: Record<string, TalentDef> = Object.fromEntries(TALENTS.map((t) => [t.id, t]))
 
@@ -512,6 +582,7 @@ export function normalizeCharacter(c: Character): boolean {
   return changed
 }
 
+export const MAX_LEVEL = 100
 export const xpToNext = (level: number) => (level < 10 ? 60 * level : 100 * level)
 
 export interface Stats { hpMax: number; mpMax: number; atk: number; def: number; mov: number; webResist: number; ringMana: number; allyGuard: number; pot: number }
@@ -542,7 +613,7 @@ export function addXp(c: Character, xp: number): number {
   const g = (CLASSES[c.classe] ?? CLASSES.mago).grow
   let ups = 0
   c.xp += xp
-  while (c.xp >= xpToNext(c.level)) {
+  while (c.level < MAX_LEVEL && c.xp >= xpToNext(c.level)) {
     c.xp -= xpToNext(c.level)
     c.level++
     c.hpMax += g.hp
