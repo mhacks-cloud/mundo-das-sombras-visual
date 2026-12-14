@@ -1,0 +1,364 @@
+{
+ "tile": {
+  "w": 32,
+  "h": 20
+ },
+ "sprites": {
+  "mage": {
+   "file": "mage.png",
+   "fw": 32,
+   "fh": 44,
+   "frames": 8,
+   "ax": 16,
+   "ay": 42,
+   "names": [
+    "idle0",
+    "idle1",
+    "walk0",
+    "walk1",
+    "atk0",
+    "atk1",
+    "hurt",
+    "down"
+   ]
+  },
+  "mage_guest": {
+   "file": "mage_guest.png",
+   "fw": 32,
+   "fh": 44,
+   "frames": 8,
+   "ax": 16,
+   "ay": 42,
+   "names": [
+    "idle0",
+    "idle1",
+    "walk0",
+    "walk1",
+    "atk0",
+    "atk1",
+    "hurt",
+    "down"
+   ]
+  },
+  "warrior": {
+   "file": "warrior.png",
+   "fw": 32,
+   "fh": 44,
+   "frames": 8,
+   "ax": 16,
+   "ay": 42,
+   "names": [
+    "idle0",
+    "idle1",
+    "walk0",
+    "walk1",
+    "atk0",
+    "atk1",
+    "hurt",
+    "down"
+   ]
+  },
+  "skeleton": {
+   "file": "skeleton.png",
+   "fw": 30,
+   "fh": 38,
+   "frames": 8,
+   "ax": 14,
+   "ay": 36,
+   "names": [
+    "idle0",
+    "idle1",
+    "walk0",
+    "walk1",
+    "atk0",
+    "atk1",
+    "hurt",
+    "down"
+   ]
+  },
+  "portrait": {
+   "file": "portrait.png",
+   "fw": 30,
+   "fh": 30,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0
+  },
+  "floor": {
+   "file": "floor.png",
+   "fw": 32,
+   "fh": 20,
+   "frames": 8,
+   "ax": 16,
+   "ay": 0
+  },
+  "slab_l": {
+   "file": "slab_l.png",
+   "fw": 16,
+   "fh": 20,
+   "frames": 4,
+   "ax": 0,
+   "ay": 0
+  },
+  "slab_r": {
+   "file": "slab_r.png",
+   "fw": 16,
+   "fh": 20,
+   "frames": 5,
+   "ax": 0,
+   "ay": 0
+  },
+  "water": {
+   "file": "water.png",
+   "fw": 32,
+   "fh": 20,
+   "frames": 4,
+   "ax": 16,
+   "ay": 0
+  },
+  "bridge": {
+   "file": "bridge.png",
+   "fw": 40,
+   "fh": 34,
+   "frames": 1,
+   "ax": 20,
+   "ay": 4
+  },
+  "walls": {
+   "file": "walls.png",
+   "fw": 256,
+   "fh": 136,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "x": 0,
+   "y": 2
+  },
+  "bell_frame": {
+   "file": "bell_frame.png",
+   "fw": 42,
+   "fh": 48,
+   "frames": 1,
+   "ax": 21,
+   "ay": 46
+  },
+  "bell": {
+   "file": "bell.png",
+   "fw": 18,
+   "fh": 18,
+   "frames": 1,
+   "ax": 9,
+   "ay": 0
+  },
+  "sconce": {
+   "file": "sconce.png",
+   "fw": 12,
+   "fh": 14,
+   "frames": 1,
+   "ax": 6,
+   "ay": 13
+  },
+  "flame": {
+   "file": "flame.png",
+   "fw": 12,
+   "fh": 16,
+   "frames": 4,
+   "ax": 6,
+   "ay": 13
+  },
+  "base_blue": {
+   "file": "base_blue.png",
+   "fw": 28,
+   "fh": 12,
+   "frames": 1,
+   "ax": 14,
+   "ay": 6
+  },
+  "base_red": {
+   "file": "base_red.png",
+   "fw": 28,
+   "fh": 12,
+   "frames": 1,
+   "ax": 14,
+   "ay": 6
+  },
+  "base_gold": {
+   "file": "base_gold.png",
+   "fw": 28,
+   "fh": 12,
+   "frames": 1,
+   "ax": 14,
+   "ay": 6
+  },
+  "hl": {
+   "file": "hl.png",
+   "fw": 32,
+   "fh": 20,
+   "frames": 8,
+   "ax": 16,
+   "ay": 0,
+   "names": [
+    "aoe",
+    "range",
+    "dot",
+    "move",
+    "ping",
+    "cursor",
+    "reach",
+    "ally"
+   ]
+  },
+  "bolt": {
+   "file": "bolt.png",
+   "fw": 20,
+   "fh": 84,
+   "frames": 3,
+   "ax": 10,
+   "ay": 80
+  },
+  "spark": {
+   "file": "spark.png",
+   "fw": 28,
+   "fh": 20,
+   "frames": 4,
+   "ax": 14,
+   "ay": 10
+  },
+  "slash": {
+   "file": "slash.png",
+   "fw": 24,
+   "fh": 24,
+   "frames": 3,
+   "ax": 12,
+   "ay": 12
+  },
+  "dart": {
+   "file": "dart.png",
+   "fw": 10,
+   "fh": 10,
+   "frames": 1,
+   "ax": 5,
+   "ay": 5
+  },
+  "ice_shard": {
+   "file": "ice_shard.png",
+   "fw": 16,
+   "fh": 7,
+   "frames": 1,
+   "ax": 8,
+   "ay": 3
+  },
+  "ice_block": {
+   "file": "ice_block.png",
+   "fw": 26,
+   "fh": 34,
+   "frames": 1,
+   "ax": 13,
+   "ay": 32
+  },
+  "shield": {
+   "file": "shield.png",
+   "fw": 30,
+   "fh": 40,
+   "frames": 2,
+   "ax": 15,
+   "ay": 38
+  },
+  "icon_tempestade": {
+   "file": "icon_tempestade.png",
+   "fw": 24,
+   "fh": 24,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0
+  },
+  "icon_barreira": {
+   "file": "icon_barreira.png",
+   "fw": 24,
+   "fh": 24,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0
+  },
+  "icon_lanca_gelo": {
+   "file": "icon_lanca_gelo.png",
+   "fw": 24,
+   "fh": 24,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0
+  },
+  "icon_dardo": {
+   "file": "icon_dardo.png",
+   "fw": 24,
+   "fh": 24,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0
+  },
+  "item_cajado_aprendiz": {
+   "file": "item_cajado_aprendiz.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0
+  },
+  "item_cajado_sino": {
+   "file": "item_cajado_sino.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0
+  },
+  "item_tunica_arcana": {
+   "file": "item_tunica_arcana.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0
+  },
+  "item_manto_ossos": {
+   "file": "item_manto_ossos.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0
+  },
+  "item_costela_antiga": {
+   "file": "item_costela_antiga.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0
+  },
+  "item_cranio_runico": {
+   "file": "item_cranio_runico.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0
+  },
+  "item_ouro": {
+   "file": "item_ouro.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0
+  },
+  "item_xp": {
+   "file": "item_xp.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0
+  }
+ }
+}

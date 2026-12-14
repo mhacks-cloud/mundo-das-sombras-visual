@@ -1,0 +1,30 @@
+{
+  "name": "mundo-das-sombras-visual",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Mundo das Sombras — versão web jogável da Cripta do Sino (PixiJS + Vite + SQLite)",
+  "scripts": {
+    "dev": "node server/index.ts",
+    "build": "tsc --noEmit && vite build",
+    "start": "node server/index.ts --prod",
+    "build:offline": "vite build --mode offline",
+    "sprites": "node tools/gen-sprites.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/",
+    "build:artifact": "vite build --mode artifact"
+  },
+  "engines": {
+    "node": ">=23.6"
+  },
+  "dependencies": {
+    "pixi.js": "^8.23.0",
+    "ws": "^8.23.2"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
+  }
+}
