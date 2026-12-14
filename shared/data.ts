@@ -171,7 +171,7 @@ export const REGIONS: Record<RegionId, RegionDef> = {
     discover: 'Aberta desde o início.',
     blurb: 'A sala do sino, com o canal e a ponte de tábuas. A Lia segura a passagem enquanto você conjura.',
     creatures: ['esqueleto'],
-    firstClear: { items: { cajado_sino: 1 }, learn: ['lanca_gelo'], gold: 0 },
+    firstClear: { items: { cajado_sino: 1 }, learn: ['lanca_gelo'], gold: 30 }, // 30 de ouro: dá para a primeira poção da Odete
   },
   bosque: {
     id: 'bosque', name: 'Bosque do Breu', levels: [12, 14], map: 'bosque', next: 'mina',
@@ -207,6 +207,10 @@ export function regionDrops(r: RegionId) {
 }
 
 // ------------------------------------------------------------------ personagem
+// tutorial de quem começa agora: portão → primeira caça na Cripta → banca da Odete. null = concluído
+export type Tutorial = 'portao' | 'caca' | 'odete' | null
+export const TUTORIAL_ORDER: Exclude<Tutorial, null>[] = ['portao', 'caca', 'odete']
+
 export interface Character {
   name: string
   classe: Classe
@@ -224,6 +228,7 @@ export interface Character {
   learned: SpellId[]
   prepared: SpellId[]
   regions: string[]
+  tutorial?: Tutorial
 }
 
 // atributos base por nível (o nível 10 reproduz o Zarathos aprovado: 52 vida, 36 mana, 14 ataque)
@@ -240,11 +245,12 @@ export function newCharacter(name: string, classe: Classe = 'mago', look: Look =
     learned: ['tempestade', 'barreira'],
     prepared: ['tempestade', 'barreira'],
     regions: ['cripta'],
+    tutorial: 'portao',
   }
 }
 
 export function demoCharacter(name = 'Zarathos'): Character {
-  return { ...newCharacter(name, 'mago', 'violeta', 10), xp: 860, gold: 120, inventory: { pocao_vida: 1 } }
+  return { ...newCharacter(name, 'mago', 'violeta', 10), xp: 860, gold: 120, inventory: { pocao_vida: 1 }, tutorial: null }
 }
 
 // saves antigos: espaços novos de equipamento, aparência e a vitória da versão anterior revelando o Bosque

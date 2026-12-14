@@ -4,7 +4,7 @@ import { connect, type Transport, type ServerMsg } from './net/transport.ts'
 import {
   SPELLS, ITEMS, REGIONS, REGION_ORDER, ENEMIES, CLASSES, LOOKS, SLOTS, SLOT_NAMES, SHOP_ITEMS, PREPARED_SLOTS,
   xpToNext, effectiveStats, statsWith, regionDrops, patrolKey, regionName, sellPrice,
-  type Character, type SpellId, type RegionId, type Slot, type Look, type Classe,
+  type Character, type SpellId, type RegionId, type Slot, type Look, type Classe, type Tutorial,
 } from '../../shared/data.ts'
 import type { RoomState, ChatMsg, Reward, PatrolSummary, ClientMsg, HeroCard } from '../../shared/hub.ts'
 import {
@@ -99,12 +99,14 @@ function onMessage(m: ServerMsg) {
     else showSelect()
   } else if (m.t === 'heroes') {
     st.heroes = m.heroes
-    if (m.created) { st.card = m.created; st.creating = false }
+    // herói recém-criado: o servidor já manda a ficha e a vila em seguida (“Começar aventura”)
+    if (m.created) { st.card = m.created; st.heroId = m.created; st.creating = false; return }
     showSelect()
   } else if (m.t === 'char') {
     if (m.hero) { st.heroId = m.hero; st.me = m.hero }
     st.char = m.character
     renderCard()
+    renderTutorial()
     if (st.mode === 'battle') render()
     if (st.panel === 'sheet') openSheet(st.tab)
     if (st.panel === 'shop') openShop()
@@ -135,6 +137,9 @@ function showSelect() {
   document.body.className = 'mode-select'
   closePanel(false)
   if (!st.heroes.some((h) => h.id === st.card)) st.card = st.heroes.find((h) => h.battle)?.id ?? st.heroes[0]?.id ?? ''
+  const empty = !st.heroes.length
+  if (empty) st.creating = true
+  renderTutorial()
   const el = $('select')
   el.hidden = false
   const list = st.heroes.map((h) => `
@@ -144,24 +149,24 @@ function showSelect() {
     </button>`).join('')
   let detail = ''
   if (st.creating) {
-    detail = `<div class="pv create"><h2>Novo personagem</h2>
+    detail = `<div class="pv create"><h2>${empty ? 'Seu primeiro herói' : 'Novo personagem'}</h2>
+      ${empty ? '<p>A Vila do Sino precisa de alguém para descer à Cripta. Dê um nome ao seu herói.</p>' : ''}
       <label>Nome<input id="newName" maxlength="16" placeholder="Nome do herói" autocomplete="off"></label>
       <h3>Classe</h3>
-      ${Object.entries(CLASSES).map(([id, c]) => `<div class="row on"><div class="grow"><b>${c.name}</b><small>${esc(c.desc)}</small></div><span class="tag eq">disponível</span></div>`).join('')}
-      <p class="muted">Só aparecem classes com combate pronto. Outras chegam em próximas etapas.</p>
+      ${(Object.keys(CLASSES) as Classe[]).map((id) => `<div class="row class-pick on"><span class="class-art" data-sprite="${LOOKS[st.newLook].sprite}"></span><div class="grow"><b>${CLASSES[id].name}</b><small>${esc(CLASS_PITCH[id])}</small></div></div>`).join('')}
       <h3>Aparência</h3><div class="looks">${(Object.keys(LOOKS) as Look[]).map((l) => `<button class="look ${st.newLook === l ? 'on' : ''}" data-look="${l}"><span data-sprite="${LOOKS[l].sprite}"></span><small>${LOOKS[l].name}</small></button>`).join('')}</div>
-      <p class="muted">Começa no nível 1 com Cajado de Aprendiz, Túnica Arcana, 2 Poções de Vida e 60 de ouro. A primeira caçada é a Cripta do Sino.</p>
-      <div class="btns"><button class="btn alt" data-sel="cancel">Voltar</button><button class="btn" data-sel="create">Criar personagem</button></div></div>`
+      <p class="muted">Começa no nível 1, com cajado, túnica, 2 Poções de Vida e 60 de ouro.</p>
+      <div class="btns">${empty ? '' : '<button class="btn alt" data-sel="cancel">Voltar</button>'}<button class="btn big" data-sel="create">Começar aventura</button></div></div>`
   } else {
     const h = st.heroes.find((x) => x.id === st.card)
     if (h) detail = `<div class="pv"><div class="pv-art"><span data-sprite="${LOOKS[h.look]?.sprite ?? 'mage'}" data-scale="4"></span></div>
       <h2>${esc(h.name)}</h2><p>${CLASSES[h.classe]?.name ?? h.classe} · Nível ${h.level} · ${h.gold} de ouro</p>
-      ${h.battle ? `<p class="live">${h.battle.patrol ? 'Patrulha em andamento' : 'Batalha em andamento'} em ${esc(REGIONS[h.battle.region]?.name ?? '')}.</p>` : '<p>Está na Vila do Sino.</p>'}
+      ${h.battle ? `<p class="live">${h.battle.patrol ? 'Patrulha em andamento' : 'Batalha em andamento'} em ${esc(REGIONS[h.battle.region]?.name ?? '')}.</p>` : `<p>${h.tutorial ? 'Aventura começando: ' + esc(TUTORIAL_GOAL[h.tutorial]) + '.' : 'Está na Vila do Sino.'}</p>`}
       ${inviteCode ? `<p class="live">Convite para a sala ${esc(inviteCode)}: este herói entra com a própria ficha.</p>` : ''}
-      <div class="btns"><button class="btn big" data-sel="enter">${inviteCode ? 'Entrar na sala' : h.battle ? 'Retomar batalha' : 'Entrar no mundo'}</button></div></div>`
+      <div class="btns"><button class="btn big" data-sel="enter">${inviteCode ? 'Entrar na sala' : h.battle ? 'Retomar batalha' : h.tutorial ? 'Retomar aventura' : 'Entrar no mundo'}</button></div></div>`
   }
-  el.innerHTML = `<div class="sel-wrap"><header class="sel-hdr"><div class="kicker"><span>MUNDO DAS SOMBRAS</span><i class="rule"></i></div><h1>Seus personagens</h1></header>
-    <div class="sel-body"><div class="hero-list">${list}<button class="hero-card new ${st.creating ? 'on' : ''}" data-sel="new"><span class="plus">+</span><span class="grow"><b>Criar personagem</b><small>Novo herói nesta conta</small></span></button></div>${detail}</div></div>`
+  el.innerHTML = `<div class="sel-wrap${empty ? ' first' : ''}"><header class="sel-hdr"><div class="kicker"><span>MUNDO DAS SOMBRAS</span><i class="rule"></i></div><h1>${empty ? 'Criar personagem' : 'Seus personagens'}</h1></header>
+    <div class="sel-body"><div class="hero-list"${empty ? ' hidden' : ''}>${list}<button class="hero-card new ${st.creating ? 'on' : ''}" data-sel="new"><span class="plus">+</span><span class="grow"><b>Criar personagem</b><small>Novo herói nesta conta</small></span></button></div>${detail}</div></div>`
   for (const s of el.querySelectorAll<HTMLElement>('[data-sprite]')) s.appendChild(scene.still(s.dataset.sprite!, 'idle0', Number(s.dataset.scale ?? 2)))
   ;($('newName') as HTMLInputElement | null)?.focus()
 }
@@ -190,6 +195,79 @@ function createHero() {
   send({ t: 'create', name, classe: 'mago' as Classe, look: st.newLook })
 }
 
+// ------------------------------------------------------------------ tutorial (etapa salva por personagem no servidor)
+type Step = NonNullable<Tutorial>
+const CLASS_PITCH: Record<Classe, string> = {
+  mago: 'Luta de longe: raios em área acertam vários inimigos de uma vez e escudos protegem os aliados. Fica atrás da linha de frente.',
+}
+const CLASS_TIP: Record<Classe, { cast: string; move: string }> = {
+  mago: {
+    cast: 'Toque no esqueleto para escolher o alvo e depois em Conjurar.',
+    move: 'Os esqueletos ainda estão longe. Toque numa casa à frente para andar e confirme em Mover. Fique atrás da Lia.',
+  },
+}
+const TUTORIAL_GOAL: Record<Step, string> = { portao: 'vá até o portão de caçadas', caca: 'vença a primeira caça na Cripta do Sino', odete: 'visite a Banca da Odete' }
+const ODETE_CELLS: XY[] = [[7, 2], [8, 3]] // casas livres em frente à banca
+const tut = { battleTipDone: false, battleId: '', shopIntro: false }
+const npcActors = new Map<string, Actor>()
+const tutStep = (): Tutorial => st.char?.tutorial ?? null
+
+function liaLine(step: Step) {
+  const name = st.char?.name ?? 'herói'
+  if (step === 'portao') return `Chegou em boa hora, ${name}. Tem esqueletos rondando a ponte da Cripta. Vem comigo até o portão.`
+  if (step === 'caca') return 'No portão você escolhe a caçada. Comece pela Cripta do Sino: toque no portão ou em Caçadas.'
+  return 'Boa! A banca de toldo listrado é da Odete. Ela compra o que você encontrou e vende suprimentos para a próxima saída.'
+}
+
+// dica de combate conforme a classe e a posição do herói; some assim que ele ataca
+function battleTip(): { text: string; cast: boolean } | null {
+  const b = battle(), me = mine()
+  if (!b || !me || b.status !== 'active' || tut.battleTipDone || !isMyTurn()) return null
+  const tips = CLASS_TIP[st.char?.classe ?? 'mago']
+  if (st.sel.move) return { text: 'Toque de novo na casa marcada, ou em Mover, para andar até lá.', cast: false }
+  const aimed = !!st.sel.spell && !!st.sel.target && evaluate(b, me, st.sel.spell, st.sel.target[0], st.sel.target[1]).ok
+  const canHit = [...me.spells, me.basic].some((sp) => foesOf(b, me).some((f) => evaluate(b, me, sp, f.x, f.y).ok))
+  if (aimed || canHit) return { text: tips.cast, cast: aimed }
+  if (!b.moved) return { text: tips.move, cast: false }
+  return { text: 'Nenhum esqueleto ao alcance agora. Toque em “passar turno”: a Lia segura a ponte.', cast: false }
+}
+
+function renderTutorial() {
+  const step = st.mode === 'select' ? null : tutStep()
+  let goal = '', text = '', pulse = false
+  if (step && st.mode === 'village') {
+    goal = 'Objetivo: ' + (step === 'caca' ? 'abra as Caçadas no portão' : TUTORIAL_GOAL[step])
+    text = liaLine(step)
+  } else if (step === 'caca' && st.mode === 'battle' && st.room?.kind === 'solo' && st.room.region === 'cripta') {
+    const b = battle()
+    if (b && b.id !== tut.battleId) { tut.battleId = b.id; tut.battleTipDone = false }
+    const tip = battleTip()
+    if (tip) { goal = 'Primeira caça'; text = tip.text; pulse = tip.cast }
+  }
+  $('coach').hidden = !text
+  $('chat').hidden = !!text
+  if (text) {
+    $('coachGoal').textContent = goal
+    $('coachText').textContent = text
+    const art = st.mode === 'village' ? 'warrior' : LOOKS[st.char?.look ?? 'violeta']?.sprite ?? 'mage'
+    const box = $('coachArt')
+    if (box.dataset.sprite !== art) { box.dataset.sprite = art; box.replaceChildren(scene.still(art, 'idle0', 1)) }
+  }
+  $('confirm').classList.toggle('pulse', pulse)
+  $('vhunt').classList.toggle('pulse', st.mode === 'village' && (step === 'portao' || step === 'caca'))
+  $('vshop').classList.toggle('pulse', st.mode === 'village' && step === 'odete')
+  if (st.mode === 'village') villageBeacon()
+}
+
+function villageBeacon() {
+  const step = tutStep()
+  if (step === 'portao' || step === 'caca') scene.setBeacon(GATE_CELLS, [6.5, 0])
+  else if (step === 'odete') scene.setBeacon(ODETE_CELLS, [8, 2]) // seta dourada sobre a Odete
+  else scene.setBeacon([])
+  // durante o tutorial só o destino da vez fica marcado; depois, os NPCs de serviço voltam a ter a seta
+  for (const [id, a] of npcActors) if (a.marker) a.marker.visible = !step && id !== 'lia'
+}
+
 // ------------------------------------------------------------------ vila
 function enterVillage(at: 'spawn' | 'gate', patrol: PatrolSummary | null) {
   const keepPos = st.reselect && st.mode === 'village'
@@ -203,9 +281,10 @@ function enterVillage(at: 'spawn' | 'gate', patrol: PatrolSummary | null) {
   hideTip()
   scene.setMap('vila')
   scene.clearUnits()
-  for (const n of NPCS) scene.actor(n.sprite, n.x, n.y, { marker: true, facing: n.facing })
+  npcActors.clear()
+  for (const n of NPCS) npcActors.set(n.id, scene.actor(n.sprite, n.x, n.y, { marker: true, facing: n.facing }))
   if (!keepPos) vil.pos = at === 'gate' ? VILA_RETURN : VILA_SPAWN
-  vil.hero = scene.actor(LOOKS[st.char?.look ?? 'violeta']?.sprite ?? 'mage', vil.pos[0], vil.pos[1], { base: true, facing: at === 'gate' ? 1 : 1 })
+  vil.hero = scene.actor(LOOKS[st.char?.look ?? 'violeta']?.sprite ?? 'mage', vil.pos[0], vil.pos[1], { base: true, facing: at === 'spawn' && st.char?.tutorial ? -1 : 1 })
   vil.walking = false
   vil.token++
   $('title').textContent = 'Vila do Sino'
@@ -216,6 +295,7 @@ function enterVillage(at: 'spawn' | 'gate', patrol: PatrolSummary | null) {
   $('retreat').hidden = true
   renderCard()
   villageHint()
+  renderTutorial()
   if (patrol) { st.patrolShown = patrol; openPatrolSummary(patrol) }
 }
 const npcAt = (x: number, y: number) => NPCS.find((n) => n.x === x && n.y === y)
@@ -290,9 +370,20 @@ async function walk(path: XY[], t: Target, look: XY) {
   if (t) interact(t)
   else if (GATE_CELLS.some(([gx, gy]) => gx === vil.pos[0] && gy === vil.pos[1])) interact({ kind: 'gate' })
 }
+function openHuntsFromVillage(fromScout = false) {
+  // tutorial: o portão abre direto na Cripta do Sino, já destacada
+  if (tutStep() === 'portao' || tutStep() === 'caca') { advanceToHunt(); st.hunt = 'cripta' }
+  openHunts(fromScout)
+}
+function advanceToHunt() { if (tutStep() === 'portao') { st.char!.tutorial = 'caca'; send({ t: 'tutorial', step: 'caca' }); renderTutorial() } }
 function interact(t: NonNullable<Target>) {
-  if (t.kind === 'gate') return openHunts()
-  if (t.kind === 'npc') return t.npc.id === 'mercador' ? openShop() : openHunts(true)
+  if (t.kind === 'gate') return openHuntsFromVillage()
+  if (t.kind === 'npc' && t.npc.id === 'lia') {
+    const step = tutStep()
+    const line = step ? liaLine(step) : 'Quando quiser, a gente desce de novo. Eu seguro a linha de frente; você cuida dos raios.'
+    return showModal(`<div class="sheet talk"><div class="npc-head"><span data-sprite="warrior"></span><div><h2>Lia</h2><p>“${esc(line)}”</p></div></div>${sheetFoot()}</div>`, 'talk'), stills()
+  }
+  if (t.kind === 'npc') return t.npc.id === 'mercador' ? openShop() : openHuntsFromVillage(true)
   if (t.id === 'banca') return openShop()
   const s = SPOTS.find((x) => x.id === t.id)!
   showModal(`<div class="sheet talk"><h2>${esc(s.name)}</h2><p>${esc(s.text)}</p>${sheetFoot()}</div>`, 'talk')
@@ -304,7 +395,7 @@ function nearbyTarget(): Target {
 }
 function villageHint() {
   const t = nearbyTarget()
-  const line = t?.kind === 'npc' ? `${t.npc.name} · toque para ${t.npc.id === 'mercador' ? 'negociar' : 'ver as caçadas'}`
+  const line = t?.kind === 'npc' ? `${t.npc.name} · toque para ${t.npc.id === 'mercador' ? 'negociar' : t.npc.id === 'lia' ? 'conversar' : 'ver as caçadas'}`
     : t?.kind === 'gate' ? 'Portão da vila · toque para escolher uma caçada'
     : t?.kind === 'spot' ? SPOTS.find((s) => s.id === t.id)!.name
     : 'Toque no chão para andar · teclado: WASD ou setas'
@@ -407,6 +498,7 @@ function afterState(events: Ev[]) {
     openName()
   }
   if (events.some((e) => e.k === 'end') && !st.room?.patrol.on) st.dismissed = ''
+  if (events.some((e) => (e.k === 'cast' || e.k === 'item' || e.k === 'skip') && e.u === mine()?.id)) tut.battleTipDone = true
   render()
 }
 
@@ -535,6 +627,7 @@ function renderCard() {
 
 function render() {
   if (st.mode !== 'battle') return
+  renderTutorial()
   const r = st.room, b = battle()
   if (!r || !b) return
   const cur = current(b)
@@ -556,7 +649,7 @@ function render() {
   const pill = $('pill')
   pill.hidden = true
   pill.className = 'pill'
-  if (r.kind === 'solo' && r.hostId === st.me && unlockedPatrol()) {
+  if (r.kind === 'solo' && r.hostId === st.me && unlockedPatrol() && !st.char?.tutorial) { // no tutorial a patrulha fica para depois
     if (!r.patrol.on) { pill.hidden = false; pill.textContent = '▶ Patrulhar'; pill.dataset.act = 'patrol' }
     else if (r.patrol.takeover === 'manual') { pill.hidden = false; pill.textContent = '↩ Devolver à patrulha'; pill.className = 'pill on'; pill.dataset.act = 'resume' }
   }
@@ -777,12 +870,21 @@ function bindUI() {
   }
   $('ptake').onclick = () => send({ t: 'patrol', cmd: 'takeover' })
   $('pstop').onclick = () => send({ t: 'patrol', cmd: st.room?.patrol.stopAfter ? 'cancelStop' : 'stopAfter' })
+  $('coachSkip').onclick = () => {
+    if (!st.char?.tutorial) return
+    st.char.tutorial = null
+    tut.battleTipDone = true
+    send({ t: 'tutorial', step: 'skip' })
+    renderTutorial()
+    toast('Tutorial pulado. Caçadas, Banca e Mochila ficam na barra de baixo.')
+  }
   $('vbag').onclick = () => openSheet('mochila')
   $('vhunt').onclick = () => {
     // vai até o portão e abre o quadro de caças
     const path = villagePath(vil.pos, GATE_CELLS.filter(([x, y]) => walkable(x, y)))
+    advanceToHunt() // o atalho conta como chegar ao portão
     if (path && path.length) void walk(path, { kind: 'gate' }, GATE_CELLS[0])
-    else openHunts()
+    else openHuntsFromVillage()
   }
   $('vshop').onclick = () => villageTap([NPCS[0].x, NPCS[0].y])
   $('vswitch').onclick = () => send({ t: 'switch' })
@@ -860,6 +962,7 @@ function showModal(html: string, panel: Panel) {
 }
 function closePanel(markDismissed = true) {
   if (st.panel === 'result' && markDismissed && st.room) st.dismissed = st.room.battle.id
+  if (st.panel === 'shop' && tut.shopIntro) { tut.shopIntro = false; setTimeout(() => toast('Tutorial concluído. A vila é sua: Caçadas, Banca e Mochila ficam na barra de baixo.'), 50) }
   st.panel = null
   $('modal').hidden = true
   $('modal').innerHTML = ''
@@ -869,6 +972,7 @@ function closePanel(markDismissed = true) {
   if (st.mode === 'battle') render()
   if (st.mode === 'village') villageHint()
 }
+const stills = (scale = 2) => { for (const s of $('modal').querySelectorAll<HTMLElement>('[data-sprite]')) s.appendChild(scene.still(s.dataset.sprite!, 'idle0', scale)) }
 const sheetFoot = () => `<div class="sheet-foot"><button class="btn alt" data-act="close">Fechar</button></div>`
 const closeX = `<button class="x" data-act="close" aria-label="Fechar">×</button>`
 
@@ -967,16 +1071,21 @@ function openShop() {
   if (!c) return
   const tabs = `<div class="tabs"><button data-act="shopTab" data-arg="buy" class="${st.shopTab === 'buy' ? 'on' : ''}">Comprar</button><button data-act="shopTab" data-arg="sell" class="${st.shopTab === 'sell' ? 'on' : ''}">Vender</button></div>`
   const stepper = (id: string, max: number) => `<span class="qty"><button data-act="qty" data-arg="${id}:-1" aria-label="menos">−</button><b>${Math.min(st.qty[id] ?? 1, max)}</b><button data-act="qty" data-arg="${id}:1" aria-label="mais">+</button></span>`
+  // tutorial: a visita conclui o início; comprar ou vender fica a critério do jogador
+  if (tutStep() === 'odete') { tut.shopIntro = true; st.shopTab = 'buy'; st.char!.tutorial = null; send({ t: 'tutorial', step: 'fim' }); renderTutorial() }
+  const intro = tut.shopIntro ? `<div class="coachbox"><p><b>Odete:</b> “Primeira caça, é? Em <b>Comprar</b> estão os suprimentos; em <b>Vender</b> eu fico com o que você trouxe da Cripta. Uma Poção de Vida sai por ${ITEMS.pocao_vida.price} de ouro, cabe no que você ganhou.”</p></div>` : ''
   let body = ''
   if (st.shopTab === 'buy') {
-    body = SHOP_ITEMS.map((id) => {
+    // na apresentação da Odete, a Poção de Vida vem primeiro
+    const order = tut.shopIntro ? ['pocao_vida', ...SHOP_ITEMS.filter((i) => i !== 'pocao_vida')] : SHOP_ITEMS
+    body = order.map((id) => {
       const it = ITEMS[id]
       const q = st.qty[id] ?? 1
       const cost = it.price * q
       const after = c.gold - cost
       const have = c.inventory[id] ?? 0
       const cmp = it.slot ? (() => { const now = effectiveStats(c), nx = statsWith(c, { ...c.equipment, [it.slot!]: id }); const d = [['ATQ', nx.atk - now.atk], ['DEF', nx.def - now.def], ['Vida', nx.hpMax - now.hpMax], ['Mana', nx.mpMax - now.mpMax]].filter(([, v]) => v !== 0); return d.length ? `<small class="${(d[0][1] as number) > 0 ? 'up' : 'down'}">vs. equipado: ${d.map(([n, v]) => `${(v as number) > 0 ? '+' : ''}${v} ${n}`).join(', ')}</small>` : '<small>igual ao equipado</small>' })() : ''
-      return `<div class="row shop ${it.rarity}">${icon('item_' + id)}<div class="grow"><b>${esc(it.name)} <span class="price">${it.price} ouro</span></b><small>${esc(it.desc)}${have ? ` · você tem ${have}` : ''}</small>${cmp}</div>
+      return `<div class="row shop ${it.rarity}${tut.shopIntro && id === 'pocao_vida' && after >= 0 ? ' pick' : ''}">${icon('item_' + id)}<div class="grow"><b>${esc(it.name)} <span class="price">${it.price} ouro</span></b><small>${esc(it.desc)}${have ? ` · você tem ${have}` : ''}</small>${cmp}</div>
         <div class="buy">${stepper(id, 20)}<button class="btn" data-act="buy" data-arg="${id}" ${after < 0 ? 'disabled' : ''}>Comprar · ${cost}</button><small>${after < 0 ? `faltam ${-after}` : `saldo depois: ${after}`}</small></div></div>`
     }).join('')
   } else {
@@ -991,7 +1100,7 @@ function openShop() {
     if (eq.length) body += `<h3>Equipados (protegidos)</h3><p>Peças equipadas não aparecem para venda. Para vender, tire-as na mochila primeiro.</p>${eq.map((id) => itemRow(id, 1, '<span class="tag eq">🔒 equipado</span>')).join('')}`
   }
   showModal(`<div class="sheet shop">${closeX}<div class="npc-head"><span data-sprite="merchant"></span><div><h2>Banca da Odete</h2><p>“${st.shopTab === 'buy' ? 'Poções frescas e peças honestas. Olha antes de levar!' : 'Pago metade do preço de banca. Coisa equipada eu não pego.'}”</p></div></div>
-    <div class="purse">${icon('item_ouro')} <b>${c.gold}</b> de ouro</div>${tabs}${body}${sheetFoot()}</div>`, 'shop')
+    ${intro}<div class="purse">${icon('item_ouro')} <b>${c.gold}</b> de ouro</div>${tabs}${body}${sheetFoot()}</div>`, 'shop')
   for (const s of $('modal').querySelectorAll<HTMLElement>('[data-sprite]')) s.appendChild(scene.still(s.dataset.sprite!, 'idle0', 2))
 }
 
@@ -1024,8 +1133,8 @@ function openHunts(fromScout = false) {
         const d = REGIONS[r]
         const open = c.regions.includes(r)
         const won = c.regions.includes(patrolKey(r))
-        const warn = open && c.level < d.levels[0] - 1 ? ' · <span class="warn">acima do seu nível</span>' : ''
-        return `<button class="row region ${open ? 'tap' : 'locked'}" ${open ? `data-act="huntSel" data-arg="${r}"` : 'disabled'}>
+        const warn = open && r !== 'cripta' && c.level < d.levels[0] - 1 ? ' · <span class="warn">acima do seu nível</span>' : ''
+        return `<button class="row region ${open ? 'tap' : 'locked'}${r === 'cripta' && tutStep() ? ' pulse' : ''}" ${open ? `data-act="huntSel" data-arg="${r}"` : 'disabled'}>
           <div class="grow"><b>${esc(d.name)} ${won ? '<span class="tag eq">vencida</span>' : open ? '<span class="tag">nova</span>' : '<span class="tag lock">bloqueada</span>'}</b>
           <small>Níveis ${d.levels.join('–')}${warn} · ${open ? esc(d.blurb) : esc(d.discover)}</small></div>${open ? '<span class="chev">›</span>' : ''}</button>`
       }).join('')}
@@ -1040,14 +1149,18 @@ function openHunts(fromScout = false) {
       + (d.firstClear.gold ? `<div class="drop">${icon('item_ouro')}<span class="grow"><b>+${d.firstClear.gold} de ouro</b><small>bônus da primeira vitória</small></span></div>` : '')
       + (d.next ? `<div class="drop">${icon('item_xp')}<span class="grow"><b>Revela ${esc(REGIONS[d.next].name)}</b><small>e libera a patrulha desta região</small></span></div>` : `<div class="drop">${icon('item_xp')}<span class="grow"><b>Libera a patrulha</b><small>última região desta etapa</small></span></div>`)
     const chance = drops.map((x) => dropRow(x.item, `${x.chance >= 1 ? 'sempre cai' : Math.round(x.chance * 100) + '%'}${x.qty > 1 ? ' · ×' + x.qty : ''} · ${x.from}`, 'c:' + x.item + ':' + x.from)).join('')
+    const tutor = r === 'cripta' && tutStep() === 'caca'
     html = `<button class="back" data-act="huntBack">‹ Destinos</button><h2>${esc(d.name)}</h2>
+      ${tutor ? `<div class="coachbox"><span data-sprite="warrior"></span><p><b>Lia:</b> “Esqueletos rachados na ponte. Eu vou na frente; você ataca de longe. A primeira vitória rende ${d.firstClear.gold} de ouro, a Lança de Gelo e o Cajado do Sino.”</p></div>` : ''}
       <div class="preview" id="preview"></div>
-      <div class="stats"><div class="stat"><small>Nível recomendado</small><b>${d.levels.join('–')}</b>${c.level < d.levels[0] - 1 ? '<small class="warn">você está no nível ' + c.level + '</small>' : ''}</div><div class="stat"><small>Descoberta</small><b class="sm">${esc(d.discover)}</b></div></div>
+      <div class="stats"><div class="stat"><small>Nível recomendado</small>${r === 'cripta' && c.level < d.levels[0]
+        ? `<b>1–${d.levels[1]}</b><small>esqueletos rachados abaixo do nível ${d.levels[0]}</small>`
+        : `<b>${d.levels.join('–')}</b>${c.level < d.levels[0] - 1 ? '<small class="warn">você está no nível ' + c.level + '</small>' : ''}`}</div><div class="stat"><small>Descoberta</small><b class="sm">${esc(d.discover)}</b></div></div>
       <p>${esc(d.blurb)}</p>
       <h3>Criaturas</h3>${d.creatures.map((id) => { const e = ENEMIES[id]; return `<div class="row creature"><span data-sprite="${e.sprite}"></span><div class="grow"><b>${esc(e.name)}${e.boss ? ' <span class="tag boss">chefe</span>' : ''}</b><small>${esc(e.hint)}</small></div></div>` }).join('')}
       <h3>Recompensas garantidas</h3><div class="drops">${guaranteed}</div>
       <h3>Saque das criaturas</h3><p class="muted">Toque num item para ver o efeito. A chance vale para cada criatura derrotada.</p><div class="drops">${chance}</div>
-      <div class="btns sticky"><button class="btn big" data-act="huntGo" data-arg="${r}">Iniciar caça</button>${won ? `<button class="btn blue" data-act="huntPatrol" data-arg="${r}">Patrulhar</button>` : ''}${st.coop ? `<button class="btn alt" data-act="coopCreate" data-arg="${r}">Em grupo</button>` : ''}<button class="btn alt" data-act="close">Fechar</button></div>`
+      <div class="btns sticky"><button class="btn big${tutor ? ' pulse' : ''}" data-act="huntGo" data-arg="${r}">Iniciar caça</button>${won ? `<button class="btn blue" data-act="huntPatrol" data-arg="${r}">Patrulhar</button>` : ''}${st.coop && !tutor ? `<button class="btn alt" data-act="coopCreate" data-arg="${r}">Em grupo</button>` : ''}<button class="btn alt" data-act="close">Fechar</button></div>`
   }
   showModal(`<div class="sheet hunts">${closeX}${html}${st.hunt ? '' : sheetFoot()}</div>`, 'hunts')
   for (const s of $('modal').querySelectorAll<HTMLElement>('[data-sprite]')) s.appendChild(scene.still(s.dataset.sprite!, 'idle0', 1))
@@ -1080,7 +1193,8 @@ function openResult(res: NonNullable<RoomState['result']>, region: RegionId | nu
     html += `<h2>Vitória!</h2><p>${esc(reg.name)} está limpa por agora.</p>`
     if (rw) html += rewardHtml(rw)
     if (partner) html += `<p>${esc(partner[1].name)} recebeu as próprias recompensas (+${partner[1].xp} XP).</p>`
-    if (rw?.first && region === 'cripta') html += `<p>Equipe o <b>Cajado do Sino</b> e prepare a <b>Lança de Gelo</b> no grimório.</p>`
+    if (rw?.first && region === 'cripta' && st.char?.tutorial === 'odete') html += `<p>A patrulha da Cripta foi liberada: fica para depois. Agora a Lia quer te apresentar alguém na vila.</p>`
+    else if (rw?.first && region === 'cripta') html += `<p>Equipe o <b>Cajado do Sino</b> e prepare a <b>Lança de Gelo</b> no grimório.</p>`
     if (res.story && host && r) {
       html += `<h3>O sino da cripta</h3><p>O sino ainda vibra depois da luta. A escolha fica na sua campanha.</p>
         <div class="choice"><button data-act="story" data-arg="tocar"><b>Tocar o sino</b><small>Mais esqueletos nas patrulhas, +25% XP</small></button>
@@ -1089,10 +1203,16 @@ function openResult(res: NonNullable<RoomState['result']>, region: RegionId | nu
   } else if (res.retreat) {
     html += `<h2>Você recuou</h2><p>Nada foi perdido além das poções usadas. A vila fica logo depois do portão.</p>`
   } else {
-    html += `<h2>Derrota</h2><p>Seu progresso está salvo. Volte à vila, compre poções ou troque o equipamento antes de tentar de novo.</p>`
+    html += tutStep() === 'caca' && region === 'cripta'
+      ? `<h2>Derrota</h2><p>Os esqueletos foram mais rápidos desta vez. Nada se perdeu.</p><div class="coachbox"><p><b>Lia:</b> “Fica atrás de mim e acerta de longe; se a vida baixar, beba uma poção. Eles voltaram mais rachados, vamos de novo!”</p></div>`
+      : `<h2>Derrota</h2><p>Seu progresso está salvo. Volte à vila, compre poções ou troque o equipamento antes de tentar de novo.</p>`
   }
+  const tutorialRun = region === 'cripta' && !!st.char?.tutorial && (st.char.tutorial === 'caca' || (st.char.tutorial === 'odete' && !!rw?.first))
   const btns: string[] = []
-  if (r && !(res.story && host)) {
+  if (r && tutorialRun && host && r.kind === 'solo') {
+    // primeira caça: só o próximo passo do tutorial
+    btns.push(res.status === 'victory' ? `<button class="btn big pulse" data-act="leave">Voltar à vila</button>` : `<button class="btn big pulse" data-act="next">Tentar novamente</button><button class="btn alt" data-act="leave">Voltar à vila</button>`)
+  } else if (r && !(res.story && host)) {
     btns.push(`<button class="btn big" data-act="leave">Voltar à vila</button>`)
     if (host) btns.push(`<button class="btn" data-act="next">${res.status === 'victory' ? 'Caçar novamente' : 'Tentar de novo'}</button>`)
     if (host && r.kind === 'solo' && unlockedPatrol(region ?? 'cripta') && res.status === 'victory') btns.push(`<button class="btn blue" data-act="patrol">Patrulhar</button>`)

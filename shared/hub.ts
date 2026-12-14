@@ -2,7 +2,7 @@
 // e cooperativo. Roda no servidor (SQLite) e, sem servidor, dentro do navegador (prévia offline, só solo).
 import {
   SPELLS, ITEMS, PREPARED_SLOTS, CLASSES, LOOKS, REGIONS, ENEMIES, SLOTS, addXp, demoCharacter, newCharacter, effectiveStats,
-  normalizeCharacter, patrolKey, sellPrice, type Character, type SpellId, type Slot, type RegionId, type Classe, type Look,
+  normalizeCharacter, patrolKey, sellPrice, type Character, type SpellId, type Slot, type RegionId, type Classe, type Look, type Tutorial,
 } from './data.ts'
 import { inBounds } from './layout.ts'
 import { MAPS } from './maps.ts'
@@ -40,7 +40,7 @@ export interface RoomState {
   campaign: Campaign
   pendingGuest: boolean
 }
-export interface HeroCard { id: string; name: string; classe: Classe; look: Look; level: number; gold: number; battle: { region: RegionId; patrol: boolean } | null }
+export interface HeroCard { id: string; name: string; classe: Classe; look: Look; level: number; gold: number; tutorial: Tutorial; battle: { region: RegionId; patrol: boolean } | null }
 
 export interface Store {
   accountByToken(token: string): Account | null
@@ -84,6 +84,7 @@ export type ClientMsg =
   | { t: 'story'; choice: 'tocar' | 'silenciar' }
   | { t: 'rename'; name: string }
   | { t: 'report' }
+  | { t: 'tutorial'; step: 'caca' | 'fim' | 'skip' }
 
 export interface HubOptions { coop: boolean; rand?: () => number; delay?: (ms: number) => number; log?: (...a: unknown[]) => void }
 
@@ -159,6 +160,7 @@ export class Hub {
         case 'story': return this.story(c, need(), msg.choice)
         case 'rename': return this.rename(c, r, msg.name)
         case 'report': return this.report(c)
+        case 'tutorial': return this.tutorial(c, msg.step)
       }
     } catch (e) {
       c.send({ t: 'error', msg: (e as Error).message })
@@ -170,7 +172,6 @@ export class Hub {
     let a = msg.token ? this.store.accountByToken(msg.token) : null
     if (!a) a = this.store.createAccount(msg.token && /^[a-zA-Z0-9-]{16,64}$/.test(msg.token) ? msg.token : uid())
     c.accountId = a.id
-    if (!this.store.heroesOf(a.id).length) this.store.createHero(a.id, demoCharacter())
     if (msg.room && this.opts.coop) c.invite = String(msg.room).toUpperCase().trim()
     if (c.pid) this.leaveConn(c, c.roomId ? this.room(c.roomId) : null)
     c.pid = undefined
@@ -181,7 +182,7 @@ export class Hub {
     return this.store.heroesOf(accountId).map((p) => {
       const ch = this.char(p.id)
       const r = this.activeRoomOf(p)
-      return { id: p.id, name: ch.name, classe: ch.classe, look: ch.look, level: ch.level, gold: ch.gold, battle: r ? { region: r.region ?? 'cripta', patrol: r.patrol.on } : null }
+      return { id: p.id, name: ch.name, classe: ch.classe, look: ch.look, level: ch.level, gold: ch.gold, tutorial: ch.tutorial ?? null, battle: r ? { region: r.region ?? 'cripta', patrol: r.patrol.on } : null }
     })
   }
 
@@ -227,6 +228,23 @@ export class Hub {
     if (this.store.heroesOf(c.accountId!).length >= MAX_HEROES) throw new Error(`Limite de ${MAX_HEROES} personagens`)
     const p = this.store.createHero(c.accountId!, newCharacter(name, msg.classe, LOOKS[msg.look] ? msg.look : 'violeta', 1))
     c.send({ t: 'heroes', heroes: this.heroCards(c.accountId!), created: p.id })
+    // “Começar aventura”: o herói novo já entra na praça, ao lado da Lia
+    this.select(c, p.id)
+  }
+
+  // etapas do tutorial: só avançam para a frente; a vitória na Cripta (portão → caça → Odete) é marcada em finish()
+  private tutorial(c: Conn, step: 'caca' | 'fim' | 'skip') {
+    if (!c.pid) throw new Error('Escolha um personagem')
+    const ch = this.char(c.pid)
+    const now = ch.tutorial ?? null
+    let next: Character['tutorial'] = now
+    if (step === 'skip') next = null
+    else if (step === 'caca' && now === 'portao') next = 'caca'
+    else if (step === 'fim' && now === 'odete') next = null
+    if (next === now) return
+    ch.tutorial = next
+    this.store.saveCharacter(c.pid, ch)
+    this.pushChar(c.pid)
   }
 
   private switchHero(c: Conn) {
@@ -301,6 +319,7 @@ export class Hub {
     if (!def) throw new Error('Região desconhecida')
     const ch = this.char(c.pid!)
     if (!ch.regions.includes(region)) throw new Error('Região ainda não descoberta')
+    if (ch.tutorial === 'portao') { ch.tutorial = 'caca'; this.store.saveCharacter(c.pid!, ch); this.pushChar(c.pid!) }
     const id = 'solo-' + c.pid
     let r = this.room(id)
     if (r && r.battle.status === 'active') return this.attach(c, r) // retoma
@@ -322,7 +341,9 @@ export class Hub {
     const m = MAPS[REGIONS[region].map]
     const first = !host.regions.includes(patrolKey(region))
     r.campaign = this.store.loadCampaign(r.hostId)
-    const { kind, enemies } = encounterFor(region, this.rand, { first, level: host.level, sino: r.campaign.choices.sino })
+    // tutorial: perdeu a primeira caça? a nova tentativa vem com esqueletos mais fracos e a Lia orientando
+    const retry = host.tutorial === 'caca' && region === 'cripta' && r.result?.status === 'defeat'
+    const { kind, enemies } = encounterFor(region, this.rand, { first, level: host.level, sino: r.campaign.choices.sino, easy: retry })
     const allies: Unit[] = [heroUnit(r.hostId, host, m.hero[0], m.hero[1])]
     if (r.kind === 'coop' && r.guestId) allies.push(heroUnit(r.guestId, this.char(r.guestId), m.ally[0], m.ally[1]))
     else allies.push(liaUnit(m.ally[0], m.ally[1]))
@@ -333,7 +354,9 @@ export class Hub {
     if (r.patrol.on && r.patrol.summary) r.patrol.summary.incursions++
     const evs: Ev[] = [{ k: 'start', encounter: kind }]
     const lia = r.battle.units.find((u) => u.id === 'lia')
-    if (lia) evs.push(this.say(r, 'Lia', kind === 'intro' ? 'segura a ponte!' : this.pickLine(LIA_START[region])))
+    if (lia && retry) evs.push(this.say(r, 'Lia', 'de novo! Eles voltaram mais rachados. Eu seguro a ponte; você ataca de longe, atrás de mim.'))
+    else if (lia && host.tutorial === 'caca' && region === 'cripta') evs.push(this.say(r, 'Lia', `fico na ponte, ${host.name}. Você acerta os esqueletos de longe!`))
+    else if (lia) evs.push(this.say(r, 'Lia', kind === 'intro' ? 'segura a ponte!' : this.pickLine(LIA_START[region])))
     else evs.push(this.say(r, 'Sala', `Incursão ${r.seq}: ${r.battle.units.filter((u) => u.kind === 'hero').map((u) => u.name).join(' e ')} em ${REGIONS[region].name}.`, 'system'))
     evs.push({ k: 'turn', u: r.battle.order[0], round: 1 })
     return evs
@@ -450,6 +473,7 @@ export class Hub {
           for (const d of ENEMIES[u.enemy ?? 'esqueleto'].drops)
             if (this.rand() < d.chance) items[d.item] = (items[d.item] ?? 0) + (d.qty ?? 1)
         const pre = this.char(pid)
+        const inTutorial = !!pre.tutorial
         const rw: Reward = { name: pre.name, xp, gold, items, learned: [], regions: [], levelUps: 0, level: pre.level, first: false }
         const ok = this.store.grantOnce(pid, 'enc:' + b.id, (ch) => {
           rw.levelUps = addXp(ch, xp)
@@ -466,6 +490,7 @@ export class Hub {
           ch.gold += def.firstClear.gold
           if (!ch.regions.includes(patrolKey(region))) ch.regions.push(patrolKey(region))
           if (def.next && !ch.regions.includes(def.next)) ch.regions.push(def.next)
+          if (region === 'cripta' && ch.tutorial === 'caca') ch.tutorial = 'odete' // próxima indicação: a banca da Odete
         })
         if (first) {
           rw.first = true
@@ -474,8 +499,9 @@ export class Hub {
           rw.gold += def.firstClear.gold
           rw.regions.push(patrolKey(region))
           if (def.next) rw.regions.push(def.next)
-          if (region === 'cripta' && pid === r.hostId && !r.campaign.choices.sino) story = true
         }
+        // escolha do sino: depois de uma vitória manual na Cripta, fora do tutorial (o tutorial leva direto de volta à vila)
+        if (region === 'cripta' && manual && pid === r.hostId && !r.campaign.choices.sino && !inTutorial) story = true
         rewards[pid] = rw
         this.pushChar(pid)
         if (r.patrol.on && pid === r.hostId && r.patrol.summary && ok) {

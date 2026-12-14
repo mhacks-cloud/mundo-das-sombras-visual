@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import type { Store, Player, Account, Campaign, RoomState } from '../shared/hub.ts'
-import type { Character, SpellId, Slot, Classe, Look } from '../shared/data.ts'
+import type { Character, SpellId, Slot, Classe, Look, Tutorial } from '../shared/data.ts'
 
 export function openStore(file: string): Store & { db: DatabaseSync } {
   if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true })
@@ -45,6 +45,8 @@ export function openStore(file: string): Store & { db: DatabaseSync } {
     db.exec('UPDATE players SET account_id = id WHERE account_id IS NULL')
   }
   if (!cols('characters').includes('look')) db.exec("ALTER TABLE characters ADD COLUMN look TEXT NOT NULL DEFAULT 'violeta'")
+  // etapa do tutorial de quem começou agora; NULL = tutorial concluído (todos os heróis antigos)
+  if (!cols('characters').includes('tutorial')) db.exec('ALTER TABLE characters ADD COLUMN tutorial TEXT')
 
   const q = {
     accByToken: db.prepare('SELECT id, token FROM accounts WHERE token = ?'),
@@ -55,9 +57,9 @@ export function openStore(file: string): Store & { db: DatabaseSync } {
     insPlayer: db.prepare('INSERT INTO players (id, token, room_id, created_at, account_id) VALUES (?, ?, NULL, ?, ?)'),
     setRoom: db.prepare('UPDATE players SET room_id = ? WHERE id = ?'),
     getChar: db.prepare('SELECT * FROM characters WHERE player_id = ?'),
-    upChar: db.prepare(`INSERT INTO characters (player_id, name, classe, level, xp, gold, hp_max, mp_max, atk, def, mov, updated_at, look)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(player_id) DO UPDATE SET name=excluded.name, classe=excluded.classe, level=excluded.level, xp=excluded.xp, gold=excluded.gold, look=excluded.look,
+    upChar: db.prepare(`INSERT INTO characters (player_id, name, classe, level, xp, gold, hp_max, mp_max, atk, def, mov, updated_at, look, tutorial)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(player_id) DO UPDATE SET name=excluded.name, classe=excluded.classe, level=excluded.level, xp=excluded.xp, gold=excluded.gold, look=excluded.look, tutorial=excluded.tutorial,
       hp_max=excluded.hp_max, mp_max=excluded.mp_max, atk=excluded.atk, def=excluded.def, mov=excluded.mov, updated_at=excluded.updated_at`),
     getEquip: db.prepare('SELECT slot, item_id FROM equipment WHERE player_id = ?'),
     delEquip: db.prepare('DELETE FROM equipment WHERE player_id = ?'),
@@ -106,12 +108,13 @@ export function openStore(file: string): Store & { db: DatabaseSync } {
       learned: sp.map((s) => s.spell_id),
       prepared: sp.filter((s) => s.prepared_slot !== null).sort((a, b) => a.prepared_slot! - b.prepared_slot!).map((s) => s.spell_id),
       regions: (q.getRegions.all(pid) as { region_id: string }[]).map((r) => r.region_id),
+      tutorial: (row.tutorial ? String(row.tutorial) : null) as Tutorial,
     }
   }
 
   function writeCharacter(pid: string, c: Character) {
     const now = Date.now()
-    q.upChar.run(pid, c.name, c.classe, c.level, c.xp, c.gold, c.hpMax, c.mpMax, c.atk, c.def, c.mov, now, c.look ?? 'violeta')
+    q.upChar.run(pid, c.name, c.classe, c.level, c.xp, c.gold, c.hpMax, c.mpMax, c.atk, c.def, c.mov, now, c.look ?? 'violeta', c.tutorial ?? null)
     q.delEquip.run(pid)
     for (const [slot, item] of Object.entries(c.equipment)) if (item) q.insEquip.run(pid, slot, item)
     q.delInv.run(pid)

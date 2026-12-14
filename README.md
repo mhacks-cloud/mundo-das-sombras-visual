@@ -11,6 +11,12 @@ para a sala cooperativa.
 | **Quadro de caçadas: detalhe com drops** | **Combate no Bosque do Breu** |
 | ![Mina das Cinzas: criaturas, recompensas garantidas e saque com chance](docs/03-detalhe-da-caca-com-drops.jpg) | ![Lança de Gelo mirando a Aranha-Mãe](docs/04-combate-bosque-do-breu.jpg) |
 
+Primeiro acesso, no celular:
+
+| Criar personagem | A Lia recebe o herói | Dica da primeira caça |
+| --- | --- | --- |
+| ![Conta vazia abre a criação: nome, classe com sprite e aparência](docs/05-criar-personagem.jpg) | ![Praça da vila com a Lia, objetivo e seta dourada no portão](docs/06-lia-recebe-o-heroi.jpg) | ![Dica do mago fora do tabuleiro, sem cobrir alvos nem o Conjurar](docs/07-dica-da-primeira-caca.jpg) |
+
 Este projeto é separado do bot de WhatsApp. O repositório
 [mhacks-cloud/mundo-das-sombras](https://github.com/mhacks-cloud/mundo-das-sombras) serviu só de referência
 para nomes de classes, magias, itens e progressão. Mapas, interface, nomes de lugares e personagens da vila,
@@ -28,7 +34,7 @@ npm run dev          # http://localhost:5180  (servidor + Vite com recarga autom
 
 | comando | o que faz |
 | --- | --- |
-| `npm test` | testes do motor: vila, caçadas, recompensa única, dois heróis, regiões, save antigo, patrulha e cooperativo |
+| `npm test` | testes do motor: primeiro acesso e tutorial, vila, caçadas, recompensa única, dois heróis, regiões, save antigo, patrulha e cooperativo |
 | `npm run build && npm start` | build de produção servido pelo mesmo servidor (porta 5180, ou `PORT`) |
 | `npm run build:offline` | prévia estática em `dist-offline/` (solo + patrulha, save no navegador) |
 | `npm run build:artifact` | igual à offline, mas carrega o PixiJS do jsDelivr (usada para publicar a prévia) |
@@ -45,9 +51,30 @@ dela mantém nível, ouro, itens e regiões. Quem já tinha vencido a Cripta enc
 
 ## Como se joga
 
+**Primeiro acesso.** Uma conta vazia abre direto em **Criar personagem**: nome, classe (com o sprite e
+como ela luta) e aparência. **Começar aventura** cria o herói e o coloca na praça, ao lado da Lia. Daí o
+início segue em passos, uma dica por vez numa faixa entre o tabuleiro e a ficha, que nunca cobre alvos
+nem o botão de ação:
+
+1. **Portão.** A Lia cumprimenta o herói pelo nome e o objetivo é ir até o portão de caçadas, marcado por
+   uma seta dourada. Andar até lá ou tocar em **Caçadas** conta igual.
+2. **Primeira caça.** O quadro abre na Cripta do Sino em destaque: esqueletos, nível recomendado e o que a
+   primeira vitória rende. A luta é manual, com a Lia, e a dica depende da classe e da posição (para o
+   mago: tocar no esqueleto e depois em Conjurar). Ela some quando o herói age. Se perder, **Tentar
+   novamente** traz esqueletos mais fracos.
+3. **Volta e Odete.** A vitória mostra o ouro, a XP e os itens recebidos, e oferece **Voltar à vila**; a
+   patrulha fica liberada para depois. Na vila, a Lia apresenta a banca de toldo listrado, e a banca e a
+   Odete ficam marcadas. A banca abre em Comprar e Vender com a Poção de Vida em destaque. A visita conclui
+   o tutorial; comprar ou vender é opcional.
+
+A etapa fica salva na ficha de cada herói (coluna `tutorial`, só avança). Fechar o jogo no meio da luta ou
+entre a vitória e a Odete retoma no ponto certo. **Pular tutorial** encerra tudo de uma vez. Heróis que já
+existiam, como o Zarathos, entram como antes, com o progresso e a patrulha que já tinham.
+
 **Seus personagens.** Cada conta tem até 6 heróis, cada um com mochila, ouro, equipamento, regiões e
 caçadas próprios. O card mostra retrato, nome, classe e nível. Com um herói escolhido, **Entrar no mundo**
-leva à vila, ou **Retomar batalha** se ele tiver uma luta ou patrulha em andamento. **Criar personagem** só
+leva à vila, **Retomar batalha** volta a uma luta ou patrulha em andamento e **Retomar aventura** continua
+o tutorial de um herói novo. **Criar personagem** só
 oferece classes com combate pronto (por enquanto, o Mago, em três paletas).
 
 **Vila do Sino.** Mesmo ângulo isométrico da cripta, sem turnos. Ande com WASD, setas, clique ou toque.
@@ -56,6 +83,7 @@ poço, sino e cercas bloqueiam o caminho.
 - **Odete, a mercadora:** Comprar e Vender, com preço, quantidade e saldo depois da troca. Peças equipadas
   não aparecem para venda.
 - **Vesna, a batedora**, ou o **portão**: abre o quadro de caçadas.
+- **Lia**, na praça: lembra o próximo passo do tutorial.
 - **Retrato:** ficha com vida, mana, XP, ouro, atributos, magias e os 4 espaços (arma, armadura, botas,
   acessório). Na mochila, tocar num equipamento mostra a diferença exata de cada atributo. Equipar devolve a
   peça antiga à mochila. No computador, ficha, banca e caçadas abrem num painel lateral, e o herói continua

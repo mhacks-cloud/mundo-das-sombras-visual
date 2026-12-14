@@ -143,6 +143,9 @@ export class Scene {
   hl = new Container()
   danger = new Container()
   marks = new Container()
+  beacon = new Container()
+  beaconMarker: Sprite | null = null
+  beaconY = 0
   units = new Container()
   fx = new Container()
   meta: Record<string, Meta> = {}
@@ -179,7 +182,7 @@ export class Scene {
       this.images[name] = t.source.resource as HTMLImageElement
     }))
     this.app.stage.addChild(this.root)
-    this.root.addChild(this.floor, this.danger, this.hl, this.marks, this.units, this.fx)
+    this.root.addChild(this.floor, this.danger, this.beacon, this.hl, this.marks, this.units, this.fx)
     this.units.sortableChildren = true
     this.setMap('cripta')
     this.app.renderer.on('resize', () => this.layout())
@@ -195,6 +198,8 @@ export class Scene {
       for (const v of this.views.values()) v.tick(now)
       for (const a of this.actors) a.tick(now)
       for (const g of this.glows) g.alpha = 0.75 + Math.sin(now / 90 + g.x) * 0.12 + Math.sin(now / 37 + g.y) * 0.08
+      this.beacon.alpha = 0.75 + Math.sin(now / 220) * 0.25
+      if (this.beaconMarker) this.beaconMarker.y = this.beaconY + Math.round(Math.sin(now / 240) * 3)
       if (this.bell) this.bell.rotation = Math.sin(now / 900) * 0.025 + this.bellSwing * Math.sin(now / 160)
       this.bellSwing *= 0.985
       acc += t.deltaMS
@@ -245,6 +250,7 @@ export class Scene {
   setMap(id: MapId) {
     if (this.mapId === id) return
     this.mapId = id
+    this.setBeacon([])
     for (const c of [this.floor, this.danger, this.hl, this.marks, this.fx]) c.removeChildren().forEach((x) => x.destroy({ children: true }))
     for (const p of this.props) p.destroy({ children: true })
     this.props = []
@@ -455,6 +461,29 @@ export class Scene {
   }
 
   // ------------------------------------------------------------ vila
+  // destaque do tutorial: casas pulsando no chão e, opcionalmente, uma seta flutuando sobre um ponto
+  setBeacon(cells: XY[], marker?: XY) {
+    this.beacon.removeChildren().forEach((c) => c.destroy())
+    if (this.beaconMarker) { this.beaconMarker.destroy(); this.beaconMarker = null }
+    for (const [x, y] of cells) {
+      const t = this.g.top(x, y)
+      const sp = this.sprite('hl', this.meta.hl.names!.indexOf('ping'))
+      sp.position.set(t.x, t.y)
+      sp.tint = 0xffd36a
+      this.beacon.addChild(sp)
+    }
+    if (marker) {
+      const c = this.g.center(marker[0], marker[1])
+      const m = this.sprite('marker')
+      this.beaconY = c.y - 30
+      m.scale.set(2)
+      m.tint = 0xffd36a
+      m.position.set(c.x, this.beaconY)
+      m.zIndex = 9999999
+      this.units.addChild(m)
+      this.beaconMarker = m
+    }
+  }
   actor(sheet: string, x: number, y: number, opts: { base?: boolean; marker?: boolean; facing?: 1 | -1 } = {}) {
     const a = new Actor(this, sheet, !!opts.base, !!opts.marker)
     a.at(x, y)

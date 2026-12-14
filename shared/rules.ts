@@ -426,7 +426,7 @@ export function formation(kind: 'intro' | 'patrulha', rand: () => number, count 
   return used
 }
 
-export interface EncounterOpts { first: boolean; level: number; sino?: string }
+export interface EncounterOpts { first: boolean; level: number; sino?: string; easy?: boolean }
 
 // monta os inimigos de uma caça. Usa as mesmas criaturas que o quadro de caças lista para a região.
 export function encounterFor(region: RegionId, rand: () => number, o: EncounterOpts): { kind: Battle['encounter']; enemies: Unit[] } {
@@ -444,7 +444,9 @@ export function encounterFor(region: RegionId, rand: () => number, o: EncounterO
     const kind = o.first ? 'intro' : 'patrulha'
     const count = o.first ? 2 : o.sino === 'tocar' ? 3 : 2 + (rand() < 0.35 ? 1 : 0)
     // heróis recém-criados (abaixo do nível 10) enfrentam esqueletos rachados, mais fracos
-    const scale = o.level < 10 ? Math.min(1, Math.max(0.4, (o.level + 4) / 14)) : 1
+    const base = o.level < 10 ? Math.min(1, Math.max(0.4, (o.level + 4) / 14)) : 1
+    // nova tentativa depois de perder a primeira caça do tutorial: esqueletos ainda mais rachados
+    const scale = o.easy ? base * 0.7 : base
     return { kind, enemies: formation(kind, rand, count).map(([x, y], i) => enemyUnit('e' + (i + 1), ENEMIES.esqueleto, x, y, scale)) }
   }
   if (region === 'bosque') {

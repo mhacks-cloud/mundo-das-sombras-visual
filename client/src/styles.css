@@ -317,3 +317,25 @@ body.side-open #app { margin-left: max(0px, calc((100vw - min(440px, 42vw) - 640
 .kicker > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .kicker .pill { flex: none; }
 @media (max-width: 440px) { .kicker:has(.pill:not([hidden]) ~ .pill:not([hidden])) > span { display: none; } .kicker .rule { min-width: 0; } }
+
+/* ------------------------------------------------ tutorial: dica única, fora do tabuleiro */
+.coach { display: flex; align-items: center; gap: 10px; background: linear-gradient(180deg, #2c1f45, #221838); border: 1px solid #8b62d6; border-radius: 12px; padding: 7px 8px 7px 6px; box-shadow: 0 0 0 1px #1a1128, 0 0 14px #8b62d633; }
+.coach-art { width: 40px; height: 40px; flex: none; display: grid; place-items: center; overflow: hidden; border-radius: 9px; background: #1a1128; }
+.coach-art canvas { image-rendering: pixelated; }
+.coach-txt { flex: 1; min-width: 0; }
+.coach-txt small { display: block; color: var(--gold); font-size: 12px; font-weight: 900; letter-spacing: .04em; text-transform: uppercase; }
+.coach-txt p { margin: 1px 0 0; font-size: 14.5px; font-weight: 700; line-height: 1.3; }
+.coach-skip { flex: none; align-self: stretch; background: none; border: 1px solid var(--line2); border-radius: 9px; color: var(--muted); font-size: 12px; font-weight: 800; padding: 4px 8px; max-width: 72px; line-height: 1.15; }
+.pulse { animation: tut-pulse 1.4s ease-in-out infinite; }
+@keyframes tut-pulse { 0%, 100% { box-shadow: 0 0 0 0 #e0a83e00; } 50% { box-shadow: 0 0 0 3px #e0a83ecc, 0 0 16px #e0a83e88; } }
+.vbtn.pulse { border-color: var(--gold); }
+.row.region.pulse { border-color: var(--gold); }
+.coachbox { display: flex; gap: 10px; align-items: center; background: #2a1f3f; border: 1px solid var(--gold); border-radius: 12px; padding: 8px 10px; margin: 8px 0; }
+.coachbox p { margin: 0; font-size: 14.5px; }
+.coachbox span[data-sprite] { flex: none; }
+.row.shop.pick { border-color: var(--gold); box-shadow: 0 0 0 2px #e0a83e66; }
+.row.shop.pick .btn { animation: tut-pulse 1.4s ease-in-out infinite; }
+.row.class-pick { align-items: center; }
+.class-art { width: 64px; height: 64px; flex: none; display: grid; place-items: center; background: #1a1128; border-radius: 10px; overflow: hidden; }
+.sel-wrap.first .sel-body { grid-template-columns: minmax(0, 1fr); max-width: 560px; margin: 0 auto; }
+.sel-wrap.first .pv.create p:first-of-type { color: var(--muted); }

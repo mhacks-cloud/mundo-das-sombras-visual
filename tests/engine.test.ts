@@ -39,6 +39,11 @@ function client(hub: Hub): Client {
 function enter(hub: Hub, token?: string, pick = 0, room?: string) {
   const c = client(hub)
   hub.handle(c, { t: 'hello', token })
+  // conta vazia: os testes antigos partem de um herói que já existia (o Zarathos de demonstração, tutorial concluído)
+  if (!c.heroes.length) {
+    ;(hub as any).store.createHero(c.accountId, demoCharacter())
+    hub.handle(c, { t: 'hello', token: c.token })
+  }
   hub.handle(c, { t: 'select', hero: c.heroes[pick].id, room })
   return c
 }
@@ -171,9 +176,11 @@ test('herói existente, vila, Cripta, recompensa única, grimório, patrulha e c
   hub.handle(a2, { t: 'coop', cmd: 'create', region: 'cripta' })
   const code = a2.room!.code!
   assert.match(code, /^[A-Z0-9]{6}$/)
+  // convidado de conta nova: cria o herói pelo convite e já cai na sala
   const g = client(hub)
   hub.handle(g, { t: 'hello', room: code })
-  hub.handle(g, { t: 'select', hero: g.heroes[0].id })
+  assert.equal(g.heroes.length, 0)
+  hub.handle(g, { t: 'create', name: 'Brisa', classe: 'mago', look: 'azul' })
   assert.equal(g.room!.id, a2.room!.id)
   assert.ok(g.room!.battle.units.some((u) => u.owner === g.pid), 'convidado ocupa a vaga da Lia')
   assert.ok(!g.room!.battle.units.some((u) => u.id === 'lia'))
@@ -357,7 +364,7 @@ test('Ruínas: pilares bloqueiam a linha de visão; sentinela protege o arqueiro
   assert.equal(e2.mana, undefined)
 })
 
-test('save antigo: o Zarathos de antes aparece na lista com nível, itens e o Bosque revelado', () => {
+test('save antigo: o Zarathos de antes aparece na lista com nível, itens e o Bosque revelado', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'mds-'))
   const file = join(dir, 'antigo.sqlite')
   // esquema da versão anterior (sem contas, sem aparência, só arma e armadura)
@@ -392,8 +399,22 @@ test('save antigo: o Zarathos de antes aparece na lista com nível, itens e o Bo
   assert.equal(a.char!.inventory.costela_antiga, 3)
   assert.deepEqual(a.char!.prepared, ['tempestade', 'lanca_gelo'])
   assert.ok(a.char!.regions.includes('bosque'), 'vitória da versão anterior revela o Bosque')
+  assert.equal(a.char!.tutorial ?? null, null, 'save antigo não passa pelo tutorial')
+  assert.equal(a.village.at, 'spawn', 'entra direto na vila')
+  assert.ok(a.char!.regions.includes('cripta_patrulha'), 'mantém a patrulha da Cripta')
   hub.handle(a, { t: 'hunt', region: 'bosque' })
   assert.equal(a.room!.battle.map, 'bosque')
+  hub.handle(a, { t: 'patrol', cmd: 'start' })
+  assert.equal(a.room!.patrol.on, false, 'Bosque ainda não vencido: sem patrulha')
+  a.errors.length = 0
+  hub.handle(a, { t: 'retreat' })
+  hub.handle(a, { t: 'leave' })
+  hub.handle(a, { t: 'hunt', region: 'cripta' })
+  hub.handle(a, { t: 'patrol', cmd: 'start' })
+  assert.equal(a.room!.patrol.on, true, 'patrulha da Cripta continua liberada')
+  hub.handle(a, { t: 'patrol', cmd: 'stopAfter' })
+  await until(() => !!a.village, 8000)
+  assert.deepEqual(a.errors, [])
 })
 
 test('cooperativo: quem recarrega a página não perde a vez; ausente de verdade é coberto pela IA', async () => {
@@ -420,4 +441,88 @@ test('cooperativo: quem recarrega a página não perde a vez; ausente de verdade
   await until(() => current(g.room!.battle)?.owner !== a.pid, 2000)
   assert.ok(g.room!.chat.some((m) => m.who === 'Sala' && m.text.includes('ausente')))
   hub.disconnect(g)
+})
+
+test('primeiro acesso: criar herói → vila com a Lia → portão → primeira caça → Odete, salvo por herói', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mds-'))
+  const file = join(dir, 'novo.sqlite')
+  let hub = new Hub(openStore(file), { coop: false, delay: () => 1, rand: seeded(11) })
+  const a = client(hub)
+  hub.handle(a, { t: 'hello' })
+  assert.equal(a.heroes.length, 0, 'conta vazia não ganha herói de demonstração')
+  hub.handle(a, { t: 'create', name: 'Nara', classe: 'mago', look: 'verde' })
+  assert.equal(a.heroes.length, 1)
+  assert.ok(a.pid, '“Começar aventura” já seleciona o herói')
+  assert.equal(a.village.at, 'spawn', 'herói novo nasce na praça')
+  assert.equal(a.char!.tutorial, 'portao')
+  assert.equal(a.heroes[0].tutorial, 'portao')
+
+  // passos só andam para a frente
+  hub.handle(a, { t: 'tutorial', step: 'fim' })
+  assert.equal(a.char!.tutorial, 'portao', 'não pula a caça pela mensagem de fim')
+  hub.handle(a, { t: 'tutorial', step: 'caca' })
+  assert.equal(a.char!.tutorial, 'caca')
+
+  // primeira caça: Cripta, manual, com a Lia; recarregar no meio retoma a luta
+  hub.handle(a, { t: 'hunt', region: 'cripta' })
+  assert.equal(a.room!.patrol.on, false)
+  assert.ok(a.room!.battle.units.some((u) => u.id === 'lia'))
+  const token = a.token!
+  const b1 = client(hub)
+  hub.handle(b1, { t: 'hello', token })
+  assert.ok(b1.heroes[0].battle, 'lista mostra a batalha em andamento para retomar')
+  hub.handle(b1, { t: 'select', hero: b1.heroes[0].id })
+  assert.equal(b1.room!.battle.status, 'active', 'retoma a luta do tutorial')
+
+  // derrota: “Tentar novamente” vem com esqueletos mais fracos
+  const hp0 = b1.room!.battle.units.filter((u) => u.team === 'enemy').reduce((n, u) => n + u.hpMax, 0)
+  hub.handle(b1, { t: 'retreat' })
+  await until(() => !!b1.room!.result)
+  hub.handle(b1, { t: 'next' })
+  const hp1 = b1.room!.battle.units.filter((u) => u.team === 'enemy').reduce((n, u) => n + u.hpMax, 0)
+  assert.ok(hp1 < hp0, `nova tentativa mais fácil (${hp1} < ${hp0})`)
+  assert.equal(b1.char!.tutorial, 'caca')
+
+  await playManual(hub, b1)
+  assert.equal(b1.room!.battle.status, 'victory', 'herói nível 1 vence a primeira caça')
+  const res = b1.room!.result!
+  assert.equal(res.story, false, 'sem escolha do sino no meio do tutorial')
+  const rw = res.rewards[b1.pid!]
+  assert.ok(rw.first && rw.gold > 0 && rw.xp > 0, 'mostra ouro e XP ganhos')
+  assert.equal(b1.char!.tutorial, 'odete')
+  const gold = b1.char!.gold
+  assert.ok(rw.gold >= 20, `o ouro da primeira caça compra uma poção (${rw.gold})`)
+
+  // fecha o jogo antes de visitar a Odete: ao voltar, entra na vila com a Odete como próximo passo
+  hub = new Hub(openStore(file), { coop: false, delay: () => 1, rand: seeded(11) })
+  const c2 = enter(hub, token)
+  assert.equal(c2.village.at, 'spawn')
+  assert.equal(c2.char!.tutorial, 'odete')
+  assert.equal(c2.char!.gold, gold, 'nada concedido de novo')
+  assert.ok(c2.char!.regions.includes('cripta_patrulha'), 'patrulha liberada para depois')
+
+  // repetir a Cripta não paga a primeira vitória outra vez
+  hub.handle(c2, { t: 'hunt', region: 'cripta' })
+  await playManual(hub, c2)
+  assert.equal(c2.room!.result!.rewards[c2.pid!].first, false, 'recompensa da primeira vitória só uma vez')
+  hub.handle(c2, { t: 'leave' })
+
+  hub.handle(c2, { t: 'buy', item: 'pocao_vida', qty: 1 })
+  hub.handle(c2, { t: 'tutorial', step: 'fim' })
+  assert.equal(c2.char!.tutorial ?? null, null, 'visita à banca conclui o tutorial')
+  assert.deepEqual(c2.errors, [])
+})
+
+test('pular tutorial e herói antigo da mesma conta continua igual', () => {
+  const hub = new Hub(openStore(':memory:'), { coop: false, delay: () => 1, rand: seeded(5) })
+  const a = enter(hub) // Zarathos de demonstração: tutorial concluído
+  assert.equal(a.char!.tutorial ?? null, null)
+  hub.handle(a, { t: 'create', name: 'Ivo', classe: 'mago', look: 'azul' })
+  assert.equal(a.char!.name, 'Ivo')
+  assert.equal(a.char!.tutorial, 'portao')
+  hub.handle(a, { t: 'tutorial', step: 'skip' })
+  assert.equal(a.char!.tutorial ?? null, null)
+  hub.handle(a, { t: 'select', hero: a.heroes.find((h) => h.name === 'Zarathos')!.id })
+  assert.equal(a.char!.name, 'Zarathos')
+  assert.equal(a.char!.tutorial ?? null, null)
 })

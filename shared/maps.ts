@@ -194,11 +194,13 @@ export function lineCells(m: MapDef, x: number, y: number, dx: number, dy: numbe
 }
 
 // ------------------------------------------------------------ vila: NPCs e pontos de interesse
-export type NpcId = 'mercador' | 'batedora'
+export type NpcId = 'mercador' | 'batedora' | 'lia'
 export interface Npc { id: NpcId; name: string; sprite: string; x: number; y: number; facing: 1 | -1 }
 export const NPCS: Npc[] = [
   { id: 'mercador', name: 'Odete, a mercadora', sprite: 'merchant', x: 8, y: 2, facing: -1 },
   { id: 'batedora', name: 'Vesna, a batedora', sprite: 'scout', x: 5, y: 1, facing: -1 },
+  // Lia espera na praça, ao lado de onde o herói chega
+  { id: 'lia', name: 'Lia', sprite: 'warrior', x: 3, y: 4, facing: 1 },
 ]
 export const VILA_SPAWN: XY = [4, 4] // ao lado do sino da vila
 export const VILA_RETURN: XY = [6, 1] // logo depois do portão, a dois passos da banca
