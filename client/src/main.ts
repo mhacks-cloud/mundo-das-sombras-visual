@@ -20,6 +20,21 @@ import { MAPS, NPCS, SPOTS, GATE_CELLS, VILA_SPAWN, VILA_RETURN, standable, type
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const ASSET = import.meta.env.BASE_URL + 'assets/'
 // caminho de qualquer recurso pelo manifesto central (as pastas por categoria ficam só no manifesto)
+// tema de interface por imagem: só quando alguém com licença coloca as peças em assets/ui/tema (ver o README de lá)
+function loadUiTheme() {
+  fetch(ASSET + 'ui/tema/tema.json').then((r) => (r.ok ? r.json() : null)).then((t) => {
+    if (!t?.painel) return
+    const root = document.body.style
+    const set = (k: string, v: { arquivo: string; corte: number; borda: number }) => {
+      root.setProperty(`--tema-${k}`, `url("${ASSET}ui/tema/${v.arquivo}")`)
+      root.setProperty(`--tema-${k}-corte`, String(v.corte))
+      root.setProperty(`--tema-${k}-borda`, (v.borda * (t.escala ?? 2)) + 'px')
+    }
+    set('painel', t.painel)
+    if (t.botao) set('botao', t.botao)
+    document.body.classList.add('tema-imagem')
+  }).catch(() => {})
+}
 const art = (name: string) => ASSET + (scene.meta[name]?.file ?? name + '.png')
 const params = new URLSearchParams(location.search)
 const profile = params.get('perfil') ?? ''
@@ -82,6 +97,7 @@ let backlog = 0
 // ------------------------------------------------------------------ início
 async function main() {
   await scene.init($('board'))
+  loadUiTheme()
   scene.onTap = (c) => (st.mode === 'village' ? villageTap(c) : onTap(c))
   scene.onLongPress = (c) => { if (st.mode === 'battle' && st.room?.kind === 'coop') { send({ t: 'mark', x: c[0], y: c[1] }); toast('Casa marcada para o parceiro') } }
   scene.onEvent = onEvent

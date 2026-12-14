@@ -433,3 +433,7 @@ body.side-open #app { margin-left: max(0px, calc((100vw - min(440px, 42vw) - 640
   .actions .spell-name { font-size: 15px; }
   .actions .skills { flex: 1; }
 }
+
+/* tema de interface por imagem (opcional, ver assets/ui/tema/README.md): só liga se tema.json existir */
+body.tema-imagem .sheet, body.tema-imagem .card { border-style: solid; border-width: var(--tema-painel-borda); border-image: var(--tema-painel) var(--tema-painel-corte) fill / var(--tema-painel-borda) stretch; background: none; image-rendering: pixelated; }
+body.tema-imagem .btn { border-style: solid; border-width: var(--tema-botao-borda); border-image: var(--tema-botao) var(--tema-botao-corte) fill / var(--tema-botao-borda) stretch; background: none; image-rendering: pixelated; }

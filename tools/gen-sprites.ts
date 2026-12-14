@@ -180,6 +180,12 @@ if (existsSync(BAKED)) {
   const baked = JSON.parse(readFileSync(BAKED, 'utf8')) as Record<string, Entry>
   for (const [k, v] of Object.entries(baked)) manifest[k] = v
 }
+// ajustes finos feitos na ferramenta de sprites (client/sprites.html → "Copiar JSON")
+const TUNING = join(import.meta.dirname, '..', 'art', 'sprite-tuning.json')
+if (existsSync(TUNING)) {
+  const tune = JSON.parse(readFileSync(TUNING, 'utf8')) as Record<string, Partial<Entry>>
+  for (const [k, v] of Object.entries(tune)) if (manifest[k]) manifest[k] = { ...manifest[k], ...v }
+}
 for (const c of CATEGORIES) mkdirSync(join(OUT_DIR, c), { recursive: true })
 writeFileSync(join(OUT_DIR, 'manifest.json'), JSON.stringify({ version: 2, tile: { w: TW, h: TH }, categories: CATEGORIES, sprites: manifest }, null, 1))
 console.log(`${Object.keys(manifest).length} sprites gerados em ${OUT_DIR}`)

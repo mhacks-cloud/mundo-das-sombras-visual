@@ -263,6 +263,11 @@ export class Scene {
     const base = import.meta.env.BASE_URL + 'assets/'
     const manifest = await (await fetch(base + 'manifest.json')).json()
     this.meta = manifest.sprites
+    // ajustes feitos na ferramenta de sprites (client/sprites.html) valem na hora enquanto se desenvolve
+    if (import.meta.env.DEV) {
+      const tune = JSON.parse(localStorage.getItem('mds-sprite-tuning') ?? '{}') as Record<string, Partial<Meta>>
+      for (const [k, v] of Object.entries(tune)) if (this.meta[k]) this.meta[k] = { ...this.meta[k], ...v }
+    }
     await Promise.all(Object.entries(this.meta).map(async ([name, m]) => {
       const t = (await Assets.load(base + m.file)) as Texture
       t.source.scaleMode = 'nearest'
