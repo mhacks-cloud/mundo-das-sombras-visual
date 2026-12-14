@@ -6,3 +6,4 @@ data/
 .claude/
 dist-artifact
 .env.teste
+art/processed/

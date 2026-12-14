@@ -1,11 +1,26 @@
 {
+ "version": 2,
  "tile": {
   "w": 32,
   "h": 20
  },
+ "categories": [
+  "characters",
+  "monsters",
+  "bosses",
+  "tilesets",
+  "environment",
+  "effects",
+  "animations",
+  "icons",
+  "equipment",
+  "portraits",
+  "ui",
+  "audio"
+ ],
  "sprites": {
   "mage": {
-   "file": "mage.png",
+   "file": "characters/mage.png",
    "fw": 32,
    "fh": 44,
    "frames": 8,
@@ -20,10 +35,11 @@
     "atk1",
     "hurt",
     "down"
-   ]
+   ],
+   "category": "characters"
   },
   "mage_guest": {
-   "file": "mage_guest.png",
+   "file": "characters/mage_guest.png",
    "fw": 32,
    "fh": 44,
    "frames": 8,
@@ -38,10 +54,11 @@
     "atk1",
     "hurt",
     "down"
-   ]
+   ],
+   "category": "characters"
   },
   "warrior": {
-   "file": "warrior.png",
+   "file": "characters/warrior.png",
    "fw": 32,
    "fh": 44,
    "frames": 8,
@@ -56,10 +73,11 @@
     "atk1",
     "hurt",
     "down"
-   ]
+   ],
+   "category": "characters"
   },
   "skeleton": {
-   "file": "skeleton.png",
+   "file": "monsters/skeleton.png",
    "fw": 30,
    "fh": 38,
    "frames": 8,
@@ -74,124 +92,139 @@
     "atk1",
     "hurt",
     "down"
-   ]
+   ],
+   "category": "monsters"
   },
   "portrait": {
-   "file": "portrait.png",
+   "file": "portraits/portrait.png",
    "fw": 30,
    "fh": 30,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "portraits"
   },
   "floor": {
-   "file": "floor.png",
+   "file": "tilesets/floor.png",
    "fw": 32,
    "fh": 20,
    "frames": 8,
    "ax": 16,
-   "ay": 0
+   "ay": 0,
+   "category": "tilesets"
   },
   "slab_l": {
-   "file": "slab_l.png",
+   "file": "tilesets/slab_l.png",
    "fw": 16,
    "fh": 20,
    "frames": 4,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "tilesets"
   },
   "slab_r": {
-   "file": "slab_r.png",
+   "file": "tilesets/slab_r.png",
    "fw": 16,
    "fh": 20,
    "frames": 5,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "tilesets"
   },
   "water": {
-   "file": "water.png",
+   "file": "tilesets/water.png",
    "fw": 32,
    "fh": 20,
    "frames": 4,
    "ax": 16,
-   "ay": 0
+   "ay": 0,
+   "category": "tilesets"
   },
   "bridge": {
-   "file": "bridge.png",
+   "file": "environment/bridge.png",
    "fw": 40,
    "fh": 34,
    "frames": 1,
    "ax": 20,
-   "ay": 4
+   "ay": 4,
+   "category": "environment"
   },
   "walls": {
-   "file": "walls.png",
+   "file": "tilesets/walls.png",
    "fw": 256,
    "fh": 136,
    "frames": 1,
    "ax": 0,
    "ay": 0,
    "x": 0,
-   "y": 2
+   "y": 2,
+   "category": "tilesets"
   },
   "bell_frame": {
-   "file": "bell_frame.png",
+   "file": "environment/bell_frame.png",
    "fw": 42,
    "fh": 48,
    "frames": 1,
    "ax": 21,
-   "ay": 46
+   "ay": 46,
+   "category": "environment"
   },
   "bell": {
-   "file": "bell.png",
+   "file": "environment/bell.png",
    "fw": 18,
    "fh": 18,
    "frames": 1,
    "ax": 9,
-   "ay": 0
+   "ay": 0,
+   "category": "environment"
   },
   "sconce": {
-   "file": "sconce.png",
+   "file": "environment/sconce.png",
    "fw": 12,
    "fh": 14,
    "frames": 1,
    "ax": 6,
-   "ay": 13
+   "ay": 13,
+   "category": "environment"
   },
   "flame": {
-   "file": "flame.png",
+   "file": "effects/flame.png",
    "fw": 12,
    "fh": 16,
    "frames": 4,
    "ax": 6,
-   "ay": 13
+   "ay": 13,
+   "category": "effects"
   },
   "base_blue": {
-   "file": "base_blue.png",
+   "file": "ui/base_blue.png",
    "fw": 28,
    "fh": 12,
    "frames": 1,
    "ax": 14,
-   "ay": 6
+   "ay": 6,
+   "category": "ui"
   },
   "base_red": {
-   "file": "base_red.png",
+   "file": "ui/base_red.png",
    "fw": 28,
    "fh": 12,
    "frames": 1,
    "ax": 14,
-   "ay": 6
+   "ay": 6,
+   "category": "ui"
   },
   "base_gold": {
-   "file": "base_gold.png",
+   "file": "ui/base_gold.png",
    "fw": 28,
    "fh": 12,
    "frames": 1,
    "ax": 14,
-   "ay": 6
+   "ay": 6,
+   "category": "ui"
   },
   "hl": {
-   "file": "hl.png",
+   "file": "ui/hl.png",
    "fw": 32,
    "fh": 20,
    "frames": 8,
@@ -206,506 +239,569 @@
     "cursor",
     "reach",
     "ally"
-   ]
+   ],
+   "category": "ui"
   },
   "bolt": {
-   "file": "bolt.png",
+   "file": "effects/bolt.png",
    "fw": 20,
    "fh": 84,
    "frames": 3,
    "ax": 10,
-   "ay": 80
+   "ay": 80,
+   "category": "effects"
   },
   "spark": {
-   "file": "spark.png",
+   "file": "effects/spark.png",
    "fw": 28,
    "fh": 20,
    "frames": 4,
    "ax": 14,
-   "ay": 10
+   "ay": 10,
+   "category": "effects"
   },
   "slash": {
-   "file": "slash.png",
+   "file": "effects/slash.png",
    "fw": 24,
    "fh": 24,
    "frames": 3,
    "ax": 12,
-   "ay": 12
+   "ay": 12,
+   "category": "effects"
   },
   "dart": {
-   "file": "dart.png",
+   "file": "effects/dart.png",
    "fw": 10,
    "fh": 10,
    "frames": 1,
    "ax": 5,
-   "ay": 5
+   "ay": 5,
+   "category": "effects"
   },
   "ice_shard": {
-   "file": "ice_shard.png",
+   "file": "effects/ice_shard.png",
    "fw": 16,
    "fh": 7,
    "frames": 1,
    "ax": 8,
-   "ay": 3
+   "ay": 3,
+   "category": "effects"
   },
   "ice_block": {
-   "file": "ice_block.png",
+   "file": "effects/ice_block.png",
    "fw": 26,
    "fh": 34,
    "frames": 1,
    "ax": 13,
-   "ay": 32
+   "ay": 32,
+   "category": "effects"
   },
   "shield": {
-   "file": "shield.png",
+   "file": "effects/shield.png",
    "fw": 30,
    "fh": 40,
    "frames": 2,
    "ax": 15,
-   "ay": 38
+   "ay": 38,
+   "category": "effects"
   },
   "icon_tempestade": {
-   "file": "icon_tempestade.png",
+   "file": "icons/icon_tempestade.png",
    "fw": 24,
    "fh": 24,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "icons"
   },
   "icon_barreira": {
-   "file": "icon_barreira.png",
+   "file": "icons/icon_barreira.png",
    "fw": 24,
    "fh": 24,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "icons"
   },
   "icon_lanca_gelo": {
-   "file": "icon_lanca_gelo.png",
+   "file": "icons/icon_lanca_gelo.png",
    "fw": 24,
    "fh": 24,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "icons"
   },
   "icon_dardo": {
-   "file": "icon_dardo.png",
+   "file": "icons/icon_dardo.png",
    "fw": 24,
    "fh": 24,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "icons"
   },
   "item_cajado_aprendiz": {
-   "file": "item_cajado_aprendiz.png",
+   "file": "equipment/item_cajado_aprendiz.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_cajado_sino": {
-   "file": "item_cajado_sino.png",
+   "file": "equipment/item_cajado_sino.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_tunica_arcana": {
-   "file": "item_tunica_arcana.png",
+   "file": "equipment/item_tunica_arcana.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_manto_ossos": {
-   "file": "item_manto_ossos.png",
+   "file": "equipment/item_manto_ossos.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_costela_antiga": {
-   "file": "item_costela_antiga.png",
+   "file": "equipment/item_costela_antiga.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_cranio_runico": {
-   "file": "item_cranio_runico.png",
+   "file": "equipment/item_cranio_runico.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_ouro": {
-   "file": "item_ouro.png",
+   "file": "equipment/item_ouro.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_xp": {
-   "file": "item_xp.png",
+   "file": "equipment/item_xp.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_cajado_carvalho": {
-   "file": "item_cajado_carvalho.png",
+   "file": "equipment/item_cajado_carvalho.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_cajado_costela": {
-   "file": "item_cajado_costela.png",
+   "file": "equipment/item_cajado_costela.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_cajado_vigia": {
-   "file": "item_cajado_vigia.png",
+   "file": "equipment/item_cajado_vigia.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_espada_curta": {
-   "file": "item_espada_curta.png",
+   "file": "equipment/item_espada_curta.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_espada_longa": {
-   "file": "item_espada_longa.png",
+   "file": "equipment/item_espada_longa.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_espada_runica": {
-   "file": "item_espada_runica.png",
+   "file": "equipment/item_espada_runica.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_espada_sino": {
-   "file": "item_espada_sino.png",
+   "file": "equipment/item_espada_sino.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_espada_vigilia": {
-   "file": "item_espada_vigilia.png",
+   "file": "equipment/item_espada_vigilia.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_arco_curto": {
-   "file": "item_arco_curto.png",
+   "file": "equipment/item_arco_curto.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_arco_longo": {
-   "file": "item_arco_longo.png",
+   "file": "equipment/item_arco_longo.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_arco_seda": {
-   "file": "item_arco_seda.png",
+   "file": "equipment/item_arco_seda.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_arco_sino": {
-   "file": "item_arco_sino.png",
+   "file": "equipment/item_arco_sino.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_arco_vigilia": {
-   "file": "item_arco_vigilia.png",
+   "file": "equipment/item_arco_vigilia.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_maca_bento": {
-   "file": "item_maca_bento.png",
+   "file": "equipment/item_maca_bento.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_maca_ferro": {
-   "file": "item_maca_ferro.png",
+   "file": "equipment/item_maca_ferro.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_relicario_osso": {
-   "file": "item_relicario_osso.png",
+   "file": "equipment/item_relicario_osso.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_maca_sino": {
-   "file": "item_maca_sino.png",
+   "file": "equipment/item_maca_sino.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_maca_vigilia": {
-   "file": "item_maca_vigilia.png",
+   "file": "equipment/item_maca_vigilia.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_cota_malha": {
-   "file": "item_cota_malha.png",
+   "file": "equipment/item_cota_malha.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_gibao_couro": {
-   "file": "item_gibao_couro.png",
+   "file": "equipment/item_gibao_couro.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_veste_clerigo": {
-   "file": "item_veste_clerigo.png",
+   "file": "equipment/item_veste_clerigo.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_manto_viajante": {
-   "file": "item_manto_viajante.png",
+   "file": "equipment/item_manto_viajante.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_couraca_escoria": {
-   "file": "item_couraca_escoria.png",
+   "file": "equipment/item_couraca_escoria.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_botas_couro": {
-   "file": "item_botas_couro.png",
+   "file": "equipment/item_botas_couro.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_botas_batedor": {
-   "file": "item_botas_batedor.png",
+   "file": "equipment/item_botas_batedor.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_anel_cobre": {
-   "file": "item_anel_cobre.png",
+   "file": "equipment/item_anel_cobre.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_talisma_musgo": {
-   "file": "item_talisma_musgo.png",
+   "file": "equipment/item_talisma_musgo.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_amuleto_brasa": {
-   "file": "item_amuleto_brasa.png",
+   "file": "equipment/item_amuleto_brasa.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_anel_vigilia": {
-   "file": "item_anel_vigilia.png",
+   "file": "equipment/item_anel_vigilia.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_amuleto_tecelao": {
-   "file": "item_amuleto_tecelao.png",
+   "file": "equipment/item_amuleto_tecelao.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_broche_escolta": {
-   "file": "item_broche_escolta.png",
+   "file": "equipment/item_broche_escolta.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_badalo_partido": {
-   "file": "item_badalo_partido.png",
+   "file": "equipment/item_badalo_partido.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_insignia_fundicao": {
-   "file": "item_insignia_fundicao.png",
+   "file": "equipment/item_insignia_fundicao.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_pocao_vida": {
-   "file": "item_pocao_vida.png",
+   "file": "equipment/item_pocao_vida.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_pocao_mana": {
-   "file": "item_pocao_mana.png",
+   "file": "equipment/item_pocao_mana.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_pele_lobo": {
-   "file": "item_pele_lobo.png",
+   "file": "equipment/item_pele_lobo.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_seda_aranha": {
-   "file": "item_seda_aranha.png",
+   "file": "equipment/item_seda_aranha.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_asa_morcego": {
-   "file": "item_asa_morcego.png",
+   "file": "equipment/item_asa_morcego.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_fragmento_escoria": {
-   "file": "item_fragmento_escoria.png",
+   "file": "equipment/item_fragmento_escoria.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_cinza_espectral": {
-   "file": "item_cinza_espectral.png",
+   "file": "equipment/item_cinza_espectral.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_lasca_eclipse": {
-   "file": "item_lasca_eclipse.png",
+   "file": "equipment/item_lasca_eclipse.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_bronze_partido": {
-   "file": "item_bronze_partido.png",
+   "file": "equipment/item_bronze_partido.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "item_brasa_viva": {
-   "file": "item_brasa_viva.png",
+   "file": "equipment/item_brasa_viva.png",
    "fw": 16,
    "fh": 16,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "equipment"
   },
   "mage_verde": {
-   "file": "mage_verde.png",
+   "file": "characters/mage_verde.png",
    "fw": 32,
    "fh": 44,
    "frames": 8,
@@ -720,26 +816,29 @@
     "atk1",
     "hurt",
     "down"
-   ]
+   ],
+   "category": "characters"
   },
   "portrait_azul": {
-   "file": "portrait_azul.png",
+   "file": "portraits/portrait_azul.png",
    "fw": 30,
    "fh": 30,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "portraits"
   },
   "portrait_verde": {
-   "file": "portrait_verde.png",
+   "file": "portraits/portrait_verde.png",
    "fw": 30,
    "fh": 30,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "portraits"
   },
   "paladin": {
-   "file": "paladin.png",
+   "file": "characters/paladin.png",
    "fw": 32,
    "fh": 44,
    "frames": 8,
@@ -754,18 +853,20 @@
     "atk1",
     "hurt",
     "down"
-   ]
+   ],
+   "category": "characters"
   },
   "portrait_paladin": {
-   "file": "portrait_paladin.png",
+   "file": "portraits/portrait_paladin.png",
    "fw": 30,
    "fh": 30,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "portraits"
   },
   "paladin_azul": {
-   "file": "paladin_azul.png",
+   "file": "characters/paladin_azul.png",
    "fw": 32,
    "fh": 44,
    "frames": 8,
@@ -780,18 +881,20 @@
     "atk1",
     "hurt",
     "down"
-   ]
+   ],
+   "category": "characters"
   },
   "portrait_paladin_azul": {
-   "file": "portrait_paladin_azul.png",
+   "file": "portraits/portrait_paladin_azul.png",
    "fw": 30,
    "fh": 30,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "portraits"
   },
   "paladin_verde": {
-   "file": "paladin_verde.png",
+   "file": "characters/paladin_verde.png",
    "fw": 32,
    "fh": 44,
    "frames": 8,
@@ -806,18 +909,20 @@
     "atk1",
     "hurt",
     "down"
-   ]
+   ],
+   "category": "characters"
   },
   "portrait_paladin_verde": {
-   "file": "portrait_paladin_verde.png",
+   "file": "portraits/portrait_paladin_verde.png",
    "fw": 30,
    "fh": 30,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "portraits"
   },
   "ranger": {
-   "file": "ranger.png",
+   "file": "characters/ranger.png",
    "fw": 32,
    "fh": 44,
    "frames": 8,
@@ -832,18 +937,20 @@
     "atk1",
     "hurt",
     "down"
-   ]
+   ],
+   "category": "characters"
   },
   "portrait_ranger": {
-   "file": "portrait_ranger.png",
+   "file": "portraits/portrait_ranger.png",
    "fw": 30,
    "fh": 30,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "portraits"
   },
   "ranger_azul": {
-   "file": "ranger_azul.png",
+   "file": "characters/ranger_azul.png",
    "fw": 32,
    "fh": 44,
    "frames": 8,
@@ -858,18 +965,20 @@
     "atk1",
     "hurt",
     "down"
-   ]
+   ],
+   "category": "characters"
   },
   "portrait_ranger_azul": {
-   "file": "portrait_ranger_azul.png",
+   "file": "portraits/portrait_ranger_azul.png",
    "fw": 30,
    "fh": 30,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "portraits"
   },
   "ranger_verde": {
-   "file": "ranger_verde.png",
+   "file": "characters/ranger_verde.png",
    "fw": 32,
    "fh": 44,
    "frames": 8,
@@ -884,18 +993,20 @@
     "atk1",
     "hurt",
     "down"
-   ]
+   ],
+   "category": "characters"
   },
   "portrait_ranger_verde": {
-   "file": "portrait_ranger_verde.png",
+   "file": "portraits/portrait_ranger_verde.png",
    "fw": 30,
    "fh": 30,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "portraits"
   },
   "cleric": {
-   "file": "cleric.png",
+   "file": "characters/cleric.png",
    "fw": 32,
    "fh": 44,
    "frames": 8,
@@ -910,18 +1021,20 @@
     "atk1",
     "hurt",
     "down"
-   ]
+   ],
+   "category": "characters"
   },
   "portrait_cleric": {
-   "file": "portrait_cleric.png",
+   "file": "portraits/portrait_cleric.png",
    "fw": 30,
    "fh": 30,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "portraits"
   },
   "cleric_azul": {
-   "file": "cleric_azul.png",
+   "file": "characters/cleric_azul.png",
    "fw": 32,
    "fh": 44,
    "frames": 8,
@@ -936,18 +1049,20 @@
     "atk1",
     "hurt",
     "down"
-   ]
+   ],
+   "category": "characters"
   },
   "portrait_cleric_azul": {
-   "file": "portrait_cleric_azul.png",
+   "file": "portraits/portrait_cleric_azul.png",
    "fw": 30,
    "fh": 30,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "portraits"
   },
   "cleric_verde": {
-   "file": "cleric_verde.png",
+   "file": "characters/cleric_verde.png",
    "fw": 32,
    "fh": 44,
    "frames": 8,
@@ -962,98 +1077,110 @@
     "atk1",
     "hurt",
     "down"
-   ]
+   ],
+   "category": "characters"
   },
   "portrait_cleric_verde": {
-   "file": "portrait_cleric_verde.png",
+   "file": "portraits/portrait_cleric_verde.png",
    "fw": 30,
    "fh": 30,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "portraits"
   },
   "icon_espadada": {
-   "file": "icon_espadada.png",
+   "file": "icons/icon_espadada.png",
    "fw": 24,
    "fh": 24,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "icons"
   },
   "icon_erguer_escudo": {
-   "file": "icon_erguer_escudo.png",
+   "file": "icons/icon_erguer_escudo.png",
    "fw": 24,
    "fh": 24,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "icons"
   },
   "icon_provocar": {
-   "file": "icon_provocar.png",
+   "file": "icons/icon_provocar.png",
    "fw": 24,
    "fh": 24,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "icons"
   },
   "icon_disparo": {
-   "file": "icon_disparo.png",
+   "file": "icons/icon_disparo.png",
    "fw": 24,
    "fh": 24,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "icons"
   },
   "icon_tiro_perfurante": {
-   "file": "icon_tiro_perfurante.png",
+   "file": "icons/icon_tiro_perfurante.png",
    "fw": 24,
    "fh": 24,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "icons"
   },
   "icon_passo_agil": {
-   "file": "icon_passo_agil.png",
+   "file": "icons/icon_passo_agil.png",
    "fw": 24,
    "fh": 24,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "icons"
   },
   "icon_luz": {
-   "file": "icon_luz.png",
+   "file": "icons/icon_luz.png",
    "fw": 24,
    "fh": 24,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "icons"
   },
   "icon_cura": {
-   "file": "icon_cura.png",
+   "file": "icons/icon_cura.png",
    "fw": 24,
    "fh": 24,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "icons"
   },
   "icon_selo": {
-   "file": "icon_selo.png",
+   "file": "icons/icon_selo.png",
    "fw": 24,
    "fh": 24,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "icons"
   },
   "icon_alavanca": {
-   "file": "icon_alavanca.png",
+   "file": "icons/icon_alavanca.png",
    "fw": 24,
    "fh": 24,
    "frames": 1,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "icons"
   },
   "wolf": {
-   "file": "wolf.png",
+   "file": "monsters/wolf.png",
    "fw": 34,
    "fh": 26,
    "frames": 8,
@@ -1068,10 +1195,11 @@
     "atk1",
     "hurt",
     "down"
-   ]
+   ],
+   "category": "monsters"
   },
   "spider": {
-   "file": "spider.png",
+   "file": "monsters/spider.png",
    "fw": 30,
    "fh": 22,
    "frames": 8,
@@ -1086,10 +1214,11 @@
     "atk1",
     "hurt",
     "down"
-   ]
+   ],
+   "category": "monsters"
   },
   "spider_mother": {
-   "file": "spider_mother.png",
+   "file": "bosses/spider_mother.png",
    "fw": 42,
    "fh": 32,
    "frames": 8,
@@ -1104,10 +1233,11 @@
     "atk1",
     "hurt",
     "down"
-   ]
+   ],
+   "category": "bosses"
   },
   "bat": {
-   "file": "bat.png",
+   "file": "monsters/bat.png",
    "fw": 28,
    "fh": 30,
    "frames": 8,
@@ -1122,10 +1252,11 @@
     "atk1",
     "hurt",
     "down"
-   ]
+   ],
+   "category": "monsters"
   },
   "golem": {
-   "file": "golem.png",
+   "file": "bosses/golem.png",
    "fw": 38,
    "fh": 46,
    "frames": 8,
@@ -1140,10 +1271,11 @@
     "atk1",
     "hurt",
     "down"
-   ]
+   ],
+   "category": "bosses"
   },
   "sentinel": {
-   "file": "sentinel.png",
+   "file": "monsters/sentinel.png",
    "fw": 30,
    "fh": 42,
    "frames": 8,
@@ -1158,10 +1290,11 @@
     "atk1",
     "hurt",
     "down"
-   ]
+   ],
+   "category": "monsters"
   },
   "archer": {
-   "file": "archer.png",
+   "file": "monsters/archer.png",
    "fw": 30,
    "fh": 40,
    "frames": 8,
@@ -1176,10 +1309,11 @@
     "atk1",
     "hurt",
     "down"
-   ]
+   ],
+   "category": "monsters"
   },
   "warden": {
-   "file": "warden.png",
+   "file": "bosses/warden.png",
    "fw": 34,
    "fh": 48,
    "frames": 8,
@@ -1194,10 +1328,11 @@
     "atk1",
     "hurt",
     "down"
-   ]
+   ],
+   "category": "bosses"
   },
   "merchant": {
-   "file": "merchant.png",
+   "file": "characters/merchant.png",
    "fw": 32,
    "fh": 44,
    "frames": 2,
@@ -1206,10 +1341,11 @@
    "names": [
     "idle0",
     "idle1"
-   ]
+   ],
+   "category": "characters"
   },
   "scout": {
-   "file": "scout.png",
+   "file": "characters/scout.png",
    "fw": 32,
    "fh": 44,
    "frames": 2,
@@ -1218,10 +1354,11 @@
    "names": [
     "idle0",
     "idle1"
-   ]
+   ],
+   "category": "characters"
   },
   "smith": {
-   "file": "smith.png",
+   "file": "characters/smith.png",
    "fw": 32,
    "fh": 44,
    "frames": 2,
@@ -1230,10 +1367,11 @@
    "names": [
     "idle0",
     "idle1"
-   ]
+   ],
+   "category": "characters"
   },
   "slag": {
-   "file": "slag.png",
+   "file": "monsters/slag.png",
    "fw": 32,
    "fh": 36,
    "frames": 8,
@@ -1248,10 +1386,11 @@
     "atk1",
     "hurt",
     "down"
-   ]
+   ],
+   "category": "monsters"
   },
   "spark_imp": {
-   "file": "spark_imp.png",
+   "file": "monsters/spark_imp.png",
    "fw": 28,
    "fh": 34,
    "frames": 8,
@@ -1266,10 +1405,11 @@
     "atk1",
     "hurt",
     "down"
-   ]
+   ],
+   "category": "monsters"
   },
   "bell_golem": {
-   "file": "bell_golem.png",
+   "file": "bosses/bell_golem.png",
    "fw": 44,
    "fh": 52,
    "frames": 8,
@@ -1284,441 +1424,4718 @@
     "atk1",
     "hurt",
     "down"
-   ]
+   ],
+   "category": "bosses"
   },
   "floor_fundicao": {
-   "file": "floor_fundicao.png",
+   "file": "tilesets/floor_fundicao.png",
    "fw": 32,
    "fh": 20,
    "frames": 6,
    "ax": 16,
-   "ay": 0
+   "ay": 0,
+   "category": "tilesets"
   },
   "forge_plate": {
-   "file": "forge_plate.png",
+   "file": "tilesets/forge_plate.png",
    "fw": 32,
    "fh": 20,
    "frames": 1,
    "ax": 16,
-   "ay": 0
+   "ay": 0,
+   "category": "tilesets"
   },
   "forge_warn": {
-   "file": "forge_warn.png",
+   "file": "tilesets/forge_warn.png",
    "fw": 32,
    "fh": 20,
    "frames": 2,
    "ax": 16,
-   "ay": 0
+   "ay": 0,
+   "category": "tilesets"
   },
   "forge_safe": {
-   "file": "forge_safe.png",
+   "file": "tilesets/forge_safe.png",
    "fw": 32,
    "fh": 20,
    "frames": 1,
    "ax": 16,
-   "ay": 0
+   "ay": 0,
+   "category": "tilesets"
   },
   "forge_fire": {
-   "file": "forge_fire.png",
+   "file": "effects/forge_fire.png",
    "fw": 32,
    "fh": 34,
    "frames": 3,
    "ax": 16,
-   "ay": 26
+   "ay": 26,
+   "category": "effects"
   },
   "lever": {
-   "file": "lever.png",
+   "file": "environment/lever.png",
    "fw": 24,
    "fh": 34,
    "frames": 2,
    "ax": 12,
-   "ay": 26
+   "ay": 26,
+   "category": "environment"
   },
   "furnace": {
-   "file": "furnace.png",
+   "file": "environment/furnace.png",
    "fw": 34,
    "fh": 50,
    "frames": 1,
    "ax": 17,
-   "ay": 40
+   "ay": 40,
+   "category": "environment"
   },
   "seal": {
-   "file": "seal.png",
+   "file": "tilesets/seal.png",
    "fw": 32,
    "fh": 20,
    "frames": 1,
    "ax": 16,
-   "ay": 0
+   "ay": 0,
+   "category": "tilesets"
   },
   "taunt": {
-   "file": "taunt.png",
+   "file": "effects/taunt.png",
    "fw": 12,
    "fh": 14,
    "frames": 1,
    "ax": 6,
-   "ay": 14
+   "ay": 14,
+   "category": "effects"
   },
   "floor_bosque": {
-   "file": "floor_bosque.png",
+   "file": "tilesets/floor_bosque.png",
    "fw": 32,
    "fh": 20,
    "frames": 6,
    "ax": 16,
-   "ay": 0
+   "ay": 0,
+   "category": "tilesets"
   },
   "floor_mina": {
-   "file": "floor_mina.png",
+   "file": "tilesets/floor_mina.png",
    "fw": 32,
    "fh": 20,
    "frames": 6,
    "ax": 16,
-   "ay": 0
+   "ay": 0,
+   "category": "tilesets"
   },
   "floor_ruinas": {
-   "file": "floor_ruinas.png",
+   "file": "tilesets/floor_ruinas.png",
    "fw": 32,
    "fh": 20,
    "frames": 6,
    "ax": 16,
-   "ay": 0
+   "ay": 0,
+   "category": "tilesets"
   },
   "floor_vila": {
-   "file": "floor_vila.png",
+   "file": "tilesets/floor_vila.png",
    "fw": 32,
    "fh": 20,
    "frames": 6,
    "ax": 16,
-   "ay": 0
+   "ay": 0,
+   "category": "tilesets"
   },
   "grass_vila": {
-   "file": "grass_vila.png",
+   "file": "tilesets/grass_vila.png",
    "fw": 32,
    "fh": 20,
    "frames": 6,
    "ax": 16,
-   "ay": 0
+   "ay": 0,
+   "category": "tilesets"
   },
   "trail_vila": {
-   "file": "trail_vila.png",
+   "file": "tilesets/trail_vila.png",
    "fw": 32,
    "fh": 20,
    "frames": 4,
    "ax": 16,
-   "ay": 0
+   "ay": 0,
+   "category": "tilesets"
   },
   "rail": {
-   "file": "rail.png",
+   "file": "tilesets/rail.png",
    "fw": 32,
    "fh": 20,
    "frames": 1,
    "ax": 16,
-   "ay": 0
+   "ay": 0,
+   "category": "tilesets"
   },
   "slab_l_bosque": {
-   "file": "slab_l_bosque.png",
+   "file": "tilesets/slab_l_bosque.png",
    "fw": 16,
    "fh": 20,
    "frames": 4,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "tilesets"
   },
   "slab_r_bosque": {
-   "file": "slab_r_bosque.png",
+   "file": "tilesets/slab_r_bosque.png",
    "fw": 16,
    "fh": 20,
    "frames": 4,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "tilesets"
   },
   "walls_bosque": {
-   "file": "walls_bosque.png",
+   "file": "tilesets/walls_bosque.png",
    "fw": 256,
    "fh": 144,
    "frames": 1,
    "ax": 0,
    "ay": 0,
    "x": 0,
-   "y": -6
+   "y": -6,
+   "category": "tilesets"
   },
   "slab_l_mina": {
-   "file": "slab_l_mina.png",
+   "file": "tilesets/slab_l_mina.png",
    "fw": 16,
    "fh": 20,
    "frames": 4,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "tilesets"
   },
   "slab_r_mina": {
-   "file": "slab_r_mina.png",
+   "file": "tilesets/slab_r_mina.png",
    "fw": 16,
    "fh": 20,
    "frames": 4,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "tilesets"
   },
   "walls_mina": {
-   "file": "walls_mina.png",
+   "file": "tilesets/walls_mina.png",
    "fw": 256,
    "fh": 144,
    "frames": 1,
    "ax": 0,
    "ay": 0,
    "x": 0,
-   "y": -6
+   "y": -6,
+   "category": "tilesets"
   },
   "slab_l_ruinas": {
-   "file": "slab_l_ruinas.png",
+   "file": "tilesets/slab_l_ruinas.png",
    "fw": 16,
    "fh": 20,
    "frames": 4,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "tilesets"
   },
   "slab_r_ruinas": {
-   "file": "slab_r_ruinas.png",
+   "file": "tilesets/slab_r_ruinas.png",
    "fw": 16,
    "fh": 20,
    "frames": 4,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "tilesets"
   },
   "walls_ruinas": {
-   "file": "walls_ruinas.png",
+   "file": "tilesets/walls_ruinas.png",
    "fw": 256,
    "fh": 144,
    "frames": 1,
    "ax": 0,
    "ay": 0,
    "x": 0,
-   "y": -6
+   "y": -6,
+   "category": "tilesets"
   },
   "slab_l_vila": {
-   "file": "slab_l_vila.png",
+   "file": "tilesets/slab_l_vila.png",
    "fw": 16,
    "fh": 20,
    "frames": 4,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "tilesets"
   },
   "slab_r_vila": {
-   "file": "slab_r_vila.png",
+   "file": "tilesets/slab_r_vila.png",
    "fw": 16,
    "fh": 20,
    "frames": 4,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "tilesets"
   },
   "walls_vila": {
-   "file": "walls_vila.png",
+   "file": "tilesets/walls_vila.png",
    "fw": 320,
    "fh": 164,
    "frames": 1,
    "ax": 0,
    "ay": 0,
    "x": 0,
-   "y": -6
+   "y": -6,
+   "category": "tilesets"
   },
   "slab_l_fundicao": {
-   "file": "slab_l_fundicao.png",
+   "file": "tilesets/slab_l_fundicao.png",
    "fw": 16,
    "fh": 20,
    "frames": 4,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "tilesets"
   },
   "slab_r_fundicao": {
-   "file": "slab_r_fundicao.png",
+   "file": "tilesets/slab_r_fundicao.png",
    "fw": 16,
    "fh": 20,
    "frames": 4,
    "ax": 0,
-   "ay": 0
+   "ay": 0,
+   "category": "tilesets"
   },
   "walls_fundicao": {
-   "file": "walls_fundicao.png",
+   "file": "tilesets/walls_fundicao.png",
    "fw": 256,
    "fh": 144,
    "frames": 1,
    "ax": 0,
    "ay": 0,
    "x": 0,
-   "y": -6
+   "y": -6,
+   "category": "tilesets"
   },
   "tree": {
-   "file": "tree.png",
+   "file": "environment/tree.png",
    "fw": 36,
    "fh": 58,
    "frames": 4,
    "ax": 18,
-   "ay": 54
+   "ay": 54,
+   "category": "environment"
   },
   "log": {
-   "file": "log.png",
+   "file": "environment/log.png",
    "fw": 36,
    "fh": 28,
    "frames": 4,
    "ax": 18,
-   "ay": 16
+   "ay": 16,
+   "category": "environment"
   },
   "cart": {
-   "file": "cart.png",
+   "file": "environment/cart.png",
    "fw": 34,
    "fh": 34,
    "frames": 1,
    "ax": 17,
-   "ay": 20
+   "ay": 20,
+   "category": "environment"
   },
   "pillar": {
-   "file": "pillar.png",
+   "file": "environment/pillar.png",
    "fw": 26,
    "fh": 62,
    "frames": 2,
    "ax": 13,
-   "ay": 56
+   "ay": 56,
+   "category": "environment"
   },
   "rubble": {
-   "file": "rubble.png",
+   "file": "environment/rubble.png",
    "fw": 32,
    "fh": 22,
    "frames": 1,
    "ax": 16,
-   "ay": 13
+   "ay": 13,
+   "category": "environment"
   },
   "workshop": {
-   "file": "workshop.png",
+   "file": "environment/workshop.png",
    "fw": 84,
    "fh": 120,
    "frames": 1,
    "ax": 34,
-   "ay": 68
+   "ay": 68,
+   "category": "environment"
   },
   "stall": {
-   "file": "stall.png",
+   "file": "environment/stall.png",
    "fw": 54,
    "fh": 80,
    "frames": 1,
    "ax": 19,
-   "ay": 46
+   "ay": 46,
+   "category": "environment"
   },
   "forge": {
-   "file": "forge.png",
+   "file": "environment/forge.png",
    "fw": 34,
    "fh": 44,
    "frames": 1,
    "ax": 17,
-   "ay": 30
+   "ay": 30,
+   "category": "environment"
   },
   "anvil": {
-   "file": "anvil.png",
+   "file": "environment/anvil.png",
    "fw": 24,
    "fh": 22,
    "frames": 1,
    "ax": 12,
-   "ay": 18
+   "ay": 18,
+   "category": "environment"
   },
   "village_bell": {
-   "file": "village_bell.png",
+   "file": "environment/village_bell.png",
    "fw": 36,
    "fh": 62,
    "frames": 1,
    "ax": 18,
-   "ay": 54
+   "ay": 54,
+   "category": "environment"
   },
   "village_bell_new": {
-   "file": "village_bell_new.png",
+   "file": "environment/village_bell_new.png",
    "fw": 36,
    "fh": 62,
    "frames": 1,
    "ax": 18,
-   "ay": 54
+   "ay": 54,
+   "category": "environment"
   },
   "crates": {
-   "file": "crates.png",
+   "file": "environment/crates.png",
    "fw": 30,
    "fh": 34,
    "frames": 1,
    "ax": 15,
-   "ay": 26
+   "ay": 26,
+   "category": "environment"
   },
   "well": {
-   "file": "well.png",
+   "file": "environment/well.png",
    "fw": 32,
    "fh": 48,
    "frames": 1,
    "ax": 16,
-   "ay": 42
+   "ay": 42,
+   "category": "environment"
   },
   "barrels": {
-   "file": "barrels.png",
+   "file": "environment/barrels.png",
    "fw": 30,
    "fh": 30,
    "frames": 1,
    "ax": 15,
-   "ay": 26
+   "ay": 26,
+   "category": "environment"
   },
   "lantern": {
-   "file": "lantern.png",
+   "file": "environment/lantern.png",
    "fw": 12,
    "fh": 16,
    "frames": 1,
    "ax": 6,
-   "ay": 2
+   "ay": 2,
+   "category": "environment"
   },
   "flame_blue": {
-   "file": "flame_blue.png",
+   "file": "effects/flame_blue.png",
    "fw": 12,
    "fh": 16,
    "frames": 4,
    "ax": 6,
-   "ay": 13
+   "ay": 13,
+   "category": "effects"
   },
   "marker": {
-   "file": "marker.png",
+   "file": "ui/marker.png",
    "fw": 9,
    "fh": 9,
    "frames": 1,
    "ax": 4,
-   "ay": 8
+   "ay": 8,
+   "category": "ui"
   },
   "web": {
-   "file": "web.png",
+   "file": "effects/web.png",
    "fw": 28,
    "fh": 14,
    "frames": 1,
    "ax": 14,
-   "ay": 7
+   "ay": 7,
+   "category": "effects"
   },
   "charge": {
-   "file": "charge.png",
+   "file": "effects/charge.png",
    "fw": 32,
    "fh": 20,
    "frames": 1,
    "ax": 16,
-   "ay": 0
+   "ay": 0,
+   "category": "effects"
   },
   "arrow": {
-   "file": "arrow.png",
+   "file": "effects/arrow.png",
    "fw": 14,
    "fh": 5,
    "frames": 1,
    "ax": 7,
-   "ay": 2
+   "ay": 2,
+   "category": "effects"
   },
   "web_shot": {
-   "file": "web_shot.png",
+   "file": "effects/web_shot.png",
    "fw": 10,
    "fh": 10,
    "frames": 1,
    "ax": 5,
-   "ay": 5
+   "ay": 5,
+   "category": "effects"
   },
   "dust": {
-   "file": "dust.png",
+   "file": "effects/dust.png",
    "fw": 24,
    "fh": 14,
    "frames": 3,
    "ax": 12,
-   "ay": 8
+   "ay": 8,
+   "category": "effects"
+  },
+  "cavaleiro": {
+   "file": "characters/cavaleiro.png",
+   "fw": 190,
+   "fh": 168,
+   "frames": 24,
+   "cols": 8,
+   "ax": 95,
+   "ay": 164,
+   "scale": 0.3467,
+   "facing": 1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9
+    ],
+    "atk": [
+     10,
+     11,
+     12,
+     13
+    ],
+    "cast": [
+     14,
+     15,
+     16,
+     17
+    ],
+    "hurt": [
+     18,
+     19
+    ],
+    "down": [
+     20,
+     21,
+     22,
+     23
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 8,
+    "atk0": 10,
+    "atk1": 11,
+    "hurt": 18,
+    "down": 23
+   },
+   "fps": {
+    "idle": 5,
+    "walk": 10,
+    "atk": 12,
+    "cast": 9,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 30.3,
+    "h": 9.8
+   },
+   "hit": {
+    "w": 26.9,
+    "h": 46.8
+   },
+   "points": {
+    "head": [
+     -0.8,
+     -45.2
+    ],
+    "hand": [
+     -8.6,
+     -19.8
+    ],
+    "chest": [
+     0,
+     -28.6
+    ]
+   },
+   "height": 52,
+   "temporary": true,
+   "category": "characters",
+   "looks": {
+    "violeta": "Carmesim",
+    "azul": "Azul",
+    "verde": "Verde"
+   }
+  },
+  "cavaleiro_azul": {
+   "file": "characters/cavaleiro_azul.png",
+   "fw": 190,
+   "fh": 168,
+   "frames": 24,
+   "cols": 8,
+   "ax": 95,
+   "ay": 164,
+   "scale": 0.3467,
+   "facing": 1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9
+    ],
+    "atk": [
+     10,
+     11,
+     12,
+     13
+    ],
+    "cast": [
+     14,
+     15,
+     16,
+     17
+    ],
+    "hurt": [
+     18,
+     19
+    ],
+    "down": [
+     20,
+     21,
+     22,
+     23
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 8,
+    "atk0": 10,
+    "atk1": 11,
+    "hurt": 18,
+    "down": 23
+   },
+   "fps": {
+    "idle": 5,
+    "walk": 10,
+    "atk": 12,
+    "cast": 9,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 30.3,
+    "h": 9.8
+   },
+   "hit": {
+    "w": 26.9,
+    "h": 46.8
+   },
+   "points": {
+    "head": [
+     -0.8,
+     -45.2
+    ],
+    "hand": [
+     -8.6,
+     -19.8
+    ],
+    "chest": [
+     0,
+     -28.6
+    ]
+   },
+   "height": 52,
+   "temporary": true,
+   "category": "characters",
+   "looks": {
+    "violeta": "Carmesim",
+    "azul": "Azul",
+    "verde": "Verde"
+   }
+  },
+  "portrait_cavaleiro_azul": {
+   "file": "portraits/cavaleiro_azul.png",
+   "fw": 64,
+   "fh": 64,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "portraits"
+  },
+  "cavaleiro_verde": {
+   "file": "characters/cavaleiro_verde.png",
+   "fw": 190,
+   "fh": 168,
+   "frames": 24,
+   "cols": 8,
+   "ax": 95,
+   "ay": 164,
+   "scale": 0.3467,
+   "facing": 1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9
+    ],
+    "atk": [
+     10,
+     11,
+     12,
+     13
+    ],
+    "cast": [
+     14,
+     15,
+     16,
+     17
+    ],
+    "hurt": [
+     18,
+     19
+    ],
+    "down": [
+     20,
+     21,
+     22,
+     23
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 8,
+    "atk0": 10,
+    "atk1": 11,
+    "hurt": 18,
+    "down": 23
+   },
+   "fps": {
+    "idle": 5,
+    "walk": 10,
+    "atk": 12,
+    "cast": 9,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 30.3,
+    "h": 9.8
+   },
+   "hit": {
+    "w": 26.9,
+    "h": 46.8
+   },
+   "points": {
+    "head": [
+     -0.8,
+     -45.2
+    ],
+    "hand": [
+     -8.6,
+     -19.8
+    ],
+    "chest": [
+     0,
+     -28.6
+    ]
+   },
+   "height": 52,
+   "temporary": true,
+   "category": "characters",
+   "looks": {
+    "violeta": "Carmesim",
+    "azul": "Azul",
+    "verde": "Verde"
+   }
+  },
+  "portrait_cavaleiro_verde": {
+   "file": "portraits/cavaleiro_verde.png",
+   "fw": 64,
+   "fh": 64,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "portraits"
+  },
+  "portrait_cavaleiro": {
+   "file": "portraits/cavaleiro.png",
+   "fw": 64,
+   "fh": 64,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "portraits"
+  },
+  "mago": {
+   "file": "characters/mago.png",
+   "fw": 184,
+   "fh": 163,
+   "frames": 24,
+   "cols": 8,
+   "ax": 92,
+   "ay": 159,
+   "scale": 0.3562,
+   "facing": 1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9
+    ],
+    "atk": [
+     10,
+     11,
+     12,
+     13
+    ],
+    "cast": [
+     14,
+     15,
+     16,
+     17
+    ],
+    "hurt": [
+     18,
+     19
+    ],
+    "down": [
+     20,
+     21,
+     22,
+     23
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 8,
+    "atk0": 10,
+    "atk1": 11,
+    "hurt": 18,
+    "down": 23
+   },
+   "fps": {
+    "idle": 5,
+    "walk": 10,
+    "atk": 12,
+    "cast": 9,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 30.3,
+    "h": 9.8
+   },
+   "hit": {
+    "w": 26.8,
+    "h": 46.8
+   },
+   "points": {
+    "head": [
+     -0.9,
+     -43.2
+    ],
+    "hand": [
+     14.7,
+     -35.4
+    ],
+    "chest": [
+     0,
+     -28.6
+    ]
+   },
+   "height": 52,
+   "temporary": true,
+   "category": "characters",
+   "looks": {
+    "violeta": "Índigo",
+    "azul": "Azul",
+    "verde": "Verde"
+   }
+  },
+  "mago_azul": {
+   "file": "characters/mago_azul.png",
+   "fw": 184,
+   "fh": 163,
+   "frames": 24,
+   "cols": 8,
+   "ax": 92,
+   "ay": 159,
+   "scale": 0.3562,
+   "facing": 1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9
+    ],
+    "atk": [
+     10,
+     11,
+     12,
+     13
+    ],
+    "cast": [
+     14,
+     15,
+     16,
+     17
+    ],
+    "hurt": [
+     18,
+     19
+    ],
+    "down": [
+     20,
+     21,
+     22,
+     23
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 8,
+    "atk0": 10,
+    "atk1": 11,
+    "hurt": 18,
+    "down": 23
+   },
+   "fps": {
+    "idle": 5,
+    "walk": 10,
+    "atk": 12,
+    "cast": 9,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 30.3,
+    "h": 9.8
+   },
+   "hit": {
+    "w": 26.8,
+    "h": 46.8
+   },
+   "points": {
+    "head": [
+     -0.9,
+     -43.2
+    ],
+    "hand": [
+     14.7,
+     -35.4
+    ],
+    "chest": [
+     0,
+     -28.6
+    ]
+   },
+   "height": 52,
+   "temporary": true,
+   "category": "characters",
+   "looks": {
+    "violeta": "Índigo",
+    "azul": "Azul",
+    "verde": "Verde"
+   }
+  },
+  "portrait_mago_azul": {
+   "file": "portraits/mago_azul.png",
+   "fw": 64,
+   "fh": 64,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "portraits"
+  },
+  "mago_verde": {
+   "file": "characters/mago_verde.png",
+   "fw": 184,
+   "fh": 163,
+   "frames": 24,
+   "cols": 8,
+   "ax": 92,
+   "ay": 159,
+   "scale": 0.3562,
+   "facing": 1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9
+    ],
+    "atk": [
+     10,
+     11,
+     12,
+     13
+    ],
+    "cast": [
+     14,
+     15,
+     16,
+     17
+    ],
+    "hurt": [
+     18,
+     19
+    ],
+    "down": [
+     20,
+     21,
+     22,
+     23
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 8,
+    "atk0": 10,
+    "atk1": 11,
+    "hurt": 18,
+    "down": 23
+   },
+   "fps": {
+    "idle": 5,
+    "walk": 10,
+    "atk": 12,
+    "cast": 9,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 30.3,
+    "h": 9.8
+   },
+   "hit": {
+    "w": 26.8,
+    "h": 46.8
+   },
+   "points": {
+    "head": [
+     -0.9,
+     -43.2
+    ],
+    "hand": [
+     14.7,
+     -35.4
+    ],
+    "chest": [
+     0,
+     -28.6
+    ]
+   },
+   "height": 52,
+   "temporary": true,
+   "category": "characters",
+   "looks": {
+    "violeta": "Índigo",
+    "azul": "Azul",
+    "verde": "Verde"
+   }
+  },
+  "portrait_mago_verde": {
+   "file": "portraits/mago_verde.png",
+   "fw": 64,
+   "fh": 64,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "portraits"
+  },
+  "portrait_mago": {
+   "file": "portraits/mago.png",
+   "fw": 64,
+   "fh": 64,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "portraits"
+  },
+  "arqueiro": {
+   "file": "characters/arqueiro.png",
+   "fw": 204,
+   "fh": 168,
+   "frames": 24,
+   "cols": 8,
+   "ax": 102,
+   "ay": 164,
+   "scale": 0.3333,
+   "facing": 1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9
+    ],
+    "atk": [
+     10,
+     11,
+     12,
+     13
+    ],
+    "cast": [
+     14,
+     15,
+     16,
+     17
+    ],
+    "hurt": [
+     18,
+     19
+    ],
+    "down": [
+     20,
+     21,
+     22,
+     23
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 8,
+    "atk0": 10,
+    "atk1": 11,
+    "hurt": 18,
+    "down": 23
+   },
+   "fps": {
+    "idle": 5,
+    "walk": 10,
+    "atk": 12,
+    "cast": 9,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 31.4,
+    "h": 10.1
+   },
+   "hit": {
+    "w": 27.9,
+    "h": 45
+   },
+   "points": {
+    "head": [
+     -3.1,
+     -41.5
+    ],
+    "hand": [
+     22.3,
+     -33.5
+    ],
+    "chest": [
+     0,
+     -27.5
+    ]
+   },
+   "height": 50,
+   "temporary": true,
+   "category": "characters",
+   "looks": {
+    "violeta": "Musgo",
+    "azul": "Azul",
+    "verde": "Outono"
+   }
+  },
+  "arqueiro_azul": {
+   "file": "characters/arqueiro_azul.png",
+   "fw": 204,
+   "fh": 168,
+   "frames": 24,
+   "cols": 8,
+   "ax": 102,
+   "ay": 164,
+   "scale": 0.3333,
+   "facing": 1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9
+    ],
+    "atk": [
+     10,
+     11,
+     12,
+     13
+    ],
+    "cast": [
+     14,
+     15,
+     16,
+     17
+    ],
+    "hurt": [
+     18,
+     19
+    ],
+    "down": [
+     20,
+     21,
+     22,
+     23
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 8,
+    "atk0": 10,
+    "atk1": 11,
+    "hurt": 18,
+    "down": 23
+   },
+   "fps": {
+    "idle": 5,
+    "walk": 10,
+    "atk": 12,
+    "cast": 9,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 31.4,
+    "h": 10.1
+   },
+   "hit": {
+    "w": 27.9,
+    "h": 45
+   },
+   "points": {
+    "head": [
+     -3.1,
+     -41.5
+    ],
+    "hand": [
+     22.3,
+     -33.5
+    ],
+    "chest": [
+     0,
+     -27.5
+    ]
+   },
+   "height": 50,
+   "temporary": true,
+   "category": "characters",
+   "looks": {
+    "violeta": "Musgo",
+    "azul": "Azul",
+    "verde": "Outono"
+   }
+  },
+  "portrait_arqueiro_azul": {
+   "file": "portraits/arqueiro_azul.png",
+   "fw": 64,
+   "fh": 64,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "portraits"
+  },
+  "arqueiro_verde": {
+   "file": "characters/arqueiro_verde.png",
+   "fw": 204,
+   "fh": 168,
+   "frames": 24,
+   "cols": 8,
+   "ax": 102,
+   "ay": 164,
+   "scale": 0.3333,
+   "facing": 1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9
+    ],
+    "atk": [
+     10,
+     11,
+     12,
+     13
+    ],
+    "cast": [
+     14,
+     15,
+     16,
+     17
+    ],
+    "hurt": [
+     18,
+     19
+    ],
+    "down": [
+     20,
+     21,
+     22,
+     23
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 8,
+    "atk0": 10,
+    "atk1": 11,
+    "hurt": 18,
+    "down": 23
+   },
+   "fps": {
+    "idle": 5,
+    "walk": 10,
+    "atk": 12,
+    "cast": 9,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 31.4,
+    "h": 10.1
+   },
+   "hit": {
+    "w": 27.9,
+    "h": 45
+   },
+   "points": {
+    "head": [
+     -3.1,
+     -41.5
+    ],
+    "hand": [
+     22.3,
+     -33.5
+    ],
+    "chest": [
+     0,
+     -27.5
+    ]
+   },
+   "height": 50,
+   "temporary": true,
+   "category": "characters",
+   "looks": {
+    "violeta": "Musgo",
+    "azul": "Azul",
+    "verde": "Outono"
+   }
+  },
+  "portrait_arqueiro_verde": {
+   "file": "portraits/arqueiro_verde.png",
+   "fw": 64,
+   "fh": 64,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "portraits"
+  },
+  "portrait_arqueiro": {
+   "file": "portraits/arqueiro.png",
+   "fw": 64,
+   "fh": 64,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "portraits"
+  },
+  "healer": {
+   "file": "characters/healer.png",
+   "fw": 190,
+   "fh": 163,
+   "frames": 24,
+   "cols": 8,
+   "ax": 95,
+   "ay": 159,
+   "scale": 0.3425,
+   "facing": 1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9
+    ],
+    "atk": [
+     10,
+     11,
+     12,
+     13
+    ],
+    "cast": [
+     14,
+     15,
+     16,
+     17
+    ],
+    "hurt": [
+     18,
+     19
+    ],
+    "down": [
+     20,
+     21,
+     22,
+     23
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 8,
+    "atk0": 10,
+    "atk1": 11,
+    "hurt": 18,
+    "down": 23
+   },
+   "fps": {
+    "idle": 5,
+    "walk": 10,
+    "atk": 12,
+    "cast": 9,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 29.9,
+    "h": 9.7
+   },
+   "hit": {
+    "w": 26.6,
+    "h": 45
+   },
+   "points": {
+    "head": [
+     0.3,
+     -44
+    ],
+    "hand": [
+     15.8,
+     -30
+    ],
+    "chest": [
+     0,
+     -27.5
+    ]
+   },
+   "height": 50,
+   "temporary": true,
+   "category": "characters",
+   "looks": {
+    "violeta": "Carmesim",
+    "azul": "Azul",
+    "verde": "Verde"
+   }
+  },
+  "healer_azul": {
+   "file": "characters/healer_azul.png",
+   "fw": 190,
+   "fh": 163,
+   "frames": 24,
+   "cols": 8,
+   "ax": 95,
+   "ay": 159,
+   "scale": 0.3425,
+   "facing": 1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9
+    ],
+    "atk": [
+     10,
+     11,
+     12,
+     13
+    ],
+    "cast": [
+     14,
+     15,
+     16,
+     17
+    ],
+    "hurt": [
+     18,
+     19
+    ],
+    "down": [
+     20,
+     21,
+     22,
+     23
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 8,
+    "atk0": 10,
+    "atk1": 11,
+    "hurt": 18,
+    "down": 23
+   },
+   "fps": {
+    "idle": 5,
+    "walk": 10,
+    "atk": 12,
+    "cast": 9,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 29.9,
+    "h": 9.7
+   },
+   "hit": {
+    "w": 26.6,
+    "h": 45
+   },
+   "points": {
+    "head": [
+     0.3,
+     -44
+    ],
+    "hand": [
+     15.8,
+     -30
+    ],
+    "chest": [
+     0,
+     -27.5
+    ]
+   },
+   "height": 50,
+   "temporary": true,
+   "category": "characters",
+   "looks": {
+    "violeta": "Carmesim",
+    "azul": "Azul",
+    "verde": "Verde"
+   }
+  },
+  "portrait_healer_azul": {
+   "file": "portraits/healer_azul.png",
+   "fw": 64,
+   "fh": 64,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "portraits"
+  },
+  "healer_verde": {
+   "file": "characters/healer_verde.png",
+   "fw": 190,
+   "fh": 163,
+   "frames": 24,
+   "cols": 8,
+   "ax": 95,
+   "ay": 159,
+   "scale": 0.3425,
+   "facing": 1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9
+    ],
+    "atk": [
+     10,
+     11,
+     12,
+     13
+    ],
+    "cast": [
+     14,
+     15,
+     16,
+     17
+    ],
+    "hurt": [
+     18,
+     19
+    ],
+    "down": [
+     20,
+     21,
+     22,
+     23
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 8,
+    "atk0": 10,
+    "atk1": 11,
+    "hurt": 18,
+    "down": 23
+   },
+   "fps": {
+    "idle": 5,
+    "walk": 10,
+    "atk": 12,
+    "cast": 9,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 29.9,
+    "h": 9.7
+   },
+   "hit": {
+    "w": 26.6,
+    "h": 45
+   },
+   "points": {
+    "head": [
+     0.3,
+     -44
+    ],
+    "hand": [
+     15.8,
+     -30
+    ],
+    "chest": [
+     0,
+     -27.5
+    ]
+   },
+   "height": 50,
+   "temporary": true,
+   "category": "characters",
+   "looks": {
+    "violeta": "Carmesim",
+    "azul": "Azul",
+    "verde": "Verde"
+   }
+  },
+  "portrait_healer_verde": {
+   "file": "portraits/healer_verde.png",
+   "fw": 64,
+   "fh": 64,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "portraits"
+  },
+  "portrait_healer": {
+   "file": "portraits/healer.png",
+   "fw": 64,
+   "fh": 64,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "portraits"
+  },
+  "assassino": {
+   "file": "characters/assassino.png",
+   "fw": 204,
+   "fh": 152,
+   "frames": 24,
+   "cols": 8,
+   "ax": 102,
+   "ay": 148,
+   "scale": 0.3382,
+   "facing": 1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9
+    ],
+    "atk": [
+     10,
+     11,
+     12,
+     13
+    ],
+    "cast": [
+     14,
+     15,
+     16,
+     17
+    ],
+    "hurt": [
+     18,
+     19
+    ],
+    "down": [
+     20,
+     21,
+     22,
+     23
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 8,
+    "atk0": 10,
+    "atk1": 11,
+    "hurt": 18,
+    "down": 23
+   },
+   "fps": {
+    "idle": 5,
+    "walk": 10,
+    "atk": 12,
+    "cast": 9,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 31.9,
+    "h": 10.3
+   },
+   "hit": {
+    "w": 28.3,
+    "h": 41.4
+   },
+   "points": {
+    "head": [
+     11.5,
+     -40.5
+    ],
+    "hand": [
+     30,
+     -25.8
+    ],
+    "chest": [
+     0,
+     -25.3
+    ]
+   },
+   "height": 46,
+   "temporary": true,
+   "category": "characters",
+   "looks": {
+    "violeta": "Sangue",
+    "azul": "Noite",
+    "verde": "Veneno"
+   }
+  },
+  "assassino_azul": {
+   "file": "characters/assassino_azul.png",
+   "fw": 204,
+   "fh": 152,
+   "frames": 24,
+   "cols": 8,
+   "ax": 102,
+   "ay": 148,
+   "scale": 0.3382,
+   "facing": 1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9
+    ],
+    "atk": [
+     10,
+     11,
+     12,
+     13
+    ],
+    "cast": [
+     14,
+     15,
+     16,
+     17
+    ],
+    "hurt": [
+     18,
+     19
+    ],
+    "down": [
+     20,
+     21,
+     22,
+     23
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 8,
+    "atk0": 10,
+    "atk1": 11,
+    "hurt": 18,
+    "down": 23
+   },
+   "fps": {
+    "idle": 5,
+    "walk": 10,
+    "atk": 12,
+    "cast": 9,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 31.9,
+    "h": 10.3
+   },
+   "hit": {
+    "w": 28.3,
+    "h": 41.4
+   },
+   "points": {
+    "head": [
+     11.5,
+     -40.5
+    ],
+    "hand": [
+     30,
+     -25.8
+    ],
+    "chest": [
+     0,
+     -25.3
+    ]
+   },
+   "height": 46,
+   "temporary": true,
+   "category": "characters",
+   "looks": {
+    "violeta": "Sangue",
+    "azul": "Noite",
+    "verde": "Veneno"
+   }
+  },
+  "portrait_assassino_azul": {
+   "file": "portraits/assassino_azul.png",
+   "fw": 64,
+   "fh": 64,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "portraits"
+  },
+  "assassino_verde": {
+   "file": "characters/assassino_verde.png",
+   "fw": 204,
+   "fh": 152,
+   "frames": 24,
+   "cols": 8,
+   "ax": 102,
+   "ay": 148,
+   "scale": 0.3382,
+   "facing": 1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9
+    ],
+    "atk": [
+     10,
+     11,
+     12,
+     13
+    ],
+    "cast": [
+     14,
+     15,
+     16,
+     17
+    ],
+    "hurt": [
+     18,
+     19
+    ],
+    "down": [
+     20,
+     21,
+     22,
+     23
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 8,
+    "atk0": 10,
+    "atk1": 11,
+    "hurt": 18,
+    "down": 23
+   },
+   "fps": {
+    "idle": 5,
+    "walk": 10,
+    "atk": 12,
+    "cast": 9,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 31.9,
+    "h": 10.3
+   },
+   "hit": {
+    "w": 28.3,
+    "h": 41.4
+   },
+   "points": {
+    "head": [
+     11.5,
+     -40.5
+    ],
+    "hand": [
+     30,
+     -25.8
+    ],
+    "chest": [
+     0,
+     -25.3
+    ]
+   },
+   "height": 46,
+   "temporary": true,
+   "category": "characters",
+   "looks": {
+    "violeta": "Sangue",
+    "azul": "Noite",
+    "verde": "Veneno"
+   }
+  },
+  "portrait_assassino_verde": {
+   "file": "portraits/assassino_verde.png",
+   "fw": 64,
+   "fh": 64,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "portraits"
+  },
+  "portrait_assassino": {
+   "file": "portraits/assassino.png",
+   "fw": 64,
+   "fh": 64,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "portraits"
+  },
+  "necromante": {
+   "file": "characters/necromante.png",
+   "fw": 186,
+   "fh": 174,
+   "frames": 24,
+   "cols": 8,
+   "ax": 93,
+   "ay": 170,
+   "scale": 0.359,
+   "facing": 1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9
+    ],
+    "atk": [
+     10,
+     11,
+     12,
+     13
+    ],
+    "cast": [
+     14,
+     15,
+     16,
+     17
+    ],
+    "hurt": [
+     18,
+     19
+    ],
+    "down": [
+     20,
+     21,
+     22,
+     23
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 8,
+    "atk0": 10,
+    "atk1": 11,
+    "hurt": 18,
+    "down": 23
+   },
+   "fps": {
+    "idle": 5,
+    "walk": 10,
+    "atk": 12,
+    "cast": 9,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 27.2,
+    "h": 8.8
+   },
+   "hit": {
+    "w": 24.1,
+    "h": 50.4
+   },
+   "points": {
+    "head": [
+     7.6,
+     -50.4
+    ],
+    "hand": [
+     21.6,
+     -44.8
+    ],
+    "chest": [
+     0,
+     -30.8
+    ]
+   },
+   "height": 56,
+   "temporary": true,
+   "category": "characters",
+   "looks": {
+    "violeta": "Violeta",
+    "azul": "Azul",
+    "verde": "Verde"
+   }
+  },
+  "necromante_azul": {
+   "file": "characters/necromante_azul.png",
+   "fw": 186,
+   "fh": 174,
+   "frames": 24,
+   "cols": 8,
+   "ax": 93,
+   "ay": 170,
+   "scale": 0.359,
+   "facing": 1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9
+    ],
+    "atk": [
+     10,
+     11,
+     12,
+     13
+    ],
+    "cast": [
+     14,
+     15,
+     16,
+     17
+    ],
+    "hurt": [
+     18,
+     19
+    ],
+    "down": [
+     20,
+     21,
+     22,
+     23
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 8,
+    "atk0": 10,
+    "atk1": 11,
+    "hurt": 18,
+    "down": 23
+   },
+   "fps": {
+    "idle": 5,
+    "walk": 10,
+    "atk": 12,
+    "cast": 9,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 27.2,
+    "h": 8.8
+   },
+   "hit": {
+    "w": 24.1,
+    "h": 50.4
+   },
+   "points": {
+    "head": [
+     7.6,
+     -50.4
+    ],
+    "hand": [
+     21.6,
+     -44.8
+    ],
+    "chest": [
+     0,
+     -30.8
+    ]
+   },
+   "height": 56,
+   "temporary": true,
+   "category": "characters",
+   "looks": {
+    "violeta": "Violeta",
+    "azul": "Azul",
+    "verde": "Verde"
+   }
+  },
+  "portrait_necromante_azul": {
+   "file": "portraits/necromante_azul.png",
+   "fw": 64,
+   "fh": 64,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "portraits"
+  },
+  "necromante_verde": {
+   "file": "characters/necromante_verde.png",
+   "fw": 186,
+   "fh": 174,
+   "frames": 24,
+   "cols": 8,
+   "ax": 93,
+   "ay": 170,
+   "scale": 0.359,
+   "facing": 1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9
+    ],
+    "atk": [
+     10,
+     11,
+     12,
+     13
+    ],
+    "cast": [
+     14,
+     15,
+     16,
+     17
+    ],
+    "hurt": [
+     18,
+     19
+    ],
+    "down": [
+     20,
+     21,
+     22,
+     23
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 8,
+    "atk0": 10,
+    "atk1": 11,
+    "hurt": 18,
+    "down": 23
+   },
+   "fps": {
+    "idle": 5,
+    "walk": 10,
+    "atk": 12,
+    "cast": 9,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 27.2,
+    "h": 8.8
+   },
+   "hit": {
+    "w": 24.1,
+    "h": 50.4
+   },
+   "points": {
+    "head": [
+     7.6,
+     -50.4
+    ],
+    "hand": [
+     21.6,
+     -44.8
+    ],
+    "chest": [
+     0,
+     -30.8
+    ]
+   },
+   "height": 56,
+   "temporary": true,
+   "category": "characters",
+   "looks": {
+    "violeta": "Violeta",
+    "azul": "Azul",
+    "verde": "Verde"
+   }
+  },
+  "portrait_necromante_verde": {
+   "file": "portraits/necromante_verde.png",
+   "fw": 64,
+   "fh": 64,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "portraits"
+  },
+  "portrait_necromante": {
+   "file": "portraits/necromante.png",
+   "fw": 64,
+   "fh": 64,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "portraits"
+  },
+  "fx_orbe_arcano": {
+   "file": "effects/fx_orbe_arcano.png",
+   "fw": 40,
+   "fh": 30,
+   "frames": 1,
+   "ax": 20,
+   "ay": 15,
+   "blend": "add",
+   "category": "effects"
+  },
+  "fx_cruz_sagrada": {
+   "file": "effects/fx_cruz_sagrada.png",
+   "fw": 40,
+   "fh": 40,
+   "frames": 1,
+   "ax": 20,
+   "ay": 20,
+   "blend": "add",
+   "category": "effects"
+  },
+  "fx_halo_cajado": {
+   "file": "effects/fx_halo_cajado.png",
+   "fw": 34,
+   "fh": 28,
+   "frames": 1,
+   "ax": 17,
+   "ay": 14,
+   "blend": "add",
+   "category": "effects"
+  },
+  "fx_chama_espectral": {
+   "file": "effects/fx_chama_espectral.png",
+   "fw": 29,
+   "fh": 32,
+   "frames": 1,
+   "ax": 14,
+   "ay": 16,
+   "blend": "add",
+   "category": "effects"
+  },
+  "fx_mao_espectral": {
+   "file": "effects/fx_mao_espectral.png",
+   "fw": 29,
+   "fh": 40,
+   "frames": 1,
+   "ax": 14,
+   "ay": 20,
+   "blend": "add",
+   "category": "effects"
+  },
+  "fx_corte_sangue": {
+   "file": "effects/fx_corte_sangue.png",
+   "fw": 40,
+   "fh": 30,
+   "frames": 1,
+   "ax": 20,
+   "ay": 15,
+   "blend": "add",
+   "category": "effects"
+  },
+  "fx_flecha_verde": {
+   "file": "effects/fx_flecha_verde.png",
+   "fw": 44,
+   "fh": 12,
+   "frames": 1,
+   "ax": 22,
+   "ay": 6,
+   "blend": "add",
+   "category": "effects"
+  },
+  "fx_rastro_folhas": {
+   "file": "effects/fx_rastro_folhas.png",
+   "fw": 36,
+   "fh": 40,
+   "frames": 1,
+   "ax": 18,
+   "ay": 20,
+   "blend": "add",
+   "category": "effects"
+  },
+  "fx_brilho_espada": {
+   "file": "effects/fx_brilho_espada.png",
+   "fw": 15,
+   "fh": 36,
+   "frames": 1,
+   "ax": 7,
+   "ay": 18,
+   "blend": "add",
+   "category": "effects"
+  },
+  "m_esqueleto": {
+   "file": "monsters/m_esqueleto.png",
+   "fw": 52,
+   "fh": 49,
+   "frames": 20,
+   "cols": 8,
+   "ax": 26,
+   "ay": 45,
+   "scale": 0.9545,
+   "facing": -1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "atk": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "cast": [
+     12,
+     13
+    ],
+    "hurt": [
+     14,
+     15
+    ],
+    "down": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 7,
+    "atk0": 8,
+    "atk1": 9,
+    "hurt": 14,
+    "down": 19
+   },
+   "fps": {
+    "idle": 4,
+    "walk": 9,
+    "atk": 11,
+    "cast": 8,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 24.7,
+    "h": 7.8
+   },
+   "hit": {
+    "w": 21.2,
+    "h": 37.8
+   },
+   "points": {
+    "head": [
+     0,
+     -35.7
+    ],
+    "hand": [
+     -12.4,
+     -21
+    ],
+    "chest": [
+     0,
+     -21
+    ]
+   },
+   "height": 42,
+   "temporary": true,
+   "category": "monsters",
+   "source": "monstros-a#031"
+  },
+  "m_lobo": {
+   "file": "monsters/m_lobo.png",
+   "fw": 64,
+   "fh": 35,
+   "frames": 20,
+   "cols": 8,
+   "ax": 32,
+   "ay": 31,
+   "scale": 0.9375,
+   "facing": -1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "atk": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "cast": [
+     12,
+     13
+    ],
+    "hurt": [
+     14,
+     15
+    ],
+    "down": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 7,
+    "atk0": 8,
+    "atk1": 9,
+    "hurt": 14,
+    "down": 19
+   },
+   "fps": {
+    "idle": 4,
+    "walk": 9,
+    "atk": 11,
+    "cast": 8,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 31.5,
+    "h": 9.9
+   },
+   "hit": {
+    "w": 27,
+    "h": 27
+   },
+   "points": {
+    "head": [
+     0,
+     -25.5
+    ],
+    "hand": [
+     -15.7,
+     -15
+    ],
+    "chest": [
+     0,
+     -15
+    ]
+   },
+   "height": 30,
+   "temporary": true,
+   "category": "monsters",
+   "source": "monstros-a#011"
+  },
+  "m_aranha": {
+   "file": "monsters/m_aranha.png",
+   "fw": 40,
+   "fh": 28,
+   "frames": 20,
+   "cols": 8,
+   "ax": 20,
+   "ay": 24,
+   "scale": 0.96,
+   "facing": -1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "atk": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "cast": [
+     12,
+     13
+    ],
+    "hurt": [
+     14,
+     15
+    ],
+    "down": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 7,
+    "atk0": 8,
+    "atk1": 9,
+    "hurt": 14,
+    "down": 19
+   },
+   "fps": {
+    "idle": 4,
+    "walk": 9,
+    "atk": 11,
+    "cast": 8,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 20.8,
+    "h": 6.5
+   },
+   "hit": {
+    "w": 17.9,
+    "h": 21.6
+   },
+   "points": {
+    "head": [
+     0,
+     -20.4
+    ],
+    "hand": [
+     -10.4,
+     -12
+    ],
+    "chest": [
+     0,
+     -12
+    ]
+   },
+   "height": 24,
+   "temporary": true,
+   "category": "monsters",
+   "source": "monstros-a#006"
+  },
+  "m_aranha_mae": {
+   "file": "bosses/m_aranha_mae.png",
+   "fw": 72,
+   "fh": 47,
+   "frames": 20,
+   "cols": 8,
+   "ax": 36,
+   "ay": 43,
+   "scale": 0.9524,
+   "facing": -1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "atk": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "cast": [
+     12,
+     13
+    ],
+    "hurt": [
+     14,
+     15
+    ],
+    "down": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 7,
+    "atk0": 8,
+    "atk1": 9,
+    "hurt": 14,
+    "down": 19
+   },
+   "fps": {
+    "idle": 4,
+    "walk": 9,
+    "atk": 11,
+    "cast": 8,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 36,
+    "h": 11.3
+   },
+   "hit": {
+    "w": 30.9,
+    "h": 36
+   },
+   "points": {
+    "head": [
+     0,
+     -34
+    ],
+    "hand": [
+     -18,
+     -20
+    ],
+    "chest": [
+     0,
+     -20
+    ]
+   },
+   "height": 40,
+   "temporary": true,
+   "category": "bosses",
+   "source": "monstros-b#019"
+  },
+  "m_morcego": {
+   "file": "monsters/m_morcego.png",
+   "fw": 62,
+   "fh": 44,
+   "frames": 20,
+   "cols": 8,
+   "ax": 31,
+   "ay": 40,
+   "scale": 0.7,
+   "facing": -1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "atk": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "cast": [
+     12,
+     13
+    ],
+    "hurt": [
+     14,
+     15
+    ],
+    "down": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 7,
+    "atk0": 8,
+    "atk1": 9,
+    "hurt": 14,
+    "down": 19
+   },
+   "fps": {
+    "idle": 4,
+    "walk": 9,
+    "atk": 11,
+    "cast": 8,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 23,
+    "h": 7.2
+   },
+   "hit": {
+    "w": 19.7,
+    "h": 25.2
+   },
+   "points": {
+    "head": [
+     0,
+     -23.8
+    ],
+    "hand": [
+     -11.5,
+     -14
+    ],
+    "chest": [
+     0,
+     -14
+    ]
+   },
+   "height": 28,
+   "temporary": true,
+   "category": "monsters",
+   "source": "monstros-b#016"
+  },
+  "m_golem_escoria": {
+   "file": "bosses/m_golem_escoria.png",
+   "fw": 86,
+   "fh": 52,
+   "frames": 20,
+   "cols": 8,
+   "ax": 43,
+   "ay": 48,
+   "scale": 1.1915,
+   "facing": -1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "atk": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "cast": [
+     12,
+     13
+    ],
+    "hurt": [
+     14,
+     15
+    ],
+    "down": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 7,
+    "atk0": 8,
+    "atk1": 9,
+    "hurt": 14,
+    "down": 19
+   },
+   "fps": {
+    "idle": 4,
+    "walk": 9,
+    "atk": 11,
+    "cast": 8,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 53.4,
+    "h": 16.8
+   },
+   "hit": {
+    "w": 45.8,
+    "h": 50.4
+   },
+   "points": {
+    "head": [
+     0,
+     -47.6
+    ],
+    "hand": [
+     -26.7,
+     -28
+    ],
+    "chest": [
+     0,
+     -28
+    ]
+   },
+   "height": 56,
+   "temporary": true,
+   "category": "bosses",
+   "source": "monstros-a#047"
+  },
+  "m_sentinela": {
+   "file": "monsters/m_sentinela.png",
+   "fw": 78,
+   "fh": 48,
+   "frames": 20,
+   "cols": 8,
+   "ax": 39,
+   "ay": 44,
+   "scale": 1.0233,
+   "facing": -1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "atk": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "cast": [
+     12,
+     13
+    ],
+    "hurt": [
+     14,
+     15
+    ],
+    "down": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 7,
+    "atk0": 8,
+    "atk1": 9,
+    "hurt": 14,
+    "down": 19
+   },
+   "fps": {
+    "idle": 4,
+    "walk": 9,
+    "atk": 11,
+    "cast": 8,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 41.5,
+    "h": 13.1
+   },
+   "hit": {
+    "w": 35.6,
+    "h": 39.6
+   },
+   "points": {
+    "head": [
+     0,
+     -37.4
+    ],
+    "hand": [
+     -20.8,
+     -22
+    ],
+    "chest": [
+     0,
+     -22
+    ]
+   },
+   "height": 44,
+   "temporary": true,
+   "category": "monsters",
+   "source": "monstros-a#044"
+  },
+  "m_arqueiro_espectral": {
+   "file": "monsters/m_arqueiro_espectral.png",
+   "fw": 66,
+   "fh": 52,
+   "frames": 20,
+   "cols": 8,
+   "ax": 33,
+   "ay": 48,
+   "scale": 0.9787,
+   "facing": -1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "atk": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "cast": [
+     12,
+     13
+    ],
+    "hurt": [
+     14,
+     15
+    ],
+    "down": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 7,
+    "atk0": 8,
+    "atk1": 9,
+    "hurt": 14,
+    "down": 19
+   },
+   "fps": {
+    "idle": 4,
+    "walk": 9,
+    "atk": 11,
+    "cast": 8,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 33.6,
+    "h": 10.6
+   },
+   "hit": {
+    "w": 28.8,
+    "h": 41.4
+   },
+   "points": {
+    "head": [
+     0,
+     -39.1
+    ],
+    "hand": [
+     -16.8,
+     -23
+    ],
+    "chest": [
+     0,
+     -23
+    ]
+   },
+   "height": 46,
+   "temporary": true,
+   "category": "monsters",
+   "source": "monstros-a#041"
+  },
+  "m_vigia": {
+   "file": "bosses/m_vigia.png",
+   "fw": 90,
+   "fh": 85,
+   "frames": 20,
+   "cols": 8,
+   "ax": 45,
+   "ay": 81,
+   "scale": 0.8158,
+   "facing": -1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "atk": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "cast": [
+     12,
+     13
+    ],
+    "hurt": [
+     14,
+     15
+    ],
+    "down": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 7,
+    "atk0": 8,
+    "atk1": 9,
+    "hurt": 14,
+    "down": 19
+   },
+   "fps": {
+    "idle": 4,
+    "walk": 9,
+    "atk": 11,
+    "cast": 8,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 37.1,
+    "h": 11.7
+   },
+   "hit": {
+    "w": 31.8,
+    "h": 55.8
+   },
+   "points": {
+    "head": [
+     0,
+     -52.7
+    ],
+    "hand": [
+     -18.6,
+     -31
+    ],
+    "chest": [
+     0,
+     -31
+    ]
+   },
+   "height": 62,
+   "temporary": true,
+   "category": "bosses",
+   "source": "monstros-a#078"
+  },
+  "m_escoria_viva": {
+   "file": "monsters/m_escoria_viva.png",
+   "fw": 76,
+   "fh": 56,
+   "frames": 20,
+   "cols": 8,
+   "ax": 38,
+   "ay": 52,
+   "scale": 0.76,
+   "facing": -1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "atk": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "cast": [
+     12,
+     13
+    ],
+    "hurt": [
+     14,
+     15
+    ],
+    "down": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 7,
+    "atk0": 8,
+    "atk1": 9,
+    "hurt": 14,
+    "down": 19
+   },
+   "fps": {
+    "idle": 4,
+    "walk": 9,
+    "atk": 11,
+    "cast": 8,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 30.3,
+    "h": 9.5
+   },
+   "hit": {
+    "w": 26,
+    "h": 34.2
+   },
+   "points": {
+    "head": [
+     0,
+     -32.3
+    ],
+    "hand": [
+     -15.2,
+     -19
+    ],
+    "chest": [
+     0,
+     -19
+    ]
+   },
+   "height": 38,
+   "temporary": true,
+   "category": "monsters",
+   "source": "monstros-b#091"
+  },
+  "m_fagulha": {
+   "file": "monsters/m_fagulha.png",
+   "fw": 62,
+   "fh": 59,
+   "frames": 20,
+   "cols": 8,
+   "ax": 31,
+   "ay": 55,
+   "scale": 0.6415,
+   "facing": -1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "atk": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "cast": [
+     12,
+     13
+    ],
+    "hurt": [
+     14,
+     15
+    ],
+    "down": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 7,
+    "atk0": 8,
+    "atk1": 9,
+    "hurt": 14,
+    "down": 19
+   },
+   "fps": {
+    "idle": 4,
+    "walk": 9,
+    "atk": 11,
+    "cast": 8,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 19.3,
+    "h": 6.1
+   },
+   "hit": {
+    "w": 16.6,
+    "h": 30.6
+   },
+   "points": {
+    "head": [
+     0,
+     -28.9
+    ],
+    "hand": [
+     -9.7,
+     -17
+    ],
+    "chest": [
+     0,
+     -17
+    ]
+   },
+   "height": 34,
+   "temporary": true,
+   "category": "monsters",
+   "source": "monstros-b#086"
+  },
+  "m_rato_breu": {
+   "file": "monsters/m_rato_breu.png",
+   "fw": 32,
+   "fh": 26,
+   "frames": 20,
+   "cols": 8,
+   "ax": 16,
+   "ay": 22,
+   "scale": 0.8333,
+   "facing": -1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "atk": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "cast": [
+     12,
+     13
+    ],
+    "hurt": [
+     14,
+     15
+    ],
+    "down": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 7,
+    "atk0": 8,
+    "atk1": 9,
+    "hurt": 14,
+    "down": 19
+   },
+   "fps": {
+    "idle": 4,
+    "walk": 9,
+    "atk": 11,
+    "cast": 8,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 14.6,
+    "h": 4.6
+   },
+   "hit": {
+    "w": 12.5,
+    "h": 18
+   },
+   "points": {
+    "head": [
+     0,
+     -17
+    ],
+    "hand": [
+     -7.3,
+     -10
+    ],
+    "chest": [
+     0,
+     -10
+    ]
+   },
+   "height": 20,
+   "temporary": true,
+   "category": "monsters",
+   "source": "monstros-a#002"
+  },
+  "m_lodo_musgo": {
+   "file": "monsters/m_lodo_musgo.png",
+   "fw": 38,
+   "fh": 26,
+   "frames": 20,
+   "cols": 8,
+   "ax": 19,
+   "ay": 22,
+   "scale": 0.8333,
+   "facing": -1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "atk": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "cast": [
+     12,
+     13
+    ],
+    "hurt": [
+     14,
+     15
+    ],
+    "down": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 7,
+    "atk0": 8,
+    "atk1": 9,
+    "hurt": 14,
+    "down": 19
+   },
+   "fps": {
+    "idle": 4,
+    "walk": 9,
+    "atk": 11,
+    "cast": 8,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 16.9,
+    "h": 5.3
+   },
+   "hit": {
+    "w": 14.5,
+    "h": 18
+   },
+   "points": {
+    "head": [
+     0,
+     -17
+    ],
+    "hand": [
+     -8.5,
+     -10
+    ],
+    "chest": [
+     0,
+     -10
+    ]
+   },
+   "height": 20,
+   "temporary": true,
+   "category": "monsters",
+   "source": "monstros-a#000"
+  },
+  "m_vespa_breu": {
+   "file": "monsters/m_vespa_breu.png",
+   "fw": 44,
+   "fh": 34,
+   "frames": 20,
+   "cols": 8,
+   "ax": 22,
+   "ay": 30,
+   "scale": 0.7742,
+   "facing": -1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "atk": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "cast": [
+     12,
+     13
+    ],
+    "hurt": [
+     14,
+     15
+    ],
+    "down": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 7,
+    "atk0": 8,
+    "atk1": 9,
+    "hurt": 14,
+    "down": 19
+   },
+   "fps": {
+    "idle": 4,
+    "walk": 9,
+    "atk": 11,
+    "cast": 8,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 17.9,
+    "h": 5.6
+   },
+   "hit": {
+    "w": 15.3,
+    "h": 21.6
+   },
+   "points": {
+    "head": [
+     0,
+     -20.4
+    ],
+    "hand": [
+     -8.9,
+     -12
+    ],
+    "chest": [
+     0,
+     -12
+    ]
+   },
+   "height": 24,
+   "temporary": true,
+   "category": "monsters",
+   "source": "monstros-a#005"
+  },
+  "m_cobra_musgo": {
+   "file": "monsters/m_cobra_musgo.png",
+   "fw": 54,
+   "fh": 43,
+   "frames": 20,
+   "cols": 8,
+   "ax": 27,
+   "ay": 39,
+   "scale": 0.7179,
+   "facing": -1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "atk": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "cast": [
+     12,
+     13
+    ],
+    "hurt": [
+     14,
+     15
+    ],
+    "down": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 7,
+    "atk0": 8,
+    "atk1": 9,
+    "hurt": 14,
+    "down": 19
+   },
+   "fps": {
+    "idle": 4,
+    "walk": 9,
+    "atk": 11,
+    "cast": 8,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 20.1,
+    "h": 6.3
+   },
+   "hit": {
+    "w": 17.2,
+    "h": 25.2
+   },
+   "points": {
+    "head": [
+     0,
+     -23.8
+    ],
+    "hand": [
+     -10.1,
+     -14
+    ],
+    "chest": [
+     0,
+     -14
+    ]
+   },
+   "height": 28,
+   "temporary": true,
+   "category": "monsters",
+   "source": "monstros-a#023"
+  },
+  "m_goblin_batedor": {
+   "file": "monsters/m_goblin_batedor.png",
+   "fw": 48,
+   "fh": 40,
+   "frames": 20,
+   "cols": 8,
+   "ax": 24,
+   "ay": 36,
+   "scale": 0.9444,
+   "facing": -1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "atk": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "cast": [
+     12,
+     13
+    ],
+    "hurt": [
+     14,
+     15
+    ],
+    "down": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 7,
+    "atk0": 8,
+    "atk1": 9,
+    "hurt": 14,
+    "down": 19
+   },
+   "fps": {
+    "idle": 4,
+    "walk": 9,
+    "atk": 11,
+    "cast": 8,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 23.8,
+    "h": 7.5
+   },
+   "hit": {
+    "w": 20.4,
+    "h": 30.6
+   },
+   "points": {
+    "head": [
+     0,
+     -28.9
+    ],
+    "hand": [
+     -11.9,
+     -17
+    ],
+    "chest": [
+     0,
+     -17
+    ]
+   },
+   "height": 34,
+   "temporary": true,
+   "category": "monsters",
+   "source": "monstros-a#028"
+  },
+  "m_xama_breu": {
+   "file": "monsters/m_xama_breu.png",
+   "fw": 94,
+   "fh": 73,
+   "frames": 20,
+   "cols": 8,
+   "ax": 47,
+   "ay": 69,
+   "scale": 0.697,
+   "facing": -1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "atk": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "cast": [
+     12,
+     13
+    ],
+    "hurt": [
+     14,
+     15
+    ],
+    "down": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 7,
+    "atk0": 8,
+    "atk1": 9,
+    "hurt": 14,
+    "down": 19
+   },
+   "fps": {
+    "idle": 4,
+    "walk": 9,
+    "atk": 11,
+    "cast": 8,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 34.2,
+    "h": 10.7
+   },
+   "hit": {
+    "w": 29.3,
+    "h": 41.4
+   },
+   "points": {
+    "head": [
+     0,
+     -39.1
+    ],
+    "hand": [
+     -17.1,
+     -23
+    ],
+    "chest": [
+     0,
+     -23
+    ]
+   },
+   "height": 46,
+   "temporary": true,
+   "category": "monsters",
+   "source": "monstros-b#113"
+  },
+  "m_cogumelo_esporo": {
+   "file": "monsters/m_cogumelo_esporo.png",
+   "fw": 52,
+   "fh": 40,
+   "frames": 20,
+   "cols": 8,
+   "ax": 26,
+   "ay": 36,
+   "scale": 0.8333,
+   "facing": -1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "atk": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "cast": [
+     12,
+     13
+    ],
+    "hurt": [
+     14,
+     15
+    ],
+    "down": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 7,
+    "atk0": 8,
+    "atk1": 9,
+    "hurt": 14,
+    "down": 19
+   },
+   "fps": {
+    "idle": 4,
+    "walk": 9,
+    "atk": 11,
+    "cast": 8,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 22.8,
+    "h": 7.2
+   },
+   "hit": {
+    "w": 19.5,
+    "h": 27
+   },
+   "points": {
+    "head": [
+     0,
+     -25.5
+    ],
+    "hand": [
+     -11.4,
+     -15
+    ],
+    "chest": [
+     0,
+     -15
+    ]
+   },
+   "height": 30,
+   "temporary": true,
+   "category": "monsters",
+   "source": "monstros-a#016"
+  },
+  "m_raiz_viva": {
+   "file": "monsters/m_raiz_viva.png",
+   "fw": 46,
+   "fh": 43,
+   "frames": 20,
+   "cols": 8,
+   "ax": 23,
+   "ay": 39,
+   "scale": 0.7692,
+   "facing": -1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "atk": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "cast": [
+     12,
+     13
+    ],
+    "hurt": [
+     14,
+     15
+    ],
+    "down": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 7,
+    "atk0": 8,
+    "atk1": 9,
+    "hurt": 14,
+    "down": 19
+   },
+   "fps": {
+    "idle": 4,
+    "walk": 9,
+    "atk": 11,
+    "cast": 8,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 15.6,
+    "h": 4.9
+   },
+   "hit": {
+    "w": 13.4,
+    "h": 27
+   },
+   "points": {
+    "head": [
+     0,
+     -25.5
+    ],
+    "hand": [
+     -7.8,
+     -15
+    ],
+    "chest": [
+     0,
+     -15
+    ]
+   },
+   "height": 30,
+   "temporary": true,
+   "category": "monsters",
+   "source": "monstros-a#017"
+  },
+  "m_javali_breu": {
+   "file": "monsters/m_javali_breu.png",
+   "fw": 70,
+   "fh": 39,
+   "frames": 20,
+   "cols": 8,
+   "ax": 35,
+   "ay": 35,
+   "scale": 0.8571,
+   "facing": -1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "atk": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "cast": [
+     12,
+     13
+    ],
+    "hurt": [
+     14,
+     15
+    ],
+    "down": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 7,
+    "atk0": 8,
+    "atk1": 9,
+    "hurt": 14,
+    "down": 19
+   },
+   "fps": {
+    "idle": 4,
+    "walk": 9,
+    "atk": 11,
+    "cast": 8,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 31.8,
+    "h": 10
+   },
+   "hit": {
+    "w": 27.3,
+    "h": 27
+   },
+   "points": {
+    "head": [
+     0,
+     -25.5
+    ],
+    "hand": [
+     -15.9,
+     -15
+    ],
+    "chest": [
+     0,
+     -15
+    ]
+   },
+   "height": 30,
+   "temporary": true,
+   "category": "monsters",
+   "source": "monstros-a#021"
+  },
+  "m_boca_espinhos": {
+   "file": "monsters/m_boca_espinhos.png",
+   "fw": 44,
+   "fh": 40,
+   "frames": 20,
+   "cols": 8,
+   "ax": 22,
+   "ay": 36,
+   "scale": 1,
+   "facing": -1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "atk": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "cast": [
+     12,
+     13
+    ],
+    "hurt": [
+     14,
+     15
+    ],
+    "down": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 7,
+    "atk0": 8,
+    "atk1": 9,
+    "hurt": 14,
+    "down": 19
+   },
+   "fps": {
+    "idle": 4,
+    "walk": 9,
+    "atk": 11,
+    "cast": 8,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 23.8,
+    "h": 7.5
+   },
+   "hit": {
+    "w": 20.4,
+    "h": 32.4
+   },
+   "points": {
+    "head": [
+     0,
+     -30.6
+    ],
+    "hand": [
+     -11.9,
+     -18
+    ],
+    "chest": [
+     0,
+     -18
+    ]
+   },
+   "height": 36,
+   "temporary": true,
+   "category": "monsters",
+   "source": "monstros-b#039"
+  },
+  "m_rei_lodo": {
+   "file": "monsters/m_rei_lodo.png",
+   "fw": 44,
+   "fh": 39,
+   "frames": 20,
+   "cols": 8,
+   "ax": 22,
+   "ay": 35,
+   "scale": 0.9143,
+   "facing": -1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "atk": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "cast": [
+     12,
+     13
+    ],
+    "hurt": [
+     14,
+     15
+    ],
+    "down": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 7,
+    "atk0": 8,
+    "atk1": 9,
+    "hurt": 14,
+    "down": 19
+   },
+   "fps": {
+    "idle": 4,
+    "walk": 9,
+    "atk": 11,
+    "cast": 8,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 21.8,
+    "h": 6.8
+   },
+   "hit": {
+    "w": 18.7,
+    "h": 28.8
+   },
+   "points": {
+    "head": [
+     0,
+     -27.2
+    ],
+    "hand": [
+     -10.9,
+     -16
+    ],
+    "chest": [
+     0,
+     -16
+    ]
+   },
+   "height": 32,
+   "temporary": true,
+   "category": "monsters",
+   "source": "monstros-b#004"
+  },
+  "m_goblin_chefe": {
+   "file": "monsters/m_goblin_chefe.png",
+   "fw": 62,
+   "fh": 48,
+   "frames": 20,
+   "cols": 8,
+   "ax": 31,
+   "ay": 44,
+   "scale": 0.9767,
+   "facing": -1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "atk": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "cast": [
+     12,
+     13
+    ],
+    "hurt": [
+     14,
+     15
+    ],
+    "down": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 7,
+    "atk0": 8,
+    "atk1": 9,
+    "hurt": 14,
+    "down": 19
+   },
+   "fps": {
+    "idle": 4,
+    "walk": 9,
+    "atk": 11,
+    "cast": 8,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 31.5,
+    "h": 9.9
+   },
+   "hit": {
+    "w": 27,
+    "h": 37.8
+   },
+   "points": {
+    "head": [
+     0,
+     -35.7
+    ],
+    "hand": [
+     -15.7,
+     -21
+    ],
+    "chest": [
+     0,
+     -21
+    ]
+   },
+   "height": 42,
+   "temporary": true,
+   "category": "monsters",
+   "source": "monstros-a#037"
+  },
+  "m_anciao_breu": {
+   "file": "bosses/m_anciao_breu.png",
+   "fw": 126,
+   "fh": 82,
+   "frames": 20,
+   "cols": 8,
+   "ax": 63,
+   "ay": 78,
+   "scale": 1.1351,
+   "facing": -1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "atk": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "cast": [
+     12,
+     13
+    ],
+    "hurt": [
+     14,
+     15
+    ],
+    "down": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 7,
+    "atk0": 8,
+    "atk1": 9,
+    "hurt": 14,
+    "down": 19
+   },
+   "fps": {
+    "idle": 4,
+    "walk": 9,
+    "atk": 11,
+    "cast": 8,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 74.7,
+    "h": 23.5
+   },
+   "hit": {
+    "w": 64,
+    "h": 75.6
+   },
+   "points": {
+    "head": [
+     0,
+     -71.4
+    ],
+    "hand": [
+     -37.3,
+     -42
+    ],
+    "chest": [
+     0,
+     -42
+    ]
+   },
+   "height": 84,
+   "temporary": true,
+   "category": "bosses",
+   "source": "monstros-a#084"
+  },
+  "m_servo_ossos": {
+   "file": "monsters/m_servo_ossos.png",
+   "fw": 42,
+   "fh": 39,
+   "frames": 20,
+   "cols": 8,
+   "ax": 21,
+   "ay": 35,
+   "scale": 0.9714,
+   "facing": -1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "atk": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "cast": [
+     12,
+     13
+    ],
+    "hurt": [
+     14,
+     15
+    ],
+    "down": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 7,
+    "atk0": 8,
+    "atk1": 9,
+    "hurt": 14,
+    "down": 19
+   },
+   "fps": {
+    "idle": 4,
+    "walk": 9,
+    "atk": 11,
+    "cast": 8,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 21.1,
+    "h": 6.6
+   },
+   "hit": {
+    "w": 18.1,
+    "h": 30.6
+   },
+   "points": {
+    "head": [
+     0,
+     -28.9
+    ],
+    "hand": [
+     -10.5,
+     -17
+    ],
+    "chest": [
+     0,
+     -17
+    ]
+   },
+   "height": 34,
+   "temporary": true,
+   "category": "monsters",
+   "source": "monstros-b#045"
   }
  }
 }

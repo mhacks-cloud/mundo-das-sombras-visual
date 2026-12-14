@@ -103,7 +103,7 @@ export const CLASSES: Record<Classe, ClassDef> = {
   mago: {
     name: 'Mago', role: 'Controle à distância', desc: 'Raios em área, escudos e gelo. Frágil de perto, decisivo à distância.',
     pitch: 'Fica atrás da linha e decide a luta com raios em área quando os inimigos se juntam.',
-    basic: 'dardo', spells: MAGE_SPELLS, start: ['tempestade', 'barreira'], res: 'Mana', sprite: 'mage',
+    basic: 'dardo', spells: MAGE_SPELLS, start: ['tempestade', 'barreira'], res: 'Mana', sprite: 'mago',
     base: { hp: 16, mp: 18, atk: 5, def: 2, mov: 3 }, grow: { hp: 4, mp: 2, atk: 1 },
     equipment: { arma: 'cajado_aprendiz', armadura: 'tunica_arcana' },
     patrol: 'Tempestade quando dois inimigos cabem na cruz; senão, Dardo no alvo mais fraco, de longe.',
@@ -111,7 +111,7 @@ export const CLASSES: Record<Classe, ClassDef> = {
   paladino: {
     name: 'Paladino', role: 'Linha de frente', desc: 'Espada, escudo e provocação. Segura os inimigos longe dos aliados.',
     pitch: 'Vai na frente, aguenta a pancada e obriga os inimigos próximos a atacá-lo.',
-    basic: 'espadada', spells: ['erguer_escudo', 'provocar'], start: ['erguer_escudo', 'provocar'], res: 'Fé', sprite: 'paladin',
+    basic: 'espadada', spells: ['erguer_escudo', 'provocar'], start: ['erguer_escudo', 'provocar'], res: 'Fé', sprite: 'cavaleiro',
     base: { hp: 24, mp: 12, atk: 5, def: 3, mov: 3 }, grow: { hp: 6, mp: 1, atk: 1 },
     equipment: { arma: 'espada_curta', armadura: 'cota_malha' },
     patrol: 'Avança até o inimigo mais próximo; ergue o escudo cercado ou ferido; provoca quando há aliado em perigo.',
@@ -119,7 +119,7 @@ export const CLASSES: Record<Classe, ClassDef> = {
   arqueiro: {
     name: 'Arqueiro', role: 'Atirador', desc: 'Flechas de longe, tiros que atravessam filas e saltos curtos.',
     pitch: 'Mantém distância, procura a linha de visão e atravessa filas de inimigos com uma flecha.',
-    basic: 'disparo', spells: ['tiro_perfurante', 'passo_agil'], start: ['tiro_perfurante', 'passo_agil'], res: 'Fôlego', sprite: 'ranger',
+    basic: 'disparo', spells: ['tiro_perfurante', 'passo_agil'], start: ['tiro_perfurante', 'passo_agil'], res: 'Fôlego', sprite: 'arqueiro',
     base: { hp: 18, mp: 14, atk: 6, def: 2, mov: 3 }, grow: { hp: 4, mp: 1, atk: 1 },
     equipment: { arma: 'arco_curto', armadura: 'gibao_couro' },
     patrol: 'Tiro Perfurante quando dois inimigos ficam em linha; senão, Disparo; salta para longe de quem chegar perto.',
@@ -127,7 +127,7 @@ export const CLASSES: Record<Classe, ClassDef> = {
   clerigo: {
     name: 'Clérigo', role: 'Suporte', desc: 'Luz que fere, cura e um selo que protege uma posição.',
     pitch: 'Cura a si e aos aliados, consagra uma posição e ataca com luz de dentro dela.',
-    basic: 'luz', spells: ['cura', 'selo'], start: ['cura', 'selo'], res: 'Graça', sprite: 'cleric',
+    basic: 'luz', spells: ['cura', 'selo'], start: ['cura', 'selo'], res: 'Graça', sprite: 'healer',
     base: { hp: 20, mp: 20, atk: 4, def: 2, mov: 3 }, grow: { hp: 5, mp: 2, atk: 1 },
     equipment: { arma: 'maca_bento', armadura: 'veste_clerigo' },
     patrol: 'Cura quem estiver abaixo da metade; consagra o Selo onde está; senão, Raio de Luz no alvo mais fraco.',
@@ -138,19 +138,15 @@ export const LOOKS: Record<Look, { name: string }> = {
   azul: { name: 'Azul' },
   verde: { name: 'Verde' },
 }
-// folha de sprite e retrato de cada classe e aparência (o mago violeta é o Zarathos aprovado)
+// folha de sprite e retrato de cada classe e aparência (assets/characters e assets/portraits).
+// As chaves salvas continuam violeta/azul/verde; o rótulo mostrado depende da classe (LOOK_LABELS).
 export function spriteOf(classe: Classe | undefined, look: Look | undefined): string {
-  const base = CLASSES[classe ?? 'mago']?.sprite ?? 'mage'
+  const base = CLASSES[classe ?? 'mago']?.sprite ?? 'mago'
   const l = look ?? 'violeta'
-  if (base === 'mage') return l === 'violeta' ? 'mage' : l === 'azul' ? 'mage_guest' : 'mage_verde'
   return l === 'violeta' ? base : base + '_' + l
 }
 export function portraitOf(classe: Classe | undefined, look: Look | undefined): string {
-  const s = spriteOf(classe, look)
-  if (s === 'mage') return 'portrait'
-  if (s === 'mage_guest') return 'portrait_azul'
-  if (s === 'mage_verde') return 'portrait_verde'
-  return 'portrait_' + s
+  return 'portrait_' + spriteOf(classe, look)
 }
 
 // ------------------------------------------------------------------ itens
@@ -265,17 +261,17 @@ export interface EnemyDef {
   drops: Drop[]
 }
 export const ENEMIES: Record<string, EnemyDef> = {
-  esqueleto: { id: 'esqueleto', name: 'Esqueleto Guerreiro', sprite: 'skeleton', hp: 34, atk: 9, def: 2, mov: 3, xp: 40, gold: 6, attack: 'corte', behavior: 'melee', hint: 'Avança em fila pela ponte. Segure a passagem e acerte de longe quando estiverem juntos.', drops: [{ item: 'costela_antiga', chance: 0.4 }, { item: 'cranio_runico', chance: 0.05 }, { item: 'manto_ossos', chance: 0.04 }] },
-  lobo: { id: 'lobo', name: 'Lobo do Breu', sprite: 'wolf', hp: 30, atk: 10, def: 1, mov: 4, xp: 45, gold: 7, attack: 'mordida', behavior: 'flank', hint: 'Rápido. Os lobos se dividem pelas duas rotas do tronco para cercar você.', drops: [{ item: 'pele_lobo', chance: 0.45 }] },
-  aranha: { id: 'aranha', name: 'Aranha Tecelã', sprite: 'spider', hp: 24, atk: 8, def: 1, mov: 3, xp: 40, gold: 6, attack: 'teia', behavior: 'web', hint: 'Atira teia de longe: preso, você perde 2 de movimento por 2 turnos.', drops: [{ item: 'seda_aranha', chance: 0.45 }] },
-  aranha_mae: { id: 'aranha_mae', name: 'Aranha-Mãe', sprite: 'spider_mother', hp: 62, atk: 11, def: 2, mov: 3, xp: 120, gold: 26, attack: 'teia_mae', behavior: 'brood', boss: true, hint: 'Lança uma rede em cruz que prende quem estiver junto. Afaste-se do grupo.', drops: [{ item: 'botas_batedor', chance: 0.35 }, { item: 'seda_aranha', chance: 1, qty: 2 }] },
-  morcego: { id: 'morcego', name: 'Morcego de Fuligem', sprite: 'bat', hp: 30, atk: 13, def: 1, mov: 5, xp: 45, gold: 5, attack: 'rasante', behavior: 'flyer', fly: true, hint: 'Voa por cima dos vagonetes: os corredores não o seguram.', drops: [{ item: 'asa_morcego', chance: 0.4 }] },
-  golem: { id: 'golem', name: 'Golem de Escória', sprite: 'golem', hp: 120, atk: 19, def: 5, mov: 2, xp: 175, gold: 32, attack: 'pancada', behavior: 'charger', boss: true, hint: 'Marca uma linha vermelha e investe no turno seguinte. Saia da linha — ou congele-o.', drops: [{ item: 'couraca_escoria', chance: 0.35 }, { item: 'fragmento_escoria', chance: 0.8 }] },
-  sentinela: { id: 'sentinela', name: 'Sentinela de Pedra', sprite: 'sentinel', hp: 56, atk: 12, def: 5, mov: 3, xp: 70, gold: 12, attack: 'escudada', behavior: 'guard', hint: 'Fica colada num arqueiro: arqueiro protegido sofre metade do dano.', drops: [{ item: 'fragmento_escoria', chance: 0.25 }] },
-  arqueiro: { id: 'arqueiro', name: 'Arqueiro Espectral', sprite: 'archer', hp: 32, atk: 13, def: 1, mov: 3, xp: 60, gold: 10, attack: 'flecha', behavior: 'archer', hint: 'Atira de longe, mas precisa de linha de visão: os pilares bloqueiam as flechas (e os seus disparos).', drops: [{ item: 'cinza_espectral', chance: 0.4 }] },
-  vigia: { id: 'vigia', name: 'Vigia do Eclipse', sprite: 'warden', hp: 118, atk: 16, def: 3, mov: 3, xp: 220, gold: 48, attack: 'eclipse', behavior: 'warden', boss: true, hint: 'Corta em cruz a até 4 casas, se enxergar o alvo. Use os pilares para quebrar a mira.', drops: [{ item: 'anel_vigilia', chance: 0.35 }, { item: 'lasca_eclipse', chance: 0.6 }] },
-  escoria_viva: { id: 'escoria_viva', name: 'Escória Viva', sprite: 'slag', hp: 58, atk: 17, def: 4, mov: 3, xp: 90, gold: 14, attack: 'jato_escoria', behavior: 'slag', fireproof: true, hint: 'Metal derretido que anda. Não sofre com a descarga do piso: luta em cima dele sem medo.', drops: [{ item: 'brasa_viva', chance: 0.45 }] },
-  fagulha: { id: 'fagulha', name: 'Fagulha de Bronze', sprite: 'spark_imp', hp: 40, atk: 17, def: 2, mov: 4, xp: 80, gold: 12, attack: 'fagulha', behavior: 'spark', fly: true, hint: 'Voa e atira faíscas de longe. Frágil: derrube primeiro.', drops: [{ item: 'brasa_viva', chance: 0.35 }, { item: 'bronze_partido', chance: 0.12 }] },
+  esqueleto: { id: 'esqueleto', name: 'Esqueleto Guerreiro', sprite: 'm_esqueleto', hp: 34, atk: 9, def: 2, mov: 3, xp: 40, gold: 6, attack: 'corte', behavior: 'melee', hint: 'Avança em fila pela ponte. Segure a passagem e acerte de longe quando estiverem juntos.', drops: [{ item: 'costela_antiga', chance: 0.4 }, { item: 'cranio_runico', chance: 0.05 }, { item: 'manto_ossos', chance: 0.04 }] },
+  lobo: { id: 'lobo', name: 'Lobo do Breu', sprite: 'm_lobo', hp: 30, atk: 10, def: 1, mov: 4, xp: 45, gold: 7, attack: 'mordida', behavior: 'flank', hint: 'Rápido. Os lobos se dividem pelas duas rotas do tronco para cercar você.', drops: [{ item: 'pele_lobo', chance: 0.45 }] },
+  aranha: { id: 'aranha', name: 'Aranha Tecelã', sprite: 'm_aranha', hp: 24, atk: 8, def: 1, mov: 3, xp: 40, gold: 6, attack: 'teia', behavior: 'web', hint: 'Atira teia de longe: preso, você perde 2 de movimento por 2 turnos.', drops: [{ item: 'seda_aranha', chance: 0.45 }] },
+  aranha_mae: { id: 'aranha_mae', name: 'Aranha-Mãe', sprite: 'm_aranha_mae', hp: 62, atk: 11, def: 2, mov: 3, xp: 120, gold: 26, attack: 'teia_mae', behavior: 'brood', boss: true, hint: 'Lança uma rede em cruz que prende quem estiver junto. Afaste-se do grupo.', drops: [{ item: 'botas_batedor', chance: 0.35 }, { item: 'seda_aranha', chance: 1, qty: 2 }] },
+  morcego: { id: 'morcego', name: 'Morcego de Fuligem', sprite: 'm_morcego', hp: 30, atk: 13, def: 1, mov: 5, xp: 45, gold: 5, attack: 'rasante', behavior: 'flyer', fly: true, hint: 'Voa por cima dos vagonetes: os corredores não o seguram.', drops: [{ item: 'asa_morcego', chance: 0.4 }] },
+  golem: { id: 'golem', name: 'Golem de Escória', sprite: 'm_golem_escoria', hp: 120, atk: 19, def: 5, mov: 2, xp: 175, gold: 32, attack: 'pancada', behavior: 'charger', boss: true, hint: 'Marca uma linha vermelha e investe no turno seguinte. Saia da linha — ou congele-o.', drops: [{ item: 'couraca_escoria', chance: 0.35 }, { item: 'fragmento_escoria', chance: 0.8 }] },
+  sentinela: { id: 'sentinela', name: 'Sentinela de Pedra', sprite: 'm_sentinela', hp: 56, atk: 12, def: 5, mov: 3, xp: 70, gold: 12, attack: 'escudada', behavior: 'guard', hint: 'Fica colada num arqueiro: arqueiro protegido sofre metade do dano.', drops: [{ item: 'fragmento_escoria', chance: 0.25 }] },
+  arqueiro: { id: 'arqueiro', name: 'Arqueiro Espectral', sprite: 'm_arqueiro_espectral', hp: 32, atk: 13, def: 1, mov: 3, xp: 60, gold: 10, attack: 'flecha', behavior: 'archer', hint: 'Atira de longe, mas precisa de linha de visão: os pilares bloqueiam as flechas (e os seus disparos).', drops: [{ item: 'cinza_espectral', chance: 0.4 }] },
+  vigia: { id: 'vigia', name: 'Vigia do Eclipse', sprite: 'm_vigia', hp: 118, atk: 16, def: 3, mov: 3, xp: 220, gold: 48, attack: 'eclipse', behavior: 'warden', boss: true, hint: 'Corta em cruz a até 4 casas, se enxergar o alvo. Use os pilares para quebrar a mira.', drops: [{ item: 'anel_vigilia', chance: 0.35 }, { item: 'lasca_eclipse', chance: 0.6 }] },
+  escoria_viva: { id: 'escoria_viva', name: 'Escória Viva', sprite: 'm_escoria_viva', hp: 58, atk: 17, def: 4, mov: 3, xp: 90, gold: 14, attack: 'jato_escoria', behavior: 'slag', fireproof: true, hint: 'Metal derretido que anda. Não sofre com a descarga do piso: luta em cima dele sem medo.', drops: [{ item: 'brasa_viva', chance: 0.45 }] },
+  fagulha: { id: 'fagulha', name: 'Fagulha de Bronze', sprite: 'm_fagulha', hp: 40, atk: 17, def: 2, mov: 4, xp: 80, gold: 12, attack: 'fagulha', behavior: 'spark', fly: true, hint: 'Voa e atira faíscas de longe. Frágil: derrube primeiro.', drops: [{ item: 'brasa_viva', chance: 0.35 }, { item: 'bronze_partido', chance: 0.12 }] },
   sino_partido: { id: 'sino_partido', name: 'O Sino Partido', sprite: 'bell_golem', hp: 260, atk: 22, def: 5, mov: 2, xp: 420, gold: 90, attack: 'badalo', behavior: 'bell', boss: true, fireproof: true, hint: 'Couraça de bronze: só sofre dano cheio exposto pela alavanca. Prepara a Badalada (marca as casas em volta) e resiste à provocação enquanto prepara.', drops: [{ item: 'bronze_partido', chance: 1, qty: 2 }, { item: 'lasca_eclipse', chance: 0.4 }] },
 }
 

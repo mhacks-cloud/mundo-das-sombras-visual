@@ -7,7 +7,15 @@ import type { Battle, Ev, Unit, XY } from '../../../shared/rules.ts'
 
 TextureStyle.defaultOptions.scaleMode = 'nearest'
 
-interface Meta { file: string; fw: number; fh: number; frames: number; ax: number; ay: number; names?: string[]; x?: number; y?: number }
+// entrada do manifesto central (client/public/assets/manifest.json). Os campos opcionais vêm dos sprites recortados
+// das referências: grade de quadros, escala no mundo, direção natural, animações por nome, sombra, caixa de toque e
+// pontos de efeito (mão, cabeça, peito) — trocar o PNG não mexe em nenhuma regra de combate.
+export interface Meta {
+  file: string; fw: number; fh: number; frames: number; ax: number; ay: number; names?: string[]; x?: number; y?: number
+  cols?: number; scale?: number; facing?: 1 | -1; anims?: Record<string, number[]>; legacy?: Record<string, number>; fps?: Record<string, number>
+  shadow?: { w: number; h: number }; hit?: { w: number; h: number }; points?: Record<string, [number, number]>; height?: number
+  blend?: 'add'; temporary?: boolean; category?: string; looks?: Record<string, string>
+}
 type Pose = 'idle0' | 'idle1' | 'walk0' | 'walk1' | 'atk0' | 'atk1' | 'hurt' | 'down'
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
@@ -43,6 +51,10 @@ class UnitView {
   taunt: Sprite
   pips = new Graphics()
   pose: 'idle' | 'walk' | 'atk0' | 'atk1' | 'hurt' | 'down' = 'idle'
+  action: { anim: string; from: number; to: number; start: number } | null = null
+  downAt = 0
+  shadow = new Graphics()
+  k = 1 // escala do sprite no mundo
   phase = Math.random() * 1000
   facing: 1 | -1 = 1
   natural: 1 | -1
@@ -54,11 +66,16 @@ class UnitView {
     this.scene = scene
     this.u = u
     const sheet = sheetOverride ?? (u.sprite === 'mage' && u.owner && u.owner !== scene.hostId ? 'mage_guest' : u.sprite)
-    this.natural = ALLY_SHEETS.has(sheet) ? 1 : -1
+    const meta = scene.meta[sheet] ?? scene.meta.skeleton
+    this.natural = meta.facing ?? (ALLY_SHEETS.has(sheet) ? 1 : -1)
     this.base = scene.sprite(u.team === 'ally' ? 'base_blue' : 'base_red')
-    this.body = scene.sprite(sheet)
-    this.body.label = sheet
-    this.height = scene.meta[sheet].ay
+    this.body = scene.sprite(scene.meta[sheet] ? sheet : 'skeleton')
+    this.body.label = scene.meta[sheet] ? sheet : 'skeleton'
+    this.k = meta.scale ?? 1
+    this.height = meta.height ?? meta.ay
+    // sombra suave no chão, do tamanho do corpo (o anel de time fica por cima)
+    const sw = meta.shadow?.w ?? 16, sh = meta.shadow?.h ?? 5
+    this.shadow.ellipse(0, 1, sw / 2, sh / 2).fill({ color: 0x05020a, alpha: 0.38 }).ellipse(0, 1, sw / 3, sh / 3).fill({ color: 0x05020a, alpha: 0.22 })
     this.shield = scene.sprite('shield')
     this.ice = scene.sprite('ice_block')
     this.web = scene.sprite('web')
@@ -67,19 +84,36 @@ class UnitView {
     this.shield.visible = false
     this.ice.visible = false
     this.web.visible = false
-    this.c.addChild(this.base, this.web, this.body, this.ice, this.shield, this.bar, this.taunt, this.pips)
-    this.body.y = 3
+    this.c.addChild(this.shadow, this.base, this.web, this.body, this.ice, this.shield, this.bar, this.taunt, this.pips)
+    this.body.y = meta.anims ? 1 : 3
     this.ice.y = 4
     this.shield.y = 5
     this.web.y = 1
   }
-  setPose(p: Pose) { this.body.texture = this.scene.frame(this.body.label, p) }
+  // poses antigas (atk0, atk1, hurt, down) continuam valendo; nas folhas novas cada uma toca um trecho da animação
+  setPose(p: Pose) {
+    const m = this.scene.meta[this.body.label]
+    if (!m.anims) { this.body.texture = this.scene.frame(this.body.label, p); return }
+    const now = performance.now()
+    if (p === 'atk0') this.play('atk', 0, 1, now)
+    else if (p === 'atk1') this.play('atk', 1, 99, now)
+    else if (p === 'hurt') this.play('hurt', 0, 99, now)
+    else if (p === 'down') { this.downAt = now; this.action = null }
+    else this.body.texture = this.scene.frame(this.body.label, p)
+  }
+  // trecho [from, to] de uma animação, tocado uma vez a partir de agora
+  play(anim: string, from: number, to: number, now = performance.now()) {
+    const m = this.scene.meta[this.body.label]
+    if (!m.anims?.[anim]) return
+    this.action = { anim, from, to: Math.min(to, m.anims[anim].length - 1), start: now }
+  }
+  cast() { this.play('cast', 0, 99) }
   place(x: number, y: number) {
     this.c.position.set(x, y)
     this.c.zIndex = y * 10 + (this.u.team === 'ally' ? 1 : 0)
   }
   cell(gx: number, gy: number) { const p = this.scene.g.center(gx, gy); this.place(p.x, p.y) }
-  face(dir: 1 | -1) { this.facing = dir; this.body.scale.x = dir * this.natural }
+  face(dir: 1 | -1) { this.facing = dir; this.body.scale.set(dir * this.natural * this.k, this.k) }
   sync(u: Unit) {
     this.u = u
     this.face(u.facing)
@@ -88,14 +122,14 @@ class UnitView {
     this.web.visible = ((u.webbed ?? 0) > 0 || !!u.slowed) && u.hp > 0
     this.drawBar()
     this.drawTaunt()
-    if (u.hp <= 0 && !this.dead) { this.dead = true; this.pose = 'down'; this.setPose('down'); this.base.alpha = 0.25; this.web.visible = false }
-    if (u.hp > 0 && this.dead) { this.dead = false; this.pose = 'idle'; this.base.alpha = 1; this.c.alpha = 1 }
+    if (u.hp <= 0 && !this.dead) { this.dead = true; this.pose = 'down'; this.setPose('down'); this.base.alpha = 0.25; this.shadow.alpha = 0.5; this.web.visible = false }
+    if (u.hp > 0 && this.dead) { this.dead = false; this.pose = 'idle'; this.base.alpha = 1; this.shadow.alpha = 1; this.c.alpha = 1 }
   }
   drawBar() {
     const u = this.u
     this.bar.clear()
     if (u.hp <= 0 || u.hp >= u.hpMax) return
-    const w = u.boss ? 20 : 14, y = -Math.min(46, this.height) + 1
+    const w = u.boss ? 20 : 14, y = -Math.round(this.height) - 2
     this.bar.rect(-w / 2 - 1, y - 1, w + 2, 4).fill(0x140c1c)
     this.bar.rect(-w / 2, y, w, 2).fill(0x3a1a22)
     this.bar.rect(-w / 2, y, Math.max(1, Math.round((w * u.hp) / u.hpMax)), 2).fill(u.team === 'ally' ? 0x5fb0ff : 0xe2404e)
@@ -106,11 +140,34 @@ class UnitView {
     this.taunt.visible = !!t
     this.pips.clear()
     if (!t) return
-    const top = -Math.min(52, this.height) - 2
+    const top = -Math.round(this.height) - 7
     this.taunt.position.set(0, top)
     for (let i = 0; i < t.turns; i++) this.pips.rect(-t.turns * 2 + i * 4, top + 2, 3, 3).fill(0x140c1c).rect(-t.turns * 2 + i * 4 + 0.5, top + 2.5, 2, 2).fill(0xff6a5a)
   }
   tick(now: number) {
+    const name = this.body.label
+    const m = this.scene.meta[name]
+    if (m.anims) {
+      const fps = m.fps ?? {}
+      if (this.dead) {
+        // derrota: toca a queda uma vez e fica no último quadro
+        const d = m.anims.down
+        const i = Math.min(d.length - 1, Math.floor((now - this.downAt) / (1000 / (fps.down ?? 8))))
+        this.body.texture = this.scene.tex[name][d[Math.max(0, i)]]
+        return
+      }
+      const a = this.action
+      if (a) {
+        const list = m.anims[a.anim]
+        const i = a.from + Math.floor((now - a.start) / (1000 / (fps[a.anim] ?? 10)))
+        if (i <= a.to) { this.body.texture = this.scene.tex[name][list[i]]; return }
+        // ataque: segura o último quadro do golpe até a cena mandar voltar ao descanso
+        if (a.anim === 'atk' && a.to < list.length - 1 && this.pose !== 'idle') { this.body.texture = this.scene.tex[name][list[a.to]]; return }
+        this.action = null
+      }
+      this.body.texture = this.scene.clip(name, this.pose === 'walk' ? 'walk' : 'idle', now + this.phase)
+      return
+    }
     if (this.dead) return
     const fly = this.body.label === 'bat' || this.body.label === 'spark_imp'
     if (this.pose === 'idle') this.setPose(Math.floor((now + this.phase) / (fly ? 180 : 520)) % 2 ? 'idle1' : 'idle0')
@@ -130,23 +187,37 @@ export class Actor {
   walking = false
   phase = Math.random() * 1000
   scene: Scene
+  natural: 1 | -1 = 1
+  k = 1
+  top = 44
   constructor(scene: Scene, sheet: string, withBase: boolean, marker: boolean) {
     this.scene = scene
     this.sheet = sheet
+    const m = scene.meta[sheet]
+    this.natural = m.facing ?? 1
+    this.k = m.scale ?? 1
+    this.top = Math.round(m.height ?? 44)
+    if (m.anims) { const sh = new Graphics().ellipse(0, 1, (m.shadow?.w ?? 16) / 2, (m.shadow?.h ?? 5) / 2).fill({ color: 0x05020a, alpha: 0.35 }); this.c.addChild(sh) }
     if (withBase) { this.base = scene.sprite('base_blue'); this.c.addChild(this.base) }
     this.body = scene.sprite(sheet)
-    this.body.y = 3
+    this.body.y = m.anims ? 1 : 3
     this.c.addChild(this.body)
-    if (marker) { this.marker = scene.sprite('marker'); this.marker.y = -44; this.c.addChild(this.marker) }
+    if (marker) { this.marker = scene.sprite('marker'); this.marker.y = -this.top; this.c.addChild(this.marker) }
   }
   at(x: number, y: number) { this.x = x; this.y = y; const p = this.scene.g.center(x, y); this.place(p.x, p.y) }
   place(px: number, py: number) { this.c.position.set(px, py); this.c.zIndex = py * 10 + 2 }
-  face(d: 1 | -1) { this.body.scale.x = d }
+  face(d: 1 | -1) { this.body.scale.set(d * this.natural * this.k, this.k) }
   tick(now: number) {
-    const names = this.scene.meta[this.sheet].names ?? []
+    const m = this.scene.meta[this.sheet]
+    if (m.anims) {
+      this.body.texture = this.scene.clip(this.sheet, this.walking ? 'walk' : 'idle', now + this.phase)
+      if (this.marker) this.marker.y = -this.top - 2 + Math.round(Math.sin(now / 260) * 1.5)
+      return
+    }
+    const names = m.names ?? []
     const walk = this.walking && names.includes('walk0')
     this.body.texture = this.scene.frame(this.sheet, walk ? (Math.floor(now / 110) % 2 ? 'walk1' : 'walk0') : Math.floor((now + this.phase) / 520) % 2 ? 'idle1' : 'idle0')
-    if (this.marker) this.marker.y = -46 + Math.round(Math.sin(now / 260) * 1.5)
+    if (this.marker) this.marker.y = -this.top - 2 + Math.round(Math.sin(now / 260) * 1.5)
   }
 }
 
@@ -195,7 +266,8 @@ export class Scene {
     await Promise.all(Object.entries(this.meta).map(async ([name, m]) => {
       const t = (await Assets.load(base + m.file)) as Texture
       t.source.scaleMode = 'nearest'
-      this.tex[name] = Array.from({ length: m.frames }, (_, i) => new Texture({ source: t.source, frame: new Rectangle(i * m.fw, 0, m.fw, m.fh) }))
+      const cols = m.cols ?? m.frames
+      this.tex[name] = Array.from({ length: m.frames }, (_, i) => new Texture({ source: t.source, frame: new Rectangle((i % cols) * m.fw, Math.floor(i / cols) * m.fh, m.fw, m.fh) }))
       this.images[name] = t.source.resource as HTMLImageElement
     }))
     this.app.stage.addChild(this.root)
@@ -246,11 +318,21 @@ export class Scene {
     const m = this.meta[name]
     const s = new Sprite(this.tex[name][frame])
     s.anchor.set(m.ax / m.fw, m.ay / m.fh)
+    if (m.scale) s.scale.set(m.scale)
+    if (m.blend === 'add') s.blendMode = 'add'
     return s
   }
   frame(name: string, pose: string) {
     const m = this.meta[name]
+    if (m.legacy && pose in m.legacy) return this.tex[name][m.legacy[pose]]
     return this.tex[name][Math.max(0, m.names?.indexOf(pose) ?? 0)]
+  }
+  // quadro de uma animação em laço (descanso, andar) no instante t
+  clip(name: string, anim: string, t: number) {
+    const m = this.meta[name]
+    const list = m.anims?.[anim] ?? m.anims?.idle ?? [0]
+    const fps = m.fps?.[anim] ?? 6
+    return this.tex[name][list[Math.floor(t / (1000 / fps)) % list.length]]
   }
   anim(name: string, x: number, y: number, fps: number, start = 0) {
     const s = this.sprite(name, start % this.meta[name].frames)
@@ -267,15 +349,29 @@ export class Scene {
 
   // quadro parado de um sprite como <canvas> (retratos, prévias e ícones das criaturas na interface)
   still(name: string, pose = 'idle0', scale = 2): HTMLCanvasElement {
-    const m = this.meta[name]
-    const i = Math.max(0, m.names?.indexOf(pose) ?? 0)
+    const m = this.meta[name] ?? this.meta.skeleton
+    if (!this.meta[name]) name = 'skeleton'
+    const i = m.legacy?.[pose] ?? Math.max(0, m.names?.indexOf(pose) ?? 0)
+    const cols = m.cols ?? m.frames
+    const sx = (i % cols) * m.fw, sy = Math.floor(i / cols) * m.fh
     const c = document.createElement('canvas')
-    c.width = m.fw * scale
-    c.height = m.fh * scale
+    c.className = 'px'
     const ctx = c.getContext('2d')!
     ctx.imageSmoothingEnabled = false
-    ctx.drawImage(this.images[name], i * m.fw, 0, m.fw, m.fh, 0, 0, m.fw * scale, m.fh * scale)
-    c.className = 'px'
+    if (!m.scale) {
+      c.width = m.fw * scale
+      c.height = m.fh * scale
+      ctx.drawImage(this.images[name], sx, sy, m.fw, m.fh, 0, 0, m.fw * scale, m.fh * scale)
+      return c
+    }
+    // folha fina (recortada das referências): guarda os pixels originais e só reduz pelo CSS, no tamanho do mundo
+    const k = m.scale * scale
+    const pad = Math.round(m.fw * 0.12)
+    c.width = m.fw - 2 * pad
+    c.height = m.fh
+    ctx.drawImage(this.images[name], sx + pad, sy, m.fw - 2 * pad, m.fh, 0, 0, m.fw - 2 * pad, m.fh)
+    c.style.width = Math.round(c.width * k) + 'px'
+    c.style.height = Math.round(c.height * k) + 'px'
     return c
   }
 
@@ -468,7 +564,8 @@ export class Scene {
       for (const v of [...this.views.values()].sort((a, b) => b.c.zIndex - a.c.zIndex)) {
         if (v.dead) continue
         const b = v.c
-        const w = Math.max(9, this.meta[v.body.label].fw / 2 - 4)
+        const mm = this.meta[v.body.label]
+        const w = mm.hit ? Math.max(9, mm.hit.w / 2) : Math.max(9, mm.fw / 2 - 4)
         if (Math.abs(p.x - b.x) <= w && p.y <= b.y + 4 && p.y >= b.y - v.height + 6) return [v.u.x, v.u.y]
       }
       for (const a of [...this.actors].sort((x, y) => y.c.zIndex - x.c.zIndex)) {

@@ -19,6 +19,8 @@ import { MAPS, NPCS, SPOTS, GATE_CELLS, VILA_SPAWN, VILA_RETURN, standable, type
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const ASSET = import.meta.env.BASE_URL + 'assets/'
+// caminho de qualquer recurso pelo manifesto central (as pastas por categoria ficam só no manifesto)
+const art = (name: string) => ASSET + (scene.meta[name]?.file ?? name + '.png')
 const params = new URLSearchParams(location.search)
 const profile = params.get('perfil') ?? ''
 const TOKEN_KEY = 'mds:token' + (profile ? ':' + profile : '')
@@ -166,7 +168,7 @@ function onMessage(m: ServerMsg) {
 }
 
 // ------------------------------------------------------------------ seleção de personagem
-const portraitOf = (classe: Classe | undefined, look: Look | undefined) => ASSET + portraitName(classe, look) + '.png'
+const portraitOf = (classe: Classe | undefined, look: Look | undefined) => art(portraitName(classe, look))
 const heroSprite = (c: { classe?: Classe; look?: Look } | null | undefined) => spriteOf(c?.classe, c?.look)
 // companhia preferida de cada herói (solo ou Lia), guardada no aparelho
 const partyKey = () => 'mds:party:' + (st.heroId || 'x')
@@ -856,7 +858,7 @@ function renderActions(r: RoomState, b: Battle, me: Unit | undefined, my: boolea
     btn.className = 'skill' + (st.sel.spell === id && !st.sel.item && my ? ' sel' : '') + (s.basic ? ' basic' : '') + (me && me.mp < cost ? ' off' : '') + (s.free && b.dashed ? ' off' : '')
     btn.title = `${s.name} — ${spellDesc(id)}`
     btn.setAttribute('aria-label', `${s.verb}: ${s.name}`)
-    btn.innerHTML = `<img alt="" src="${ASSET}${s.icon}.png">` + (cost ? `<span class="cost">${cost}</span>` : '') + `<span class="verb">${esc(s.verb)}</span>`
+    btn.innerHTML = `<img alt="" src="${art(s.icon)}">` + (cost ? `<span class="cost">${cost}</span>` : '') + `<span class="verb">${esc(s.verb)}</span>`
     btn.onclick = () => selectSpell(id)
     skills.appendChild(btn)
   }
@@ -866,7 +868,7 @@ function renderActions(r: RoomState, b: Battle, me: Unit | undefined, my: boolea
     btn.className = 'skill potion' + (st.sel.item === id && my ? ' sel' : '')
     btn.title = `${ITEMS[id].name} — ${ITEMS[id].desc}`
     btn.setAttribute('aria-label', ITEMS[id].name)
-    btn.innerHTML = `<img alt="" src="${ASSET}item_${id}.png"><span class="cost">×${q}</span><span class="verb">Beber</span>`
+    btn.innerHTML = `<img alt="" src="${art('item_' + id)}"><span class="cost">×${q}</span><span class="verb">Beber</span>`
     btn.onclick = () => selectItem(id)
     skills.appendChild(btn)
   }
@@ -1212,7 +1214,7 @@ const stills = (scale = 2) => { for (const s of $('modal').querySelectorAll<HTML
 const sheetFoot = () => `<div class="sheet-foot"><button class="btn alt" data-act="close">Fechar</button></div>`
 const closeX = `<button class="x" data-act="close" aria-label="Fechar">×</button>`
 
-const icon = (name: string) => `<img alt="" src="${ASSET}${name}.png">`
+const icon = (name: string) => `<img alt="" src="${art(name)}">`
 const itemRow = (id: string, qty: number, extra = '', act = '') => {
   const it = ITEMS[id]
   return `<div class="row ${it.rarity}${act ? ' tap' : ''}${st.bagSel === id ? ' picked' : ''}" ${act}>${icon('item_' + id)}<div class="grow"><b>${esc(it.name)}${qty > 1 ? ' ×' + qty : ''}</b><small>${esc(it.desc)}</small></div>${extra}</div>`

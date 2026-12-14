@@ -1,7 +1,7 @@
 // Gera todos os sprites PNG do jogo em client/public/assets + manifest.json.
 // Uso: node tools/gen-sprites.ts [--scene caminho.png]  (a prévia monta a sala como no primeiro turno)
-import { writeFileSync, mkdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { writeFileSync, mkdirSync, readFileSync, existsSync } from 'node:fs'
+import { join, dirname } from 'node:path'
 import { Pix, strip } from './pix.ts'
 import { mage, warrior, skeleton, portrait, POSES } from './art-chars.ts'
 import * as E from './art-env.ts'
@@ -14,14 +14,38 @@ import { ITEMS } from '../shared/data.ts'
 const OUT_DIR = join(import.meta.dirname, '..', 'client', 'public', 'assets')
 mkdirSync(OUT_DIR, { recursive: true })
 
-type Entry = { file: string; fw: number; fh: number; frames: number; ax: number; ay: number; names?: string[]; x?: number; y?: number }
+type Entry = { file: string; fw: number; fh: number; frames: number; ax: number; ay: number; names?: string[]; x?: number; y?: number; category?: string }
 const manifest: Record<string, Entry> = {}
 const saved: Record<string, Pix> = {}
 
+// cada recurso vai para a pasta da sua categoria (o manifesto central guarda o caminho)
+export const CATEGORIES = ['characters', 'monsters', 'bosses', 'tilesets', 'environment', 'effects', 'animations', 'icons', 'equipment', 'portraits', 'ui', 'audio'] as const
+const CHARS = /^(mage|mage_guest|mage_verde|warrior|merchant|scout|smith|paladin|ranger|cleric)(_azul|_verde)?$/
+const MONSTERS = new Set(['skeleton', 'wolf', 'spider', 'bat', 'sentinel', 'archer', 'slag', 'spark_imp'])
+const BOSSES = new Set(['spider_mother', 'golem', 'warden', 'bell_golem'])
+const TILES = /^(floor|slab_|water|grass_vila|trail_vila|forge_plate|forge_warn|forge_safe|seal|rail|walls)/
+const UI = new Set(['hl', 'base_blue', 'base_red', 'base_gold', 'marker'])
+const EFFECTS = new Set(['bolt', 'spark', 'slash', 'dart', 'ice_shard', 'ice_block', 'shield', 'flame', 'flame_blue', 'forge_fire', 'web', 'charge', 'arrow', 'web_shot', 'dust', 'taunt'])
+export function categoryOf(name: string): (typeof CATEGORIES)[number] {
+  if (name.startsWith('portrait')) return 'portraits'
+  if (name.startsWith('icon_')) return 'icons'
+  if (name.startsWith('item_')) return 'equipment'
+  if (CHARS.test(name)) return 'characters'
+  if (MONSTERS.has(name)) return 'monsters'
+  if (BOSSES.has(name)) return 'bosses'
+  if (UI.has(name)) return 'ui'
+  if (EFFECTS.has(name)) return 'effects'
+  if (TILES.test(name)) return 'tilesets'
+  return 'environment'
+}
+
 function save(name: string, frames: Pix[], ax: number, ay: number, names?: string[], extra: Partial<Entry> = {}) {
   const img = frames.length === 1 ? frames[0] : strip(frames)
-  writeFileSync(join(OUT_DIR, name + '.png'), img.png())
-  manifest[name] = { file: name + '.png', fw: frames[0].w, fh: frames[0].h, frames: frames.length, ax, ay, ...(names ? { names } : {}), ...extra }
+  const category = categoryOf(name)
+  const file = category + '/' + name + '.png'
+  mkdirSync(dirname(join(OUT_DIR, file)), { recursive: true })
+  writeFileSync(join(OUT_DIR, file), img.png())
+  manifest[name] = { file, fw: frames[0].w, fh: frames[0].h, frames: frames.length, ax, ay, ...(names ? { names } : {}), ...extra, category }
   saved[name] = img
 }
 
@@ -150,6 +174,13 @@ save('arrow', [W.arrow()], 7, 2)
 save('web_shot', [W.webShot()], 5, 5)
 save('dust', [0, 1, 2].map((f) => W.dust(f)), 12, 8)
 
-writeFileSync(join(OUT_DIR, 'manifest.json'), JSON.stringify({ tile: { w: TW, h: TH }, sprites: manifest }, null, 1))
+// sprites recortados das referências (tools/refs/bake_anims.py): personagens, monstros, retratos e efeitos
+const BAKED = join(import.meta.dirname, '..', 'art', 'baked.json')
+if (existsSync(BAKED)) {
+  const baked = JSON.parse(readFileSync(BAKED, 'utf8')) as Record<string, Entry>
+  for (const [k, v] of Object.entries(baked)) manifest[k] = v
+}
+for (const c of CATEGORIES) mkdirSync(join(OUT_DIR, c), { recursive: true })
+writeFileSync(join(OUT_DIR, 'manifest.json'), JSON.stringify({ version: 2, tile: { w: TW, h: TH }, categories: CATEGORIES, sprites: manifest }, null, 1))
 console.log(`${Object.keys(manifest).length} sprites gerados em ${OUT_DIR}`)
 
