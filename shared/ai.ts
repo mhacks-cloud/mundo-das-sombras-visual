@@ -5,7 +5,7 @@ import { CANAL_ROW, HOLD_CELL, N } from './layout.ts'
 import { lineOfSight, lineCells, standable, charAt } from './maps.ts'
 import {
   type Battle, type Unit, type XY, reachable, destinations, foesOf, friendsOf, dist, areaCells, unitAt, distanceField, key, DIRS, alive,
-  mapOf, needsSight, previewDamage, guarded, evaluate, spellRange, spellCost, healOf, sealAt, lineFrom, ringCells, shadowLanding, rangeCells,
+  mapOf, needsSight, previewDamage, guarded, evaluate, spellRange, spellCost, healOf, sealAt, lineFrom, ringCells, shadowLanding, rangeCells, canCall,
 } from './rules.ts'
 
 export type Intent =
@@ -16,6 +16,7 @@ export type Intent =
   | { type: 'charge' }
   | { type: 'ringMark' }
   | { type: 'ring' }
+  | { type: 'call' }
   | { type: 'end' }
 export interface Plan { steps: Intent[]; reason: string }
 
@@ -479,9 +480,50 @@ export function planEnemy(b: Battle, u: Unit): Plan {
       if (!u.chargeCd && near >= 1) return { steps: [{ type: 'ringMark' }], reason: 'prepara a Badalada' }
       return approach(b, u, null, 'avança', 'badalo')
     }
-    case 'guard': {
+    case 'ranged':
+      return planRanged(b, u, 2)
+    case 'caster':
+      return planRanged(b, u, 3)
+    case 'rooted':
+      // Boca de Espinhos: não anda; cospe em quem estiver ao alcance
+      return planRanged(b, u, 0)
+    case 'support': {
+      // Cogumelo: cura o aliado mais ferido ao alcance; senão, solta esporos tóxicos de longe
+      const heal = u.spells.find((sp) => SPELLS[sp].effect === 'heal')
+      if (heal) {
+        const hurt = friendsOf(b, u).filter((f) => f.hp < f.hpMax * 0.7)
+        let best: { v: number; p: XY; t: Unit } | null = null
+        for (const p of positions(b, u))
+          for (const f of hurt) {
+            if (dist(p[0], p[1], f.x, f.y) > SPELLS[heal].range) continue
+            const v = (f.hpMax - f.hp) + (f.boss ? 6 : 0) + Math.min(3, nearest(b, u, p[0], p[1])) - (p[0] !== u.x || p[1] !== u.y ? 0.5 : 0)
+            if (!best || v > best.v) best = { v, p, t: f }
+          }
+        if (best) return { steps: withMove(u, best.p, { type: 'cast', spell: heal, x: best.t.x, y: best.t.y }), reason: 'cura ' + best.t.name }
+      }
+      return planRanged(b, u, 2)
+    }
+    case 'summoner': {
+      // Goblin Chefe: chama um batedor quando pode; senão, cerca como um lobo
+      if (canCall(b, u)) return { steps: [{ type: 'call' }], reason: 'chama reforços' }
+      return approach(b, u, null, 'avança')
+    }
+    case 'ancient': {
+      // Ancião do Breu: Esmagar Raízes marcada → esmaga; chama brotos; com heróis em volta, marca o chão
+      if (u.charge?.length) return { steps: [{ type: 'ring' }], reason: 'Esmagar Raízes!' }
+      const near = ringCells(b, u).filter(([x, y]) => { const t = unitAt(b, x, y); return t && t.team !== u.team }).length
+      if (!u.chargeCd && near >= 1) return { steps: [{ type: 'ringMark' }], reason: 'marca as raízes' }
+      if (canCall(b, u)) return { steps: [{ type: 'call' }], reason: 'chama brotos' }
+      return approach(b, u, null, 'avança')
+    }
+    case 'guard':
+    case 'defensive': {
       // sentinela: fica colada num arqueiro, do lado de onde vêm os heróis
-      const archers = friendsOf(b, u).filter((o) => o.behavior === 'archer')
+      // Raiz Viva: fica colada em quem atira, conjura ou cura (ou no aliado mais frágil)
+      const keep = new Set(['ranged', 'caster', 'support', 'archer', 'spark', 'web'])
+      const archers = u.behavior === 'guard'
+        ? friendsOf(b, u).filter((o) => o.behavior === 'archer')
+        : (() => { const f = friendsOf(b, u).filter((o) => o.id !== u.id && o.behavior !== 'defensive'); const k = f.filter((o) => keep.has(o.behavior ?? '')); return k.length ? k : f.filter((o) => o.boss) })()
       if (!archers.length) return approach(b, u, null, 'avança')
       const adj = foes.filter((f) => dist(u.x, u.y, f.x, f.y) === 1)
       const ward = archers.reduce((a, c) => (dist(u.x, u.y, c.x, c.y) < dist(u.x, u.y, a.x, a.y) ? c : a), archers[0])

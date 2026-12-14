@@ -6,6 +6,7 @@ import {
   SPELLS, ENEMIES, LIA, REGIONS, CLASSES, WEB_PENALTY, GUARD_FACTOR, CHARGE_POWER, RING_POWER, SEAL_FACTOR, SERVANT, effectiveStats, liaStats, spriteOf, servantStats,
   type SpellId, type Character, type EnemyDef, type Behavior, type RegionId, type Classe, type Element,
 } from './data.ts'
+import { statsAt, MONSTER_BY_ID } from './catalog.ts'
 
 export type XY = [number, number]
 
@@ -62,6 +63,10 @@ export interface Unit {
   master?: string // servo: id do necromante
   res?: Partial<Record<Element, number>> // multiplicador por elemento (<1 resiste, >1 fraqueza)
   elite?: boolean
+  summonCd?: number // criaturas que chamam reforços (Goblin Chefe, Ancião do Breu)
+  calls?: number // quantas vezes já chamou (o total é limitado: a luta sempre acaba)
+  xp?: number // recompensa já escalada pelo nível da arena (criaturas do catálogo)
+  gold?: number
 }
 
 export interface Seal { owner: string; x: number; y: number; cells: XY[]; turns: number; burn: number }
@@ -84,6 +89,7 @@ export interface Battle {
   retreated?: boolean
   seals?: Seal[]
   forge?: Forge | null
+  spawned?: number // reforços chamados nesta batalha (ids únicos)
   goal?: Goal | null
   stage?: number
   stages?: number
@@ -268,8 +274,10 @@ export const needsSight = (spell: SpellId) => SPELLS[spell].target !== 'ally' &&
 export const canUse = (u: Unit, spell: SpellId, b?: Battle) => spell === u.basic || u.spells.includes(spell) || (spell === 'alavanca' && u.kind === 'hero' && !!b?.forge)
 
 // arqueiro colado numa sentinela viva sofre metade do dano
+// e qualquer criatura colada numa Raiz Viva (defensiva) também
 export const guarded = (b: Battle, t: Unit) =>
-  t.behavior === 'archer' && b.units.some((s) => alive(s) && s.behavior === 'guard' && s.team === t.team && dist(s.x, s.y, t.x, t.y) === 1)
+  (t.behavior === 'archer' && b.units.some((s) => alive(s) && s.behavior === 'guard' && s.team === t.team && dist(s.x, s.y, t.x, t.y) === 1)) ||
+  (t.team === 'enemy' && t.behavior !== 'defensive' && b.units.some((s) => alive(s) && s.behavior === 'defensive' && s.team === t.team && s.id !== t.id && dist(s.x, s.y, t.x, t.y) === 1))
 export const sealAt = (b: Battle, x: number, y: number) => (b.seals ?? []).find((s) => inCells(s.cells, x, y))
 // aliado colado num paladino com Bastião
 const bastion = (b: Battle, t: Unit) => t.team === 'ally' && b.units.some((p) => alive(p) && p.id !== t.id && p.team === 'ally' && has(p, 'pal_bastiao') && dist(p.x, p.y, t.x, t.y) === 1)
@@ -705,6 +713,46 @@ export function applyRing(b: Battle, u: Unit): Ev[] {
   return [{ k: 'ring', u: u.id, cells, hits }]
 }
 
+// Goblin Chefe e Ancião do Breu: chamam reforços nas casas livres em volta (no máximo 2 vivos por invocador)
+export function callCells(b: Battle, u: Unit): XY[] {
+  const m = mapOf(b)
+  const out: XY[] = []
+  for (let r = 1; r <= 2 && out.length < 2; r++)
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      const x = u.x + dx, y = u.y + dy
+      if (Math.abs(dx) + Math.abs(dy) !== r || !standable(m, x, y) || unitAt(b, x, y) || out.some(([a, c]) => a === x && c === y)) continue
+      out.push([x, y])
+    }
+  return out
+}
+export const maxCalls = (u: Unit) => (u.behavior === 'ancient' ? 4 : 2)
+export const callers = (b: Battle, u: Unit) => b.units.filter((o) => alive(o) && o.master === u.id).length
+export function canCall(b: Battle, u: Unit) {
+  const d = u.enemy ? ENEMIES[u.enemy] : null
+  return !!d?.summon && !u.summonCd && (u.calls ?? 0) < maxCalls(u) && callers(b, u) < 2 && callCells(b, u).length > 0
+}
+export function applyCall(b: Battle, u: Unit): Ev[] {
+  const d = ENEMIES[ENEMIES[u.enemy!].summon!]
+  const evs: Ev[] = []
+  // o Ancião chama dois brotos quando há mais de um herói; sozinho, um
+  const want = u.behavior === 'ancient' && b.units.filter((o) => o.kind === 'hero' && alive(o)).length > 1 ? 2 : 1
+  for (const [x, y] of callCells(b, u).slice(0, Math.min(want, 2 - callers(b, u)))) {
+    b.spawned = (b.spawned ?? 0) + 1
+    const e = enemyUnit('c' + b.spawned, d, x, y, 1, 1, { level: u.level })
+    e.master = u.id
+    e.xp = Math.round((e.xp ?? d.xp) * 0.5) // reforço chamado vale metade
+    e.gold = 0
+    b.units.push(e)
+    b.order.push(e.id)
+    evs.push({ k: 'summon', u: u.id, unit: { ...e } })
+  }
+  u.summonCd = u.behavior === 'ancient' ? 4 : 3
+  u.calls = (u.calls ?? 0) + 1
+  b.acted = true
+  b.moved = true
+  return evs
+}
+
 export function checkEnd(b: Battle): Ev | null {
   if (b.status !== 'active') return null
   if (!b.units.some((u) => u.team === 'enemy' && alive(u))) { b.status = 'victory'; return { k: 'end', status: 'victory' } }
@@ -822,6 +870,7 @@ export function advance(b: Battle): Ev[] {
       continue
     }
     if (u.chargeCd) u.chargeCd--
+    if (u.summonCd) u.summonCd--
     u.slowed = (u.webbed ?? 0) > 0
     if (u.webbed) u.webbed--
     if (u.team === 'ally' && u.mpMax > 0 && u.mp < u.mpMax) {
@@ -858,7 +907,22 @@ export function liaUnit(x: number, y: number, level = 9): Unit {
     spells: ['escudo_lia'], basic: LIA.attack, shield: 0, shieldTurns: 0, frozen: false, owner: null, level, facing: 1,
   }
 }
-export function enemyUnit(id: string, d: EnemyDef, x: number, y: number, scale = 1, hpScale = 1): Unit {
+export interface EnemyOpts { level?: number; elite?: boolean }
+export function enemyUnit(id: string, d: EnemyDef, x: number, y: number, scale = 1, hpScale = 1, o: EnemyOpts = {}): Unit {
+  // criaturas do catálogo: atributos saem do papel e do nível da arena; a variante elite multiplica
+  const cat = d.role ? MONSTER_BY_ID[d.id] : undefined
+  if (cat) {
+    const lv = Math.max(1, o.level ?? cat.level)
+    const st = statsAt(cat.role, lv, !!o.elite && !cat.elite)
+    const hp = Math.max(6, Math.round(st.hp * hpScale))
+    return {
+      id, team: 'enemy', kind: 'enemy', name: o.elite && !cat.elite ? cat.name + ' Elite' : cat.name, sprite: d.sprite, x, y,
+      hp, hpMax: hp, mp: 0, mpMax: 0, atk: st.atk, def: st.def, mov: st.mov,
+      spells: [...(cat.spells ?? [])], basic: cat.attack, shield: 0, shieldTurns: 0, frozen: false, owner: null, level: lv, facing: -1,
+      enemy: d.id, behavior: cat.behavior, fly: cat.fly, boss: cat.boss, charge: null, chargeCd: 0, summonCd: cat.behavior === 'ancient' ? 1 : 2,
+      res: cat.res ? { ...cat.res } : undefined, elite: !!o.elite || !!cat.elite, xp: st.xp, gold: st.gold,
+    }
+  }
   const hp = Math.max(8, Math.round(d.hp * scale * hpScale))
   return {
     id, team: 'enemy', kind: 'enemy', name: scale < 1 ? d.name.replace('Guerreiro', 'Rachado') : d.name, sprite: d.sprite, x, y,
@@ -906,7 +970,7 @@ export function formation(kind: 'intro' | 'patrulha', rand: () => number, count 
 }
 
 // party: quantos aliados entram (heróis + Lia). Solo é o padrão; grupos maiores trazem mais criaturas e mais vida
-export interface EncounterOpts { first: boolean; level: number; sino?: string; easy?: boolean; party?: number; stage?: number; desafio?: boolean }
+export interface EncounterOpts { first: boolean; level: number; partyLevel?: number; sino?: string; easy?: boolean; party?: number; stage?: number; desafio?: boolean }
 export const PARTY_HP = [0.85, 1, 1.12, 1.24] // criaturas comuns
 export const BOSS_HP = [0.8, 1, 1.35, 1.65]
 export const DESAFIO_HP = [1, 1.25, 1.65, 2.05] // chefe do Desafio, por número de jogadores (1–4)
@@ -934,6 +998,24 @@ export function encounterFor(region: RegionId, rand: () => number, o: EncounterO
     // nova tentativa depois de perder a primeira caça do tutorial: esqueletos ainda mais rachados
     const scale = o.easy ? base * 0.7 : base
     return { kind, enemies: formation(kind, rand, count).map(([x, y], i) => enemyUnit('e' + (i + 1), ENEMIES.esqueleto, x, y, scale, PARTY_HP[n - 1])) }
+  }
+  // arenas do catálogo: o encontro vem dos dados da região (spawns) e as criaturas sobem até o nível do grupo
+  const spec = REGIONS[region].spawns
+  if (spec) {
+    const [lo, hi] = REGIONS[region].levels
+    const lv = Math.max(lo, Math.min(hi, o.partyLevel ?? o.level))
+    const enemies: Unit[] = []
+    for (const sp of spec) {
+      if ((sp.party ?? 1) > n) continue
+      if (sp.repeat && o.first) continue
+      if (sp.chance !== undefined && rand() >= sp.chance) continue
+      const swap = !o.first && !!sp.alt && rand() < (sp.altChance ?? 0)
+      const d = ENEMIES[swap ? sp.alt! : sp.id]
+      const elite = !swap && !o.first && !!sp.elite && rand() < sp.elite
+      const [x, y] = pick(sp.at)
+      enemies.push(enemyUnit('e' + (enemies.length + 1), d, x, y, 1, d.boss ? BOSS_HP[n - 1] : PARTY_HP[n - 1], { level: lv, elite }))
+    }
+    return { kind: 'caca', enemies }
   }
   let forge: Forge | undefined
   if (region === 'bosque') {

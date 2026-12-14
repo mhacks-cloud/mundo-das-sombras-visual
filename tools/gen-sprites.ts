@@ -9,6 +9,7 @@ import * as W from './art-world.ts'
 import * as C from './art-creatures.ts'
 import * as K from './art-classes.ts'
 import * as F from './art-fase5.ts'
+import * as BR from './art-breu.ts'
 import { TW, TH } from '../shared/layout.ts'
 import { ITEMS } from '../shared/data.ts'
 
@@ -24,9 +25,9 @@ export const CATEGORIES = ['characters', 'monsters', 'bosses', 'tilesets', 'envi
 const CHARS = /^(mage|mage_guest|mage_verde|warrior|merchant|scout|smith|paladin|ranger|cleric)(_azul|_verde)?$/
 const MONSTERS = new Set(['skeleton', 'wolf', 'spider', 'bat', 'sentinel', 'archer', 'slag', 'spark_imp'])
 const BOSSES = new Set(['spider_mother', 'golem', 'warden', 'bell_golem'])
-const TILES = /^(floor|slab_|water|grass_vila|trail_vila|forge_plate|forge_warn|forge_safe|seal|rail|walls)/
+const TILES = /^(floor|slab_|water|grass_vila|trail_vila|forge_plate|forge_warn|forge_safe|seal|rail|walls|path_breu|mud_breu|plank_breu)/
 const UI = new Set(['hl', 'base_blue', 'base_red', 'base_gold', 'marker'])
-const EFFECTS = new Set(['bolt', 'spark', 'slash', 'dart', 'ice_shard', 'ice_block', 'shield', 'flame', 'flame_blue', 'forge_fire', 'web', 'charge', 'arrow', 'web_shot', 'dust', 'taunt'])
+const EFFECTS = new Set(['leaf', 'bolt', 'spark', 'slash', 'dart', 'ice_shard', 'ice_block', 'shield', 'flame', 'flame_blue', 'forge_fire', 'web', 'charge', 'arrow', 'web_shot', 'dust', 'taunt'])
 export function categoryOf(name: string): (typeof CATEGORIES)[number] {
   if (name.startsWith('portrait')) return 'portraits'
   if (name.startsWith('icon_')) return 'icons'
@@ -90,7 +91,7 @@ for (const k of ['tempestade', 'barreira', 'lanca_gelo', 'dardo'] as const) save
 for (const k of ['cajado_aprendiz', 'cajado_sino', 'tunica_arcana', 'manto_ossos', 'costela_antiga', 'cranio_runico', 'ouro', 'xp']) save('item_' + k, [E.item(k)], 0, 0)
 for (const k of Object.keys(ITEMS)) {
   if (manifest['item_' + k]) continue
-  const pix = C.item2(k) ?? K.item3(k) ?? F.item4(k)
+  const pix = C.item2(k) ?? K.item3(k) ?? F.item4(k) ?? BR.item5(k)
   if (!pix) throw new Error('item sem ícone: ' + k)
   save('item_' + k, [pix], 0, 0)
 }
@@ -153,6 +154,28 @@ for (const t of ['bosque', 'mina', 'ruinas', 'vila', 'fundicao'] as const) {
   save('walls_' + t, [bd.pix], 0, 0, undefined, { x: 0, y: bd.oy })
 }
 save('tree', [0, 1, 2, 3].map((v) => W.tree(v)), W.TREE_ANCHOR.x, W.TREE_ANCHOR.y)
+// Bosque do Breu (fase 5): pisos modulares, lama animada, fundo de mata, objetos com profundidade
+save('floor_breu', [0, 1, 2, 3, 4, 5].map((v) => BR.mossTile(v)), 16, 0)
+save('path_breu', [0, 1, 2, 3].map((v) => BR.pathTile(v)), 16, 0)
+save('mud_breu', [0, 1, 2, 3].map((f) => BR.mudTile(f)), 16, 0)
+save('plank_breu', [BR.plankTile()], 16, 0)
+{
+  const dark = (px: Pix) => { px.map((_x, _y, c) => (c[3] ? [Math.round(c[0] * 0.62), Math.round(c[1] * 0.7), Math.round(c[2] * 0.66), c[3]] : undefined)); return px }
+  save('slab_l_breu', [0, 1, 2, 3].map((v) => dark(W.slab('bosque', 'l', v))), 0, 0)
+  save('slab_r_breu', [0, 1, 2, 3].map((v) => dark(W.slab('bosque', 'r', v))), 0, 0)
+  const bd = BR.breuBackdrop(8)
+  save('walls_breu', [bd.pix], 0, 0, undefined, { x: 0, y: bd.oy })
+}
+save('breu_tree', [0, 1, 2, 3].map((v) => BR.breuTree(v)), BR.BREU_TREE_ANCHOR.x, BR.BREU_TREE_ANCHOR.y)
+save('breu_stump', [BR.stump()], 15, 20)
+save('breu_rock', [0, 1].map((v) => BR.boulder(v)), 17, 26)
+save('breu_mush', [0, 1, 2].map((v) => BR.mushrooms(v)), 13, 21)
+save('breu_thorn', [0, 1].map((v) => BR.thorns(v)), 17, 24)
+save('breu_ruin', [0, 1].map((v) => BR.ruinPillar(v)), BR.RUIN_ANCHOR.x, BR.RUIN_ANCHOR.y)
+save('breu_heart', [0, 1].map((f) => BR.heartTree(f)), BR.HEART_ANCHOR.x, BR.HEART_ANCHOR.y)
+save('leaf', [0, 1, 2].map((v) => BR.leaf(v)), 2, 1)
+save('breu_canopy', [0, 1].map((v) => BR.canopy(v)), 0, 0)
+save('breu_fern', [0, 1].map((v) => BR.fern(v)), 24, 30)
 save('log', [0, 1, 2, 3].map((k) => W.logPiece(k)), W.LOG_ANCHOR.x, W.LOG_ANCHOR.y)
 save('cart', [W.cart()], W.CART_ANCHOR.x, W.CART_ANCHOR.y)
 save('pillar', [0, 1].map((v) => W.pillar(v)), W.PILLAR_ANCHOR.x, W.PILLAR_ANCHOR.y)

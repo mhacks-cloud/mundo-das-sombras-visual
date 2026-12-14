@@ -5,7 +5,7 @@ import {
   SPELLS, ITEMS, REGIONS, REGION_ORDER, ENEMIES, CLASSES, CLASS_ORDER, LOOKS, SLOTS, SLOT_NAMES, SHOP_ITEMS, PREPARED_SLOTS,
   xpToNext, effectiveStats, statsWith, regionDrops, patrolKey, regionName, sellPrice, spriteOf, portraitOf as portraitName,
   LIA_PRICE, liaStats, ATTRS, ATTR_INFO, attrPointsAt, talentPointsAt, TALENTS, TALENT_TIERS, TALENT_BY_ID, RECIPES, sourcesOf,
-  firstClearItems, firstClearLearn, PISTA_REGIONS, canEquip,
+  firstClearItems, firstClearLearn, PISTA_REGIONS, canEquip, levelsLabel, regionGroup,
   type Character, type SpellId, type RegionId, type Slot, type Look, type Classe, type Tutorial, type Attrs, type Stats,
 } from '../../shared/data.ts'
 import { MAX_PARTY, type RoomState, type ChatMsg, type Reward, type PatrolSummary, type ClientMsg, type HeroCard, type Party } from '../../shared/hub.ts'
@@ -1298,7 +1298,7 @@ function openSheet(tab: typeof st.tab) {
       <h3>${c.classe === 'mago' ? 'Magias em uso' : 'Habilidades em uso'}</h3><p>${spells.map(esc).join(' · ')}</p>
       <h3>Equipamento</h3><div class="slots mini">${SLOTS.map((s) => { const id = c.equipment[s]; return `<div class="slot">${id ? icon('item_' + id) : '<span class="empty"></span>'}<small>${SLOT_NAMES[s]}</small></div>` }).join('')}</div>
       <h3>Regiões</h3>
-      ${REGION_ORDER.filter((r) => c.regions.includes(r)).map((r) => `<div class="row"><div class="grow"><b>${esc(REGIONS[r].name)}${c.chapter?.pistas.includes(r) ? ' <span class="tag eq">pista</span>' : ''}</b><small>Níveis ${REGIONS[r].levels.join('–')} · ${c.regions.includes(patrolKey(r)) ? 'vencida · patrulha liberada' : 'ainda não vencida'}</small></div></div>`).join('')}
+      ${REGION_ORDER.filter((r) => c.regions.includes(r)).map((r) => `<div class="row"><div class="grow"><b>${esc(REGIONS[r].name)}${c.chapter?.pistas.includes(r) ? ' <span class="tag eq">pista</span>' : ''}</b><small>${levelsLabel(REGIONS[r].levels)} · ${c.regions.includes(patrolKey(r)) ? 'vencida · patrulha liberada' : 'ainda não vencida'}</small></div></div>`).join('')}
       ${camp ? `<h3>Campanha</h3><p>O sino da cripta foi ${camp === 'tocar' ? 'tocado' : 'silenciado'}.</p>` : ''}
       <div class="btns"><button class="btn alt" data-act="report">Último resultado</button></div>`
   } else if (tab === 'mochila') {
@@ -1580,14 +1580,15 @@ function openHunts(fromScout = false) {
   let html = ''
   if (!st.hunt) {
     html = `<h2>Quadro de caçadas</h2><p>${fromScout ? '“Escolha para onde ir. Eu marco o caminho no portão.” — Vesna' : 'O portão leva às trilhas da região. Escolha um destino.'}</p>
-      ${REGION_ORDER.map((r) => {
+      ${REGION_ORDER.map((r, i) => {
         const d = REGIONS[r]
+        const head = i === 0 || regionGroup(REGION_ORDER[i - 1]) !== regionGroup(r) ? `<h3 class="zone-head">${esc(regionGroup(r))}</h3>` : ''
         const open = c.regions.includes(r)
         const won = c.regions.includes(patrolKey(r))
         const warn = open && r !== 'cripta' && c.level < d.levels[0] - 1 ? ' · <span class="warn">acima do seu nível</span>' : ''
-        return `<button class="row region ${open ? 'tap' : 'locked'}${r === 'cripta' && tutStep() ? ' pulse' : ''}" ${open ? `data-act="huntSel" data-arg="${r}"` : 'disabled'}>
+        return head + `<button class="row region ${open ? 'tap' : 'locked'}${r === 'cripta' && tutStep() ? ' pulse' : ''}" ${open ? `data-act="huntSel" data-arg="${r}"` : 'disabled'}>
           <div class="grow"><b>${esc(d.name)} ${won ? '<span class="tag eq">vencida</span>' : open ? '<span class="tag">nova</span>' : '<span class="tag lock">bloqueada</span>'}</b>
-          <small>Níveis ${d.levels.join('–')}${warn} · ${open ? esc(d.blurb) : esc(d.discover)}</small></div>${open ? '<span class="chev">›</span>' : ''}</button>`
+          <small>${d.arena ? esc(d.arena) + ' · ' : ''}${levelsLabel(d.levels)}${warn} ·${open ? esc(d.blurb) : esc(d.discover)}</small></div>${open ? '<span class="chev">›</span>' : ''}</button>`
       }).join('')}
       ${st.coop ? `<h3>Com amigos</h3><div class="inrow"><input id="joinCode" maxlength="6" placeholder="Código da sala" autocapitalize="characters"><button class="btn alt" data-act="coopJoin">Entrar</button></div>` : '<p class="muted">Grupo com amigos: <span class="tag lock">só no servidor</span></p>'}`
   } else {

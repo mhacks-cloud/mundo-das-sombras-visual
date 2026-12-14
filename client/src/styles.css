@@ -449,3 +449,4 @@ body.tema-imagem .btn { border-style: solid; border-width: var(--tema-botao-bord
 /* sprites recortados das referências: cabem na caixa sem distorcer */
 canvas.px.fit { object-fit: contain; max-width: 100%; max-height: 100%; }
 .row.class-pick .class-art canvas.fit, .class-art canvas.fit { width: 100% !important; height: 100% !important; }
+.zone-head { margin: 12px 2px 4px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--gold, #e0a83e); }

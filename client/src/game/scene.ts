@@ -20,6 +20,8 @@ type Pose = 'idle0' | 'idle1' | 'walk0' | 'walk1' | 'atk0' | 'atk1' | 'hurt' | '
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
+// partícula de ambiente: folha caindo, vaga-lume, esporo ou fagulha do Coração
+interface Mote { s: Container; kind: 'leaf' | 'fly' | 'spore'; vx: number; vy: number; life: number; age: number; ph: number }
 const easeOut = (t: number) => 1 - (1 - t) * (1 - t)
 // cor de cada elemento (efeitos ficam separados do sprite: trocar a arte não muda a regra)
 export const ELEMENT_COLOR: Record<Element, number> = {
@@ -83,6 +85,8 @@ class UnitView {
     // sombra suave no chão, do tamanho do corpo (o anel de time fica por cima)
     const sw = meta.shadow?.w ?? 16, sh = meta.shadow?.h ?? 5
     this.shadow.ellipse(0, 1, sw / 2, sh / 2).fill({ color: 0x05020a, alpha: 0.38 }).ellipse(0, 1, sw / 3, sh / 3).fill({ color: 0x05020a, alpha: 0.22 })
+    // elite: anel dourado no chão (forma além da cor: o anel é duplo)
+    if (u.elite) this.shadow.ellipse(0, 1, sw / 2 + 3, sh / 2 + 2).stroke({ color: 0xe0a83e, width: 1, alpha: 0.9 }).ellipse(0, 1, sw / 2 + 5, sh / 2 + 3).stroke({ color: 0xe0a83e, width: 1, alpha: 0.4 })
     this.shield = scene.sprite('shield')
     this.ice = scene.sprite('ice_block')
     this.web = scene.sprite('web')
@@ -257,6 +261,10 @@ export class Scene {
   beaconY = 0
   units = new Container()
   fx = new Container()
+  ambient = new Container() // partículas da região (folhas, vaga-lumes, esporos), acima das peças
+  front = new Container() // primeiro plano: folhagem e luz da região, na frente de tudo
+  motes: Mote[] = []
+  mudTiles: Sprite[] = []
   meta: Record<string, Meta> = {}
   tex: Record<string, Texture[]> = {}
   images: Record<string, HTMLImageElement> = {}
@@ -297,7 +305,8 @@ export class Scene {
       this.images[name] = t.source.resource as HTMLImageElement
     }))
     this.app.stage.addChild(this.root)
-    this.root.addChild(this.floor, this.ground, this.danger, this.beacon, this.hl, this.marks, this.units, this.fx)
+    this.root.addChild(this.floor, this.ground, this.danger, this.beacon, this.hl, this.marks, this.units, this.fx, this.ambient, this.front)
+    this.lowFx = (() => { try { return localStorage.getItem('mds-lowfx') === '1' } catch { return false } })()
     this.units.sortableChildren = true
     this.setMap('cripta')
     this.app.renderer.on('resize', () => this.layout())
@@ -323,7 +332,8 @@ export class Scene {
       for (const c of this.ground.children) if (c.label === 'warn') (c as Sprite).texture = this.tex.forge_warn[warnF]
       acc += t.deltaMS
       // água: todos os trechos trocam de quadro juntos (o padrão é contínuo entre casas)
-      if (acc > 260) { acc = 0; wf = (wf + 1) % 4; for (const w of this.waterTiles) w.texture = this.tex.water[wf] }
+      if (acc > 260) { acc = 0; wf = (wf + 1) % 4; for (const w of this.waterTiles) w.texture = this.tex.water[wf]; for (const w of this.mudTiles) w.texture = this.tex.mud_breu[wf] }
+      this.tickMotes(t.deltaMS, now)
     })
   }
   bellSwing = 0
@@ -416,12 +426,14 @@ export class Scene {
     if (this.mapId === id) return
     this.mapId = id
     this.setBeacon([])
-    for (const c of [this.floor, this.ground, this.danger, this.hl, this.marks, this.fx]) c.removeChildren().forEach((x) => x.destroy({ children: true }))
+    for (const c of [this.floor, this.ground, this.danger, this.hl, this.marks, this.fx, this.ambient, this.front]) c.removeChildren().forEach((x) => x.destroy({ children: true }))
     for (const p of this.props) p.destroy({ children: true })
     this.props = []
     this.clearUnits()
     this.glows = []
     this.waterTiles = []
+    this.mudTiles = []
+    this.motes = []
     this.bell = null
     this.vbell = null
     this.levers.clear()
@@ -429,6 +441,7 @@ export class Scene {
     const built = this.terrain(MAPS[id], this.g, true)
     this.floor.addChild(built.floor)
     for (const p of built.props) { this.units.addChild(p); this.props.push(p) }
+    this.atmosphere(MAPS[id])
     this.layout()
   }
   clearUnits() {
@@ -462,6 +475,9 @@ export class Scene {
         if (theme === 'cripta') {
           if (tile === 'water' || tile === 'bridge') { const w = fl('water', gx, gy); if (live) this.waterTiles.push(w); water = true }
           else fl('floor', gx, gy)
+        } else if (theme === 'breu') {
+          if (tile === 'water' || tile === 'bridge') { const w = fl('mud_breu', gx, gy); if (live) this.mudTiles.push(w); water = true; if (tile === 'bridge') fl('plank_breu', gx, gy) }
+          else fl(ch === 't' ? 'path_breu' : 'floor_breu', gx, gy)
         } else if (theme === 'vila') {
           fl(ch === '.' || ch === 'o' && (gx + gy) % 3 === 0 ? 'floor_vila' : ch === 't' || ch === 'g' ? 'trail_vila' : 'grass_vila', gx, gy)
         } else {
@@ -910,8 +926,10 @@ export class Scene {
     if (e.k === 'ring') {
       const v = this.views.get(e.u)
       this.danger.removeChildren().forEach((c) => c.destroy())
-      if (v) { v.setPose('atk1'); this.bellSwing = 0.25 }
-      for (const [x, y] of e.cells) this.flashCell(x, y, 0xffc04a)
+      const roots = v?.u.enemy === 'anciao_breu'
+      if (v) { v.setPose('atk1'); if (!roots) this.bellSwing = 0.25 }
+      for (const [x, y] of e.cells) this.flashCell(x, y, roots ? 0x9a6ad8 : 0xffc04a)
+      if (roots) for (const [x, y] of e.cells) { const c = this.g.center(x, y); this.ember(c.x, c.y, 0x5a3a22, 12) }
       this.shake(4)
       this.applyHits(e.hits, next)
       await this.wait(520)
@@ -950,18 +968,20 @@ export class Scene {
       const caster = this.views.get(e.u)
       caster?.cast()
       const c = this.g.center(e.unit.x, e.unit.y)
-      const circle = this.castCircle(c.x, c.y, 0x5bffb0, 1.2)
+      const foe = e.unit.team === 'enemy'
+      const col = foe ? (e.unit.enemy === 'broto' ? 0x9a6ad8 : 0xe0a83e) : 0x5bffb0
+      const circle = this.castCircle(c.x, c.y, col, 1.2)
       await this.wait(240)
       const nv = new UnitView(this, e.unit)
       this.views.set(e.unit.id, nv)
       this.units.addChild(nv.c)
       nv.cell(e.unit.x, e.unit.y)
       nv.c.alpha = 0
-      for (let i = 0; i < 6; i++) this.ember(c.x + (i - 2.5) * 4, c.y, 0x5bffb0, 26)
+      for (let i = 0; i < 6; i++) this.ember(c.x + (i - 2.5) * 4, c.y, col, 26)
       await this.tween(420, (t) => { nv.c.alpha = t; nv.body.y = 1 + (1 - easeOut(t)) * 10 })
       nv.body.y = 1
       circle.destroy()
-      this.floatText(c.x, c.y - nv.height - 4, 'Servo de Ossos', 'heal')
+      this.floatText(c.x, c.y - nv.height - 4, foe ? e.unit.name : 'Servo de Ossos', foe ? 'warn' : 'heal')
       await this.wait(160)
       return
     }
@@ -1347,6 +1367,96 @@ export class Scene {
     v.c.x = x0
   }
   lowFx = false
+  setLowFx(v: boolean) {
+    this.lowFx = v
+    try { localStorage.setItem('mds-lowfx', v ? '1' : '0') } catch { /* sem armazenamento */ }
+    const id = this.mapId
+    if (id) { this.mapId = null; this.setMap(id) }
+  }
+
+  // luz e primeiro plano da região: vinheta escura, folhagem nos cantos e as partículas que o ambiente pede
+  atmosphere(m: MapDef) {
+    if (m.theme !== 'breu') return
+    const W = sceneW(m.n), H = sceneH(m.n)
+    const amb = m.ambient ?? 'breu'
+    // vinheta: anéis de sombra (mais escuro nas bordas); o Coração tem um tom violeta, o charco um verde frio
+    const tone = amb === 'coracao' ? 0x12061e : amb === 'charco' ? 0x04100c : 0x050a07
+    const vig = new Graphics()
+    for (let i = 0; i < 7; i++) {
+      const k = 1 - i * 0.075
+      vig.rect(-4, -4, W + 8, H + 8).fill({ color: tone, alpha: 0.05 })
+      vig.ellipse(W / 2, H * 0.56, W * 0.62 * k, H * 0.6 * k).cut()
+    }
+    vig.rect(-4, -4, W + 8, H + 8).fill({ color: tone, alpha: amb === 'coracao' ? 0.08 : 0.04 })
+    this.front.addChild(vig)
+    // feixes de luz atravessando a copa (só no efeito completo)
+    if (!this.lowFx) {
+      const rays = new Graphics()
+      for (const [x, w] of [[W * 0.3, 18], [W * 0.62, 12], [W * 0.78, 9]] as const) rays.poly([x, 0, x + w, 0, x + w + 50, H * 0.75, x + 40, H * 0.75]).fill({ color: amb === 'coracao' ? 0xb08aff : 0xd8f0c0, alpha: 0.035 })
+      rays.blendMode = 'add'
+      this.front.addChild(rays)
+    }
+    // folhagem pendurada nos cantos de cima e samambaias nos cantos de baixo
+    const c1 = this.sprite('breu_canopy', 0); c1.anchor.set(0, 0); c1.position.set(-6, -4)
+    const c2 = this.sprite('breu_canopy', 1); c2.anchor.set(0, 0); c2.scale.x = -1; c2.position.set(W + 6, -4)
+    const f1 = this.sprite('breu_fern', 0); f1.position.set(18, H + 4)
+    const f2 = this.sprite('breu_fern', 1); f2.scale.x = -1; f2.position.set(W - 18, H + 4)
+    this.front.addChild(c1, c2, f1, f2)
+    // partículas: folhas caem no bosque inteiro; vaga-lumes no charco (e poucos no resto); esporos no ninho e no Coração
+    const n = (full: number) => (this.lowFx ? Math.ceil(full / 4) : full)
+    const plan: [Mote['kind'], number][] = amb === 'charco' ? [['fly', n(16)], ['leaf', n(4)]]
+      : amb === 'ninho' ? [['spore', n(10)], ['leaf', n(6)], ['fly', n(3)]]
+      : amb === 'coracao' ? [['spore', n(16)], ['leaf', n(3)]]
+      : [['leaf', n(9)], ['fly', n(6)]]
+    for (const [kind, count] of plan) for (let i = 0; i < count; i++) this.spawnMote(kind, W, H, true)
+  }
+  spawnMote(kind: Mote['kind'], W: number, H: number, anywhere: boolean) {
+    let s: Container
+    if (kind === 'leaf') {
+      s = this.sprite('leaf', Math.floor(Math.random() * 3))
+    } else {
+      const g = new Graphics()
+      const color = kind === 'fly' ? 0xd8ff7a : this.mapId === 'coracao' ? 0xc8a8ff : 0x9affc8
+      g.circle(0, 0, 3).fill({ color, alpha: 0.12 }).circle(0, 0, 1.6).fill({ color, alpha: 0.35 }).rect(-0.5, -0.5, 1, 1).fill({ color: 0xffffff, alpha: 0.9 })
+      g.blendMode = 'add'
+      s = g
+    }
+    const m: Mote = {
+      s, kind, age: 0, ph: Math.random() * 6.28,
+      vx: kind === 'leaf' ? 6 + Math.random() * 8 : (Math.random() - 0.5) * 6,
+      vy: kind === 'leaf' ? 10 + Math.random() * 8 : kind === 'spore' ? -4 - Math.random() * 5 : (Math.random() - 0.5) * 4,
+      life: kind === 'leaf' ? 9000 + Math.random() * 6000 : 6000 + Math.random() * 7000,
+    }
+    s.position.set(Math.random() * W, kind === 'leaf' ? (anywhere ? Math.random() * H : -6) : (anywhere ? 40 + Math.random() * (H - 50) : H - 10 - Math.random() * 30))
+    if (anywhere) m.age = Math.random() * m.life * 0.6
+    this.ambient.addChild(s)
+    this.motes.push(m)
+  }
+  tickMotes(dt: number, now: number) {
+    if (!this.motes.length) return
+    const W = sceneW(this.g.n), H = sceneH(this.g.n)
+    const step = Math.min(dt, 50) / 1000
+    for (let i = this.motes.length - 1; i >= 0; i--) {
+      const m = this.motes[i]
+      m.age += dt
+      const s = m.s
+      if (m.kind === 'leaf') {
+        s.x += (m.vx + Math.sin(now / 600 + m.ph) * 10) * step
+        s.y += m.vy * step
+        s.rotation = Math.sin(now / 400 + m.ph) * 0.8
+      } else {
+        s.x += (m.vx + Math.sin(now / 900 + m.ph) * 5) * step
+        s.y += (m.vy + Math.cos(now / 1100 + m.ph) * 3) * step
+        // vaga-lume pisca; esporo some devagar
+        s.alpha = m.kind === 'fly' ? 0.35 + 0.65 * Math.max(0, Math.sin(now / 380 + m.ph)) : Math.min(1, (m.life - m.age) / 1500, m.age / 800)
+      }
+      if (m.age > m.life || s.y > H + 8 || s.y < -10 || s.x > W + 10 || s.x < -10) {
+        s.destroy()
+        this.motes.splice(i, 1)
+        this.spawnMote(m.kind, W, H, false)
+      }
+    }
+  }
 
   private flashCell(x: number, y: number, tint = 0xffffff) {
     const t = this.g.top(x, y)

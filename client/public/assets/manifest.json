@@ -881,6 +881,96 @@
    "ay": 0,
    "category": "equipment"
   },
+  "item_raiz_breu": {
+   "file": "equipment/item_raiz_breu.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "equipment"
+  },
+  "item_esporo_luminoso": {
+   "file": "equipment/item_esporo_luminoso.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "equipment"
+  },
+  "item_ferrao_vespa": {
+   "file": "equipment/item_ferrao_vespa.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "equipment"
+  },
+  "item_presa_javali": {
+   "file": "equipment/item_presa_javali.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "equipment"
+  },
+  "item_nucleo_breu": {
+   "file": "equipment/item_nucleo_breu.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "equipment"
+  },
+  "item_gibao_breu": {
+   "file": "equipment/item_gibao_breu.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "equipment"
+  },
+  "item_manto_musgo": {
+   "file": "equipment/item_manto_musgo.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "equipment"
+  },
+  "item_capuz_xama": {
+   "file": "equipment/item_capuz_xama.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "equipment"
+  },
+  "item_botas_raiz": {
+   "file": "equipment/item_botas_raiz.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "equipment"
+  },
+  "item_amuleto_breu": {
+   "file": "equipment/item_amuleto_breu.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "equipment"
+  },
   "item_brasa_viva": {
    "file": "equipment/item_brasa_viva.png",
    "fw": 16,
@@ -1885,6 +1975,161 @@
    "frames": 4,
    "ax": 18,
    "ay": 54,
+   "category": "environment"
+  },
+  "floor_breu": {
+   "file": "tilesets/floor_breu.png",
+   "fw": 32,
+   "fh": 20,
+   "frames": 6,
+   "ax": 16,
+   "ay": 0,
+   "category": "tilesets"
+  },
+  "path_breu": {
+   "file": "tilesets/path_breu.png",
+   "fw": 32,
+   "fh": 20,
+   "frames": 4,
+   "ax": 16,
+   "ay": 0,
+   "category": "tilesets"
+  },
+  "mud_breu": {
+   "file": "tilesets/mud_breu.png",
+   "fw": 32,
+   "fh": 20,
+   "frames": 4,
+   "ax": 16,
+   "ay": 0,
+   "category": "tilesets"
+  },
+  "plank_breu": {
+   "file": "tilesets/plank_breu.png",
+   "fw": 32,
+   "fh": 20,
+   "frames": 1,
+   "ax": 16,
+   "ay": 0,
+   "category": "tilesets"
+  },
+  "slab_l_breu": {
+   "file": "tilesets/slab_l_breu.png",
+   "fw": 16,
+   "fh": 20,
+   "frames": 4,
+   "ax": 0,
+   "ay": 0,
+   "category": "tilesets"
+  },
+  "slab_r_breu": {
+   "file": "tilesets/slab_r_breu.png",
+   "fw": 16,
+   "fh": 20,
+   "frames": 4,
+   "ax": 0,
+   "ay": 0,
+   "category": "tilesets"
+  },
+  "walls_breu": {
+   "file": "tilesets/walls_breu.png",
+   "fw": 256,
+   "fh": 152,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "x": 0,
+   "y": -14,
+   "category": "tilesets"
+  },
+  "breu_tree": {
+   "file": "environment/breu_tree.png",
+   "fw": 52,
+   "fh": 88,
+   "frames": 4,
+   "ax": 26,
+   "ay": 84,
+   "category": "environment"
+  },
+  "breu_stump": {
+   "file": "environment/breu_stump.png",
+   "fw": 30,
+   "fh": 24,
+   "frames": 1,
+   "ax": 15,
+   "ay": 20,
+   "category": "environment"
+  },
+  "breu_rock": {
+   "file": "environment/breu_rock.png",
+   "fw": 34,
+   "fh": 30,
+   "frames": 2,
+   "ax": 17,
+   "ay": 26,
+   "category": "environment"
+  },
+  "breu_mush": {
+   "file": "environment/breu_mush.png",
+   "fw": 26,
+   "fh": 24,
+   "frames": 3,
+   "ax": 13,
+   "ay": 21,
+   "category": "environment"
+  },
+  "breu_thorn": {
+   "file": "environment/breu_thorn.png",
+   "fw": 34,
+   "fh": 28,
+   "frames": 2,
+   "ax": 17,
+   "ay": 24,
+   "category": "environment"
+  },
+  "breu_ruin": {
+   "file": "environment/breu_ruin.png",
+   "fw": 28,
+   "fh": 60,
+   "frames": 2,
+   "ax": 14,
+   "ay": 56,
+   "category": "environment"
+  },
+  "breu_heart": {
+   "file": "environment/breu_heart.png",
+   "fw": 72,
+   "fh": 96,
+   "frames": 2,
+   "ax": 36,
+   "ay": 88,
+   "category": "environment"
+  },
+  "leaf": {
+   "file": "effects/leaf.png",
+   "fw": 4,
+   "fh": 3,
+   "frames": 3,
+   "ax": 2,
+   "ay": 1,
+   "category": "effects"
+  },
+  "breu_canopy": {
+   "file": "environment/breu_canopy.png",
+   "fw": 96,
+   "fh": 44,
+   "frames": 2,
+   "ax": 0,
+   "ay": 0,
+   "category": "environment"
+  },
+  "breu_fern": {
+   "file": "environment/breu_fern.png",
+   "fw": 48,
+   "fh": 30,
+   "frames": 2,
+   "ax": 24,
+   "ay": 30,
    "category": "environment"
   },
   "log": {
@@ -6209,6 +6454,95 @@
    "temporary": true,
    "category": "bosses",
    "source": "monstros-a#084"
+  },
+  "m_broto": {
+   "file": "monsters/m_broto.png",
+   "fw": 36,
+   "fh": 34,
+   "frames": 20,
+   "cols": 8,
+   "ax": 18,
+   "ay": 30,
+   "scale": 0.7097,
+   "facing": -1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "atk": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "cast": [
+     12,
+     13
+    ],
+    "hurt": [
+     14,
+     15
+    ],
+    "down": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 7,
+    "atk0": 8,
+    "atk1": 9,
+    "hurt": 14,
+    "down": 19
+   },
+   "fps": {
+    "idle": 4,
+    "walk": 9,
+    "atk": 11,
+    "cast": 8,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 12.4,
+    "h": 3.9
+   },
+   "hit": {
+    "w": 10.6,
+    "h": 19.8
+   },
+   "points": {
+    "head": [
+     0,
+     -18.7
+    ],
+    "hand": [
+     -6.2,
+     -11
+    ],
+    "chest": [
+     0,
+     -11
+    ]
+   },
+   "height": 22,
+   "temporary": true,
+   "category": "monsters",
+   "source": "monstros-a#015"
   },
   "m_servo_ossos": {
    "file": "monsters/m_servo_ossos.png",

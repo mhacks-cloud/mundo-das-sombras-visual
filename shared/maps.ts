@@ -6,20 +6,26 @@
 //   R  entulho (baixo)   o  objeto sólido da vila                 g  portão da vila (chão; abre o quadro de caças)
 //   t  trilha (chão)     ,  grama (chão)                         f  piso de fundição (chão; acende e descarrega)
 //   K  alavanca (sólida)  F  fornalha (sólida)
+// Bosque do Breu (fase 5):
+//   Y  árvore do Breu (bloqueia a visão)   u  pilar em ruínas (bloqueia a visão)   k  pedra (sólida)
+//   S  toco (baixo)   m  cogumelos luminosos (baixo)   h  espinheiro (baixo)   A  Coração do Breu (sólido)
+//   ~  lama do charco (bloqueia; voadores passam)   =  pranchas sobre a lama
 import type { XY } from './rules.ts'
 
-export type MapId = 'cripta' | 'bosque' | 'mina' | 'ruinas' | 'fundicao' | 'vila'
+export type MapId = 'cripta' | 'bosque' | 'mina' | 'ruinas' | 'fundicao' | 'vila' | 'trilha' | 'charco' | 'ninho' | 'coracao'
 export type Tile = 'floor' | 'water' | 'bridge' | 'solid' | 'low' | 'pillar'
 
 export interface Prop { kind: string; x: number; y: number; frame?: number; z?: XY }
 // luzes presas nas paredes do fundo (L = parede da esquerda, R = da direita; `at` em casas a partir do canto)
 export interface Light { wall: 'L' | 'R'; at: number; kind: 'torch' | 'lamp' | 'blue' }
 export interface Glow { x: number; y: number; color: number; r: number; dy?: number }
+export type Ambient = 'breu' | 'charco' | 'ninho' | 'coracao'
 export interface MapDef {
   id: MapId
   n: number
   rows: string[]
-  theme: 'cripta' | 'bosque' | 'mina' | 'ruinas' | 'fundicao' | 'vila'
+  theme: 'cripta' | 'bosque' | 'mina' | 'ruinas' | 'fundicao' | 'vila' | 'breu'
+  ambient?: Ambient // partículas e luz da região (folhas, vaga-lumes, névoa…)
   hero: XY // onde o herói do anfitrião começa
   ally: XY // vaga da companheira (ou do primeiro convidado)
   allies: XY[] // vagas do grupo, até quatro (anfitrião, Lia ou convidados)
@@ -32,6 +38,7 @@ export interface MapDef {
 
 const TILE: Record<string, Tile> = {
   '.': 'floor', ',': 'floor', t: 'floor', r: 'floor', g: 'floor',
+  Y: 'pillar', u: 'pillar', k: 'solid', S: 'low', m: 'low', h: 'low', A: 'solid',
   '~': 'water', '=': 'bridge', B: 'solid', T: 'solid', o: 'solid', P: 'pillar', L: 'low', C: 'low', R: 'low', f: 'floor', K: 'solid', F: 'solid',
 }
 
@@ -66,6 +73,66 @@ const BOSQUE_ROWS = [
   ',.......',
   'T......,',
 ]
+// Bosque do Breu: Trilha das Raízes (2–4), Charco dos Vaga-lumes (4–7), Ninho de Espinhos (7–9), Coração do Breu (10)
+const TRILHA_ROWS = [
+  'Y..t..kY',
+  '.m.t....',
+  '..Stt.u.',
+  'Y...t...',
+  '.h..tt.S',
+  '...u.t..',
+  '.k...t.m',
+  'm....t.S',
+]
+const CHARCO_ROWS = [
+  'Y..m...Y',
+  '..,..k..',
+  '~~~=~~~.',
+  '........',
+  '.S..~~=~',
+  '..m.~~..',
+  '.......S',
+  'm.......',
+]
+const NINHO_ROWS = [
+  'Yh..u..Y',
+  '.h....hh',
+  'k.......',
+  '.u..hh..',
+  '......u.',
+  'hh.u....',
+  '.....h..',
+  'm..S...S',
+]
+const CORACAO_ROWS = [
+  'Y.mAAm.Y',
+  '.......k',
+  '.u....u.',
+  '........',
+  '.S....S.',
+  '........',
+  '.m....m.',
+  'S......m',
+]
+const BREU_PROPS = { Y: 'breu_tree', u: 'breu_ruin', k: 'breu_rock', S: 'breu_stump', m: 'breu_mush', h: 'breu_thorn' }
+function breuProps(rows: string[]): Prop[] {
+  const out = propsOf(rows, BREU_PROPS).map((p) => ({ ...p, frame: (p.x * 5 + p.y * 3) % (p.kind === 'breu_tree' ? 4 : p.kind === 'breu_mush' ? 3 : 2) }))
+  // o Coração ocupa duas casas: um só objeto, desenhado na da direita (fica à frente da da esquerda)
+  rows.forEach((row, y) => { const x = row.indexOf('AA'); if (x >= 0) out.push({ kind: 'breu_heart', x: x + 1, y, z: [x + 1, y], frame: 0 }) })
+  return out
+}
+// brilho dos cogumelos e do Coração
+const breuGlows = (rows: string[]): Glow[] => {
+  const out: Glow[] = []
+  rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === 'm') out.push({ x, y, color: (x + y) % 3 === 2 ? 0x3fd08a : 0x9a6ad8, r: 18, dy: -6 }) }))
+  rows.forEach((row, y) => { const x = row.indexOf('AA'); if (x >= 0) out.push({ x: x + 0.5, y, color: 0xa87ae0, r: 40, dy: -34 }) })
+  return out
+}
+const breu = (id: MapId, rows: string[], ambient: Ambient, enemyRows: number[], hero: XY = [3, 7]): MapDef => ({
+  id, n: 8, rows, theme: 'breu', ambient, hero, ally: [4, 6], allies: [hero, [4, 6], [2, 6], [5, 7]],
+  enemyZone: zone(rows, enemyRows), props: breuProps(rows), lights: [], glows: breuGlows(rows),
+})
+
 const MINA_ROWS = [
   '...r....',
   '..Cr.C..',
@@ -141,6 +208,10 @@ export const MAPS: Record<MapId, MapDef> = {
     lights: [{ wall: 'L', at: 2.5, kind: 'torch' }, { wall: 'R', at: 2.5, kind: 'torch' }],
     glows: [{ x: 0, y: 0, color: 0xff7a2a, r: 26, dy: -10 }, { x: 7, y: 0, color: 0xff7a2a, r: 26, dy: -10 }],
   },
+  trilha: breu('trilha', TRILHA_ROWS, 'breu', [0, 1, 2], [5, 7]),
+  charco: breu('charco', CHARCO_ROWS, 'charco', [0, 1], [3, 7]),
+  ninho: breu('ninho', NINHO_ROWS, 'ninho', [0, 1, 2], [3, 7]),
+  coracao: breu('coracao', CORACAO_ROWS, 'coracao', [1, 2], [3, 7]),
   vila: {
     id: 'vila', n: 10, rows: VILA_ROWS, theme: 'vila', hero: [4, 4], ally: [4, 4], allies: [[4, 4]],
     enemyZone: [],

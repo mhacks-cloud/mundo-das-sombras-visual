@@ -2,6 +2,7 @@
 // (classes, "Tempestade Arcana", itens por espaço). Nada aqui lê saves reais.
 // O quadro de caças, os encontros, a oficina e as recompensas leem TODOS destas mesmas tabelas.
 import type { MapId } from './maps.ts'
+import { catalogEnemies, type Role, type ZoneId } from './catalog.ts'
 
 export type SpellId =
   | 'dardo' | 'tempestade' | 'barreira' | 'lanca_gelo'
@@ -14,6 +15,7 @@ export type SpellId =
   | 'alavanca' | 'escudo_lia'
   | 'golpe' | 'corte' | 'mordida' | 'teia' | 'teia_mae' | 'rasante' | 'pancada' | 'flecha' | 'escudada' | 'eclipse'
   | 'jato_escoria' | 'badalo' | 'fagulha'
+  | 'gosma' | 'gosma_rei' | 'ferrao' | 'cuspe' | 'esporo_toxico' | 'esporos' | 'garra_raiz' | 'espinhos' | 'raio_breu' | 'chifrada' | 'cutelo' | 'raizada'
 export type Effect = 'damage' | 'shield' | 'freeze' | 'web' | 'heal' | 'taunt' | 'dash' | 'seal' | 'lever' | 'shadowstep' | 'mark' | 'summon' | 'curse'
 // elemento de cada golpe: decide a cor do efeito, as resistências e as fraquezas das criaturas
 export type Element = 'fisico' | 'arcano' | 'fogo' | 'gelo' | 'raio' | 'luz' | 'sombra' | 'veneno' | 'espectral'
@@ -90,6 +92,19 @@ export const SPELLS: Record<SpellId, SpellDef> = {
   eclipse: { id: 'eclipse', name: 'Lâmina do Eclipse', icon: 'icon_dardo', cost: 0, range: 4, area: 1, target: 'cell', effect: 'damage', power: 0.9, flat: 0, basic: true, element: 'sombra', verb: 'Atacar', desc: '' },
   jato_escoria: { id: 'jato_escoria', name: 'Jato de Escória', icon: 'icon_dardo', cost: 0, range: 1, area: 0, target: 'enemy', effect: 'damage', power: 1, flat: 0, melee: true, basic: true, element: 'fogo', verb: 'Atacar', desc: '' },
   fagulha: { id: 'fagulha', name: 'Fagulha', icon: 'icon_dardo', cost: 0, range: 4, area: 0, target: 'enemy', effect: 'damage', power: 0.9, flat: 0, basic: true, element: 'fogo', verb: 'Atacar', desc: '' },
+  // criaturas do Bosque do Breu (catálogo da fase 5)
+  gosma: { id: 'gosma', name: 'Gosma', icon: 'icon_dardo', cost: 0, range: 1, area: 0, target: 'enemy', power: 1, flat: 0, basic: true, verb: 'Atacar', desc: '', melee: true, effect: 'web', web: 1, element: 'veneno' },
+  gosma_rei: { id: 'gosma_rei', name: 'Gosma Real', icon: 'icon_dardo', cost: 0, range: 1, area: 0, target: 'enemy', flat: 0, basic: true, verb: 'Atacar', desc: '', melee: true, effect: 'web', web: 2, power: 1.1, element: 'veneno' },
+  ferrao: { id: 'ferrao', name: 'Ferrão', icon: 'icon_dardo', cost: 0, range: 1, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', melee: true, poison: 2, power: 0.85, element: 'veneno' },
+  cuspe: { id: 'cuspe', name: 'Cuspe Venenoso', icon: 'icon_dardo', cost: 0, range: 3, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', poison: 2, power: 0.75, element: 'veneno' },
+  esporo_toxico: { id: 'esporo_toxico', name: 'Esporo Tóxico', icon: 'icon_dardo', cost: 0, range: 2, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', poison: 1, power: 0.6, element: 'veneno' },
+  garra_raiz: { id: 'garra_raiz', name: 'Garra de Raiz', icon: 'icon_dardo', cost: 0, range: 1, area: 0, target: 'enemy', effect: 'damage', power: 1, flat: 0, basic: true, verb: 'Atacar', desc: '', melee: true, element: 'fisico' },
+  espinhos: { id: 'espinhos', name: 'Espinhos', icon: 'icon_dardo', cost: 0, range: 2, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', power: 0.95, element: 'fisico' },
+  raio_breu: { id: 'raio_breu', name: 'Raio Sombrio', icon: 'icon_dardo', cost: 0, range: 4, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', power: 1.05, element: 'sombra' },
+  chifrada: { id: 'chifrada', name: 'Chifrada', icon: 'icon_dardo', cost: 0, range: 1, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', melee: true, power: 1.05, element: 'fisico' },
+  cutelo: { id: 'cutelo', name: 'Cutelo', icon: 'icon_dardo', cost: 0, range: 1, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', melee: true, power: 1.1, element: 'fisico' },
+  raizada: { id: 'raizada', name: 'Raizada', icon: 'icon_dardo', cost: 0, range: 1, area: 0, target: 'enemy', effect: 'damage', power: 1, flat: 0, basic: true, verb: 'Atacar', desc: '', melee: true, element: 'fisico' },
+  esporos: { id: 'esporos', name: 'Esporos', icon: 'icon_cura', cost: 0, range: 3, area: 0, target: 'ally', effect: 'heal', power: 0.6, flat: 4, element: 'veneno', verb: 'Curar', desc: '' },
   badalo: { id: 'badalo', name: 'Badalo', icon: 'icon_dardo', cost: 0, range: 1, area: 0, target: 'enemy', effect: 'damage', power: 1, flat: 0, melee: true, basic: true, element: 'fisico', verb: 'Atacar', desc: '' },
 }
 export const MAGE_SPELLS: SpellId[] = ['tempestade', 'barreira', 'lanca_gelo', 'meteoro']
@@ -289,6 +304,17 @@ export const ITEMS: Record<string, ItemDef> = {
   cinza_espectral: { id: 'cinza_espectral', name: 'Cinza Espectral', slot: null, kind: 'material', price: 28, rarity: 'comum', desc: 'Material. Vende por 14 de ouro.' },
   lasca_eclipse: { id: 'lasca_eclipse', name: 'Lasca do Eclipse', slot: null, kind: 'material', price: 90, rarity: 'raro', desc: 'Material raro. Vende por 45 de ouro.' },
   bronze_partido: { id: 'bronze_partido', name: 'Bronze Partido', slot: null, kind: 'material', price: 70, rarity: 'raro', desc: 'Material da Fundição. Vende por 35 de ouro.' },
+  // Bosque do Breu
+  raiz_breu: { id: 'raiz_breu', name: 'Raiz do Breu', slot: null, kind: 'material', price: 8, rarity: 'comum', desc: 'Material do Bosque do Breu. Vende por 4 de ouro.' },
+  esporo_luminoso: { id: 'esporo_luminoso', name: 'Esporo Luminoso', slot: null, kind: 'material', price: 12, rarity: 'comum', desc: 'Material do Bosque do Breu. Brilha violeta no escuro. Vende por 6 de ouro.' },
+  ferrao_vespa: { id: 'ferrao_vespa', name: 'Ferrão de Vespa', slot: null, kind: 'material', price: 14, rarity: 'comum', desc: 'Material do Bosque do Breu. Vende por 7 de ouro.' },
+  presa_javali: { id: 'presa_javali', name: 'Presa de Javali', slot: null, kind: 'material', price: 14, rarity: 'comum', desc: 'Material do Bosque do Breu. Vende por 7 de ouro.' },
+  nucleo_breu: { id: 'nucleo_breu', name: 'Núcleo do Breu', slot: null, kind: 'material', price: 60, rarity: 'raro', desc: 'O coração seco do Ancião. Material raro. Vende por 30 de ouro.' },
+  gibao_breu: { id: 'gibao_breu', name: 'Gibão do Batedor', slot: 'armadura', kind: 'equip', def: 2, hp: 3, price: 120, rarity: 'comum', desc: '+2 Defesa, +3 Vida. Couro de goblin remendado.' },
+  manto_musgo: { id: 'manto_musgo', name: 'Manto de Musgo', slot: 'armadura', kind: 'equip', def: 2, hp: 8, webResist: 1, price: 220, rarity: 'raro', desc: '+2 Defesa, +8 Vida. Na gosma você perde só 1 de movimento.' },
+  capuz_xama: { id: 'capuz_xama', name: 'Capuz do Xamã', slot: 'armadura', kind: 'equip', def: 1, mp: 6, price: 200, rarity: 'raro', desc: '+1 Defesa, +6 de recurso.' },
+  botas_raiz: { id: 'botas_raiz', name: 'Botas de Raiz', slot: 'botas', kind: 'equip', def: 2, hp: 4, price: 200, rarity: 'raro', desc: '+2 Defesa, +4 Vida.' },
+  amuleto_breu: { id: 'amuleto_breu', name: 'Amuleto do Breu', slot: 'acessorio', kind: 'equip', atk: 1, hp: 6, price: 320, rarity: 'epico', desc: '+1 Ataque, +6 Vida. Ainda pulsa, fraco, na mão.' },
   brasa_viva: { id: 'brasa_viva', name: 'Brasa Viva', slot: null, kind: 'material', price: 34, rarity: 'comum', desc: 'Material da Fundição. Vende por 17 de ouro.' },
 }
 export const SHOP_ITEMS = Object.values(ITEMS).filter((i) => i.shop).map((i) => i.id)
@@ -297,6 +323,7 @@ export const canEquip = (classe: Classe, id: string) => { const it = ITEMS[id]; 
 
 // ------------------------------------------------------------------ criaturas
 export type Behavior = 'melee' | 'flank' | 'web' | 'brood' | 'flyer' | 'charger' | 'guard' | 'archer' | 'warden' | 'slag' | 'spark' | 'bell'
+  | 'ranged' | 'caster' | 'support' | 'defensive' | 'rooted' | 'summoner' | 'ancient'
 export interface Drop { item: string; chance: number; qty?: number }
 export interface EnemyDef {
   id: string
@@ -315,6 +342,15 @@ export interface EnemyDef {
   fireproof?: boolean // não sofre com a descarga da Fundição
   hint: string
   drops: Drop[]
+  // criaturas do catálogo (shared/catalog.ts): os atributos acima valem no nível de referência
+  level?: number
+  role?: Role
+  res?: Partial<Record<Element, number>>
+  zone?: ZoneId
+  abilities?: string[]
+  spells?: SpellId[]
+  summon?: string
+  elite?: boolean
 }
 export const ENEMIES: Record<string, EnemyDef> = {
   esqueleto: { id: 'esqueleto', name: 'Esqueleto Guerreiro', sprite: 'm_esqueleto', hp: 34, atk: 9, def: 2, mov: 3, xp: 40, gold: 6, attack: 'corte', behavior: 'melee', hint: 'Avança em fila pela ponte. Segure a passagem e acerte de longe quando estiverem juntos.', drops: [{ item: 'costela_antiga', chance: 0.4 }, { item: 'cranio_runico', chance: 0.05 }, { item: 'manto_ossos', chance: 0.04 }] },
@@ -328,6 +364,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   vigia: { id: 'vigia', name: 'Vigia do Eclipse', sprite: 'm_vigia', hp: 118, atk: 16, def: 3, mov: 3, xp: 220, gold: 48, attack: 'eclipse', behavior: 'warden', boss: true, hint: 'Corta em cruz a até 4 casas, se enxergar o alvo. Use os pilares para quebrar a mira.', drops: [{ item: 'anel_vigilia', chance: 0.35 }, { item: 'lasca_eclipse', chance: 0.6 }] },
   escoria_viva: { id: 'escoria_viva', name: 'Escória Viva', sprite: 'm_escoria_viva', hp: 58, atk: 17, def: 4, mov: 3, xp: 90, gold: 14, attack: 'jato_escoria', behavior: 'slag', fireproof: true, hint: 'Metal derretido que anda. Não sofre com a descarga do piso: luta em cima dele sem medo.', drops: [{ item: 'brasa_viva', chance: 0.45 }] },
   fagulha: { id: 'fagulha', name: 'Fagulha de Bronze', sprite: 'm_fagulha', hp: 40, atk: 17, def: 2, mov: 4, xp: 80, gold: 12, attack: 'fagulha', behavior: 'spark', fly: true, hint: 'Voa e atira faíscas de longe. Frágil: derrube primeiro.', drops: [{ item: 'brasa_viva', chance: 0.35 }, { item: 'bronze_partido', chance: 0.12 }] },
+  ...catalogEnemies(),
   sino_partido: { id: 'sino_partido', name: 'O Sino Partido', sprite: 'bell_golem', hp: 260, atk: 22, def: 5, mov: 2, xp: 420, gold: 90, attack: 'badalo', behavior: 'bell', boss: true, fireproof: true, hint: 'Couraça de bronze: só sofre dano cheio exposto pela alavanca. Prepara a Badalada (marca as casas em volta) e resiste à provocação enquanto prepara.', drops: [{ item: 'bronze_partido', chance: 1, qty: 2 }, { item: 'lasca_eclipse', chance: 0.4 }] },
 }
 
@@ -356,10 +393,16 @@ export interface RegionDef {
   firstClear: FirstClear
   stages?: number // encontros em sequência (Fundição: dois curtos e o chefe)
   goal: string // objetivo do capítulo nesta região (a pista da marca do sino)
+  zone?: ZoneId // zona do mapa-múndi (shared/catalog.ts)
+  arena?: string // "Arena 1 de 3", "Arena do chefe"
+  spawns?: Spawn[] // encontro montado a partir de dados (arenas do catálogo)
 }
+// uma criatura do encontro: casas preferidas, tamanho mínimo do grupo, chance e chance de vir como elite
+// alt: criatura elite que toma o lugar desta (só ao repetir a arena), com a chance altChance
+export interface Spawn { id: string; at: [number, number][]; party?: number; chance?: number; repeat?: boolean; elite?: number; alt?: string; altChance?: number }
 export const REGIONS: Record<RegionId, RegionDef> = {
   cripta: {
-    id: 'cripta', name: 'Cripta do Sino', levels: [9, 11], map: 'cripta', next: 'bosque',
+    id: 'cripta', name: 'Cripta do Sino', levels: [1, 3], map: 'cripta', next: 'trilha',
     discover: 'Aberta desde o início.',
     blurb: 'A sala do sino, com o canal e a ponte de tábuas. Quem atravessa a ponte escolhe onde a luta acontece.',
     creatures: ['esqueleto'],
@@ -368,12 +411,78 @@ export const REGIONS: Record<RegionId, RegionDef> = {
     goal: 'Chegue até o sino da Cripta e veja a marca no bronze',
   },
   bosque: {
-    id: 'bosque', name: 'Bosque do Breu', levels: [12, 14], map: 'bosque', next: 'mina',
-    discover: 'Revelado pela primeira vitória manual na Cripta do Sino.',
+    id: 'bosque', name: 'Clareira das Teias', levels: [12, 14], map: 'bosque', next: 'mina', zone: 'breu', arena: 'Arena extra',
+    discover: 'Revelada ao vencer o Ancião no Coração do Breu.',
     blurb: 'Clareira entre árvores com um tronco caído no meio. Duas rotas contornam o tronco.',
     creatures: ['lobo', 'aranha', 'aranha_mae'],
     firstClear: { items: { talisma_musgo: 1 }, gold: 40 },
     goal: 'Abra caminho pelas teias até o casulo marcado no fundo da clareira',
+  },
+  // Bosque do Breu (fase 5): três arenas e a arena do chefe, montadas a partir do catálogo
+  trilha: {
+    id: 'trilha', name: 'Trilha das Raízes', levels: [2, 4], map: 'trilha', next: 'charco', zone: 'breu', arena: 'Arena 1 de 3',
+    discover: 'Revelada pela primeira vitória na Cripta do Sino.',
+    blurb: 'Uma trilha de terra entre árvores retorcidas. Ratos andam em bando e cercam quem fica sozinho.',
+    creatures: ['rato_breu', 'lodo_musgo', 'goblin_batedor', 'javali_breu'],
+    firstClear: { items: { pocao_vida: 1 }, gold: 25 },
+    goal: 'Atravesse a trilha',
+    spawns: [
+      { id: 'rato_breu', at: [[1, 1], [0, 2], [2, 0]] },
+      { id: 'rato_breu', at: [[6, 1], [7, 2], [5, 0]] },
+      { id: 'lodo_musgo', at: [[4, 1], [3, 2], [4, 2]] },
+      { id: 'goblin_batedor', at: [[2, 2], [5, 2], [3, 1]], party: 2 },
+      { id: 'javali_breu', at: [[3, 0], [4, 0]], repeat: true, chance: 0.4, elite: 0.1 },
+      { id: 'rato_breu', at: [[1, 0], [0, 1]], party: 3 },
+      { id: 'goblin_batedor', at: [[6, 0], [7, 1]], party: 4 },
+    ],
+  },
+  charco: {
+    id: 'charco', name: 'Charco dos Vaga-lumes', levels: [4, 7], map: 'charco', next: 'ninho', zone: 'breu', arena: 'Arena 2 de 3',
+    discover: 'Revelado ao atravessar a Trilha das Raízes.',
+    blurb: 'Lama funda corta o caminho; só as pranchas atravessam. Vespas voam por cima de tudo.',
+    creatures: ['vespa_breu', 'cobra_musgo', 'lodo_musgo', 'cogumelo_esporo', 'rei_lodo'],
+    firstClear: { items: { pocao_vida: 1, pocao_mana: 1 }, gold: 40 },
+    goal: 'Cruze o charco',
+    spawns: [
+      { id: 'cobra_musgo', at: [[1, 1], [2, 0]] },
+      { id: 'vespa_breu', at: [[6, 0], [6, 1]] },
+      { id: 'lodo_musgo', at: [[4, 1], [3, 1]], elite: 0.1, alt: 'rei_lodo', altChance: 0.25 },
+      { id: 'lodo_musgo', at: [[2, 1], [5, 1]], party: 2 },
+      { id: 'cogumelo_esporo', at: [[4, 0], [2, 0]], repeat: true, chance: 0.45 },
+      { id: 'vespa_breu', at: [[5, 0], [7, 1]], party: 3 },
+      { id: 'cobra_musgo', at: [[0, 1], [1, 0]], party: 4 },
+    ],
+  },
+  ninho: {
+    id: 'ninho', name: 'Ninho de Espinhos', levels: [7, 9], map: 'ninho', next: 'coracao', zone: 'breu', arena: 'Arena 3 de 3',
+    discover: 'Revelado ao cruzar o Charco dos Vaga-lumes.',
+    blurb: 'Ruínas tomadas por espinheiros. Bocas enraizadas guardam a passagem e o xamã conjura de trás dos pilares.',
+    creatures: ['boca_espinhos', 'raiz_viva', 'xama_breu', 'goblin_batedor', 'goblin_chefe'],
+    firstClear: { items: { pocao_vida: 1 }, gold: 60 },
+    goal: 'Abra caminho até o Coração',
+    spawns: [
+      { id: 'boca_espinhos', at: [[3, 1], [4, 1]] },
+      { id: 'xama_breu', at: [[5, 0], [2, 0]] },
+      { id: 'raiz_viva', at: [[5, 1], [2, 1], [6, 0]], party: 2 },
+      { id: 'goblin_batedor', at: [[1, 2], [6, 2], [0, 2]], elite: 0.12, alt: 'goblin_chefe', altChance: 0.2 },
+      { id: 'goblin_batedor', at: [[7, 2], [6, 2]], party: 3 },
+      { id: 'boca_espinhos', at: [[0, 2], [1, 1]], party: 4 },
+    ],
+  },
+  coracao: {
+    id: 'coracao', name: 'Coração do Breu', levels: [10, 10], map: 'coracao', next: 'bosque', zone: 'breu', arena: 'Arena do chefe',
+    discover: 'Revelado ao atravessar o Ninho de Espinhos.',
+    blurb: 'O tronco oco onde o Breu nasce. O Ancião esmaga as raízes em volta e chama brotos do chão.',
+    creatures: ['anciao_breu', 'broto', 'cogumelo_esporo', 'raiz_viva'],
+    firstClear: { items: { amuleto_breu: 1 }, learn: { mago: ['meteoro'], arqueiro: ['flecha_venenosa'] }, gold: 120 },
+    goal: 'Derrote o Ancião do Breu',
+    spawns: [
+      { id: 'anciao_breu', at: [[3, 1], [4, 1], [4, 2]] },
+      { id: 'broto', at: [[2, 2], [1, 2]] },
+      { id: 'broto', at: [[5, 2], [6, 2]], party: 2 },
+      { id: 'cogumelo_esporo', at: [[1, 1], [6, 1]], party: 3 },
+      { id: 'raiz_viva', at: [[2, 1], [5, 1]], party: 4 },
+    ],
   },
   mina: {
     id: 'mina', name: 'Mina das Cinzas', levels: [15, 18], map: 'mina', next: 'ruinas',
@@ -400,7 +509,11 @@ export const REGIONS: Record<RegionId, RegionDef> = {
     goal: 'Derrote o Sino Partido',
   },
 }
-export const REGION_ORDER: RegionId[] = ['cripta', 'bosque', 'mina', 'ruinas', 'fundicao']
+export const REGION_ORDER: RegionId[] = ['cripta', 'trilha', 'charco', 'ninho', 'coracao', 'bosque', 'mina', 'ruinas', 'fundicao']
+export const BREU_ARENAS: RegionId[] = ['trilha', 'charco', 'ninho', 'coracao']
+export const levelsLabel = (l: [number, number]) => (l[0] === l[1] ? 'Nível ' + l[0] : 'Níveis ' + l.join('–'))
+// grupo do quadro de caças: prólogo, zona do mapa-múndi ou o capítulo do sino (regiões de antes da fase 5)
+export const regionGroup = (r: RegionId) => (r === 'cripta' ? 'Prólogo' : REGIONS[r].zone && REGIONS[r].arena !== 'Arena extra' ? 'Bosque do Breu · Níveis 1–10' : 'Capítulo do Sino Partido')
 export const PISTA_REGIONS: RegionId[] = ['cripta', 'bosque', 'mina', 'ruinas']
 export const patrolKey = (r: RegionId) => `${r}_patrulha`
 export const regionName = (id: string) => (id.endsWith('_patrulha') ? 'Patrulha: ' + (REGIONS[id.replace('_patrulha', '') as RegionId]?.name ?? id) : REGIONS[id as RegionId]?.name ?? id)
@@ -561,10 +674,16 @@ export function normalizeCharacter(c: Character): boolean {
   if (!c.look) { c.look = 'violeta'; changed = true }
   if (!c.classe || !CLASSES[c.classe]) { c.classe = 'mago'; changed = true }
   if (!c.regions.includes('cripta')) { c.regions.unshift('cripta'); changed = true }
+  // save de antes da fase 5 (a Cripta levava direto ao antigo Bosque): mantém a Clareira revelada
+  if (c.regions.includes(patrolKey('cripta')) && !c.regions.includes('trilha') && !c.regions.includes('bosque')) { c.regions.push('bosque'); changed = true }
   for (const r of REGION_ORDER) {
     const next = REGIONS[r].next
     if (next && c.regions.includes(patrolKey(r)) && !c.regions.includes(next)) { c.regions.push(next); changed = true }
   }
+  // fase 5: quem já tinha chegado à Clareira (o antigo Bosque) ganha as arenas novas do Bosque do Breu abertas
+  if (c.regions.includes('bosque')) for (const r of BREU_ARENAS) if (!c.regions.includes(r)) { c.regions.push(r); changed = true }
+  // e os golpes que o Coração do Breu ensina, para quem já passou do nível dele
+  if (c.level >= 10) for (const sp of REGIONS.coracao.firstClear.learn?.[c.classe] ?? []) if (!c.learned.includes(sp)) { c.learned.push(sp); changed = true }
   if (!c.attrs) { c.attrs = { poder: 0, vigor: 0, espirito: 0 }; changed = true }
   for (const a of ATTRS) if (typeof c.attrs[a] !== 'number' || c.attrs[a] < 0) { c.attrs[a] = 0; changed = true }
   if (!c.talents) { c.talents = []; changed = true }

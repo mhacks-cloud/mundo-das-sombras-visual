@@ -2,10 +2,10 @@
 // Uso: node tools/sim.ts [n]   (n = batalhas por cenário, padrão 60)
 import { newCharacter, effectiveStats, CLASSES, CLASS_ORDER, REGIONS, ENEMIES, TALENTS, SPELLS, type Classe, type Character, type RegionId } from '../shared/data.ts'
 import { MAPS } from '../shared/maps.ts'
-import { createBattle, current, heroUnit, liaUnit, encounterFor, applyMove, applyCast, applyItem, applyTelegraph, applyCharge, applyRingMark, applyRing, advance, checkEnd, animMs, type Battle, type Ev } from '../shared/rules.ts'
+import { createBattle, current, heroUnit, liaUnit, encounterFor, applyMove, applyCast, applyItem, applyTelegraph, applyCharge, applyRingMark, applyRing, applyCall, advance, checkEnd, animMs, type Battle, type Ev } from '../shared/rules.ts'
 import { planFor } from '../shared/ai.ts'
 
-const seeded = (seed: number) => { let s = seed; return () => ((s = (s * 16807) % 2147483647) / 2147483647) }
+export const seeded = (seed: number) => { let s = seed; return () => ((s = (s * 16807) % 2147483647) / 2147483647) }
 
 // herói de teste no nível L: pontos distribuídos como um jogador faria, talentos e equipamento da faixa
 export function testHero(classe: Classe, level: number): Character {
@@ -32,7 +32,7 @@ export function simulate(region: RegionId, chars: Character[], o: { lia?: boolea
   const allies = chars.length === 1
     ? [heroUnit('p0', chars[0], m.hero[0], m.hero[1]), ...(o.lia ? [liaUnit(m.ally[0], m.ally[1], chars[0].level)] : [])]
     : chars.map((c, i) => heroUnit('p' + i, c, m.allies[i][0], m.allies[i][1]))
-  const enc = encounterFor(region, rand, { first: !!o.first, level: chars[0].level, party: allies.length, stage: o.stage, desafio: o.desafio, easy: o.easy })
+  const enc = encounterFor(region, rand, { first: !!o.first, level: chars[0].level, partyLevel: Math.max(...chars.map((c) => c.level)), party: allies.length, stage: o.stage, desafio: o.desafio, easy: o.easy })
   const b: Battle = createBattle('sim', enc.kind, allies, enc.enemies, region)
   if (enc.forge) b.forge = enc.forge
   let ms = 0
@@ -52,6 +52,7 @@ export function simulate(region: RegionId, chars: Character[], o: { lia?: boolea
         else if (s.type === 'charge') evs.push(...applyCharge(b, u), ...advance(b))
         else if (s.type === 'ringMark') evs.push(...applyRingMark(b, u), ...advance(b))
         else if (s.type === 'ring') evs.push(...applyRing(b, u), ...advance(b))
+        else if (s.type === 'call') evs.push(...applyCall(b, u), ...advance(b))
         else evs.push(...advance(b))
       } catch { evs.push(...advance(b)); break }
       if (b.status !== 'active' || current(b)?.id !== before) break
@@ -65,7 +66,7 @@ export function simulate(region: RegionId, chars: Character[], o: { lia?: boolea
     ms += animMs(evs) + 320
   }
   let xp = 0
-  if (b.status === 'victory') for (const e of b.units.filter((x) => x.team === 'enemy')) { const d = ENEMIES[e.enemy!]; xp += Math.round(d.xp * Math.min(1, e.hpMax / d.hp)) }
+  if (b.status === 'victory') for (const e of b.units.filter((x) => x.team === 'enemy')) { const d = ENEMIES[e.enemy!]; xp += e.xp ?? Math.round(d.xp * Math.min(1, e.hpMax / d.hp)) }
   const hero = b.units.find((x) => x.owner === 'p0')!
   return { win: b.status === 'victory', rounds: b.round, ms, xp, heroHp: hero.hp / hero.hpMax }
 }
@@ -89,6 +90,16 @@ if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}` || proc
     const e = rate((s) => simulate('cripta', [h], { seed: s, first: true, easy: true }), n)
     console.log(`${CLASSES[c].name.padEnd(9)} vitória ${String(r.win).padStart(3)}%  (nova tentativa ${e.win}%)  rodadas ${r.rounds}  vida final ${r.hp}%  | ${JSON.stringify(effectiveStats(h))}`)
   }
+  console.log('\n== Bosque do Breu (arenas do catálogo), sozinho e com a Lia, primeira vez e repetindo')
+  for (const [reg, lvl] of [['trilha', 2], ['trilha', 4], ['charco', 5], ['ninho', 8], ['coracao', 10]] as [RegionId, number][])
+    for (const c of CLASS_ORDER) {
+      const h = testHero(c, lvl)
+      const first = rate((s) => simulate(reg, [h], { seed: s, first: true }), n)
+      const solo = rate((s) => simulate(reg, [h], { seed: s }), n)
+      const lia = rate((s) => simulate(reg, [h], { seed: s, lia: true }), n)
+      console.log(`${REGIONS[reg].name.padEnd(24)} nv${String(lvl).padEnd(3)} ${CLASSES[c].name.padEnd(10)} 1ª ${String(first.win).padStart(3)}%  solo ${String(solo.win).padStart(3)}% (${solo.rounds} rod., vida ${solo.hp}%)  com Lia ${String(lia.win).padStart(3)}%  XP/h ${lia.xpHour}`)
+    }
+  if (process.argv[3] === 'breu') process.exit(0)
   const near: [RegionId, number][] = [['cripta', 10], ['bosque', 13], ['mina', 16], ['ruinas', 20], ['fundicao', 25]]
   console.log('\n== Cada região perto do nível, sozinho e com a Lia')
   for (const [reg, lvl] of near)

@@ -10,7 +10,7 @@ import {
 import { inBounds } from './layout.ts'
 import { MAPS } from './maps.ts'
 import {
-  type Battle, type Ev, type Unit, type XY, applyCast, applyMove, applyItem, applyTelegraph, applyCharge, applyRingMark, applyRing, advance, alive, animMs, checkEnd,
+  type Battle, type Ev, type Unit, type XY, applyCast, applyMove, applyItem, applyTelegraph, applyCharge, applyRingMark, applyCall, canCall, applyRing, advance, alive, animMs, checkEnd,
   createBattle, current, encounterFor, heroUnit, liaUnit, reachable, pathTo, key,
 } from './rules.ts'
 import { planFor, type Intent } from './ai.ts'
@@ -113,6 +113,10 @@ export const MAX_PARTY = 4
 
 const LIA_START: Record<RegionId, string[]> = {
   cripta: ['eles voltaram. Fico na ponte!', 'mais ossos… segura a ponte!', 'eu seguro a ponte, você cuida do resto.'],
+  trilha: ['ratos! Não fica sozinho, eles cercam.', 'olha as raízes no chão… dá para usar as árvores de cobertura.', 'se o javali marcar uma linha, sai dela!'],
+  charco: ['a lama não deixa passar: vai pelas pranchas.', 'a vespa voa por cima de tudo. Atenção!', 'derruba o cogumelo primeiro, ele cura os outros.'],
+  ninho: ['a boca não sai do lugar: fica longe dela.', 'a raiz protege quem está colado nela.', 'o xamã está atrás dos pilares!'],
+  coracao: ['é o Ancião. Quando ele marcar o chão, sai!', 'os brotos vão nos cercar. Fica perto de mim.', 'o coração do Breu… sente o pulso?'],
   bosque: ['cuidado com as teias. Eu fico do seu lado.', 'os lobos vão tentar te cercar pelos dois lados do tronco!', 'o Breu está quieto demais…'],
   mina: ['se o golem marcar uma linha, sai dela!', 'os morcegos passam por cima dos vagonetes. Atenção!', 'cheiro de escória… ele está perto.'],
   ruinas: ['os pilares cortam a mira, deles e a sua.', 'a sentinela protege o arqueiro: contorna pelo outro lado!', 'a Vigília nunca dorme.'],
@@ -120,6 +124,10 @@ const LIA_START: Record<RegionId, string[]> = {
 }
 const LIA_WIN: Record<RegionId, string[]> = {
   cripta: ['a cripta é nossa.', 'ufa. Bom trabalho!', 'o sino ficou quieto… por enquanto.'],
+  trilha: ['trilha limpa.', 'nenhum rato de pé.', 'segue o caminho, o charco é logo ali.'],
+  charco: ['saímos da lama. Ufa.', 'o charco ficou quieto.', 'que nojo… mas vencemos.'],
+  ninho: ['espinhos para todo lado, mas passamos.', 'o ninho caiu.', 'o Coração está logo em frente.'],
+  coracao: ['o Ancião caiu. O Breu está respirando de novo.', 'o coração parou de pulsar.', 'conseguimos! O bosque está mais claro.'],
   bosque: ['saímos da teia. Bom trabalho!', 'o Breu ficou para trás.', 'nenhum lobo de pé.'],
   mina: ['a mina esfriou.', 'aquele golem não levanta mais.', 'bom trabalho. Vamos sair antes do próximo desmoronamento.'],
   ruinas: ['a Vigília terminou.', 'pilares e paciência. Funcionou!', 'acabou. Que silêncio…'],
@@ -406,7 +414,7 @@ export class Hub {
     const allies = this.party(r)
     const desafio = r.variant === 'desafio'
     const { kind, enemies, forge } = encounterFor(region, this.rand, {
-      first, level: host.level, sino: r.campaign.choices.sino, easy: retry, party: allies.length, stage: r.stage ?? 1, desafio,
+      first, level: host.level, partyLevel: Math.max(host.level, ...allies.filter((u) => u.kind === 'hero').map((u) => u.level)), sino: r.campaign.choices.sino, easy: retry, party: allies.length, stage: r.stage ?? 1, desafio,
     })
     // Fundição: entre os encontros, cada herói recupera um terço do que perdeu (a sequência pesa)
     if (carry) for (const u of allies) {
@@ -460,7 +468,7 @@ export class Hub {
     const u = current(b)
     if (!u || u.owner !== c.pid) throw new Error('Não é o seu turno')
     if (this.autoControlled(r, u)) throw new Error('A patrulha está no controle. Use “Assumir no próximo turno”.')
-    if (a.type === 'telegraph' || a.type === 'charge' || a.type === 'ring' || a.type === 'ringMark') throw new Error('Ação inválida')
+    if (a.type === 'telegraph' || a.type === 'charge' || a.type === 'ring' || a.type === 'ringMark' || a.type === 'call') throw new Error('Ação inválida')
     const evs = this.apply(r, u, a)
     // o jogador agiu: cancela a jogada automática pendente (ausência ou tempo do turno)
     this.clearTimer(r.id)
@@ -501,6 +509,7 @@ export class Hub {
     if (a.type === 'charge') return [...applyCharge(b, u), ...advance(b)]
     if (a.type === 'ringMark') { const evs = applyRingMark(b, u); return [...evs, ...this.reactions(r, evs), ...advance(b)] }
     if (a.type === 'ring') return [...applyRing(b, u), ...advance(b)]
+    if (a.type === 'call') { if (!canCall(b, u)) return advance(b); return [...applyCall(b, u), ...advance(b)] }
     return advance(b)
   }
 
@@ -555,8 +564,9 @@ export class Hub {
       for (const u of dead) {
         const e = ENEMIES[u.enemy ?? 'esqueleto']
         const scale = Math.min(1, u.hpMax / e.hp) // esqueletos rachados (heróis novos) valem menos
-        xp += Math.round(e.xp * scale * bonus)
-        gold += Math.max(1, Math.round(e.gold * scale))
+        // criaturas do catálogo trazem a recompensa já escalada pelo nível da arena (e pela variante elite)
+        xp += u.xp !== undefined ? Math.round(u.xp * bonus) : Math.round(e.xp * scale * bonus)
+        gold += u.gold !== undefined ? u.gold : Math.max(1, Math.round(e.gold * scale))
       }
       for (const hero of b.units.filter((u) => u.kind === 'hero' && u.owner)) {
         const pid = hero.owner!
@@ -582,13 +592,14 @@ export class Hub {
         const fcItems = firstClearItems(region, classe)
         const fcLearn = firstClearLearn(region, classe)
         const fcRecipes = def.firstClear.recipes ?? []
+        let nextIsNew = false
         const first = manual && finalStage && r.variant !== 'desafio' && this.store.grantOnce(pid, 'first_win:' + region, (ch) => {
           for (const [id, q] of Object.entries(fcItems)) ch.inventory[id] = (ch.inventory[id] ?? 0) + q
           for (const s of fcLearn) if (!ch.learned.includes(s)) ch.learned.push(s)
           for (const rc of fcRecipes) if (!ch.recipes!.includes(rc)) ch.recipes!.push(rc)
           ch.gold += def.firstClear.gold
           if (!ch.regions.includes(patrolKey(region))) ch.regions.push(patrolKey(region))
-          if (def.next && !ch.regions.includes(def.next)) ch.regions.push(def.next)
+          if (def.next && !ch.regions.includes(def.next)) { ch.regions.push(def.next); nextIsNew = true }
           if (region === 'cripta' && ch.tutorial === 'caca') {
             ch.tutorial = 'odete' // próxima indicação: a banca da Odete
             ch.chapter ??= { step: 'sino', pistas: [] } // na volta, o sino da praça toca sozinho
@@ -602,7 +613,7 @@ export class Hub {
           rw.recipes!.push(...fcRecipes)
           rw.gold += def.firstClear.gold
           rw.regions.push(patrolKey(region))
-          if (def.next) rw.regions.push(def.next)
+          if (def.next && nextIsNew) rw.regions.push(def.next) // só avisa o que de fato abriu agora
           if (region === 'fundicao') rw.chapter = 'fim'
         }
         // Desafio da Fundição: recompensa própria, uma vez por herói

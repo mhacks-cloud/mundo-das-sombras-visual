@@ -105,7 +105,8 @@ test('herói existente, vila, Cripta, recompensa única, grimório, patrulha e c
   assert.equal(rw.items.cajado_sino, 1)
   assert.deepEqual(rw.learned, ['lanca_gelo'])
   assert.ok(a.char!.regions.includes('cripta_patrulha'))
-  assert.ok(a.char!.regions.includes('bosque'), 'primeira vitória revela o Bosque do Breu')
+  assert.ok(a.char!.regions.includes('trilha'), 'primeira vitória revela a Trilha das Raízes (Bosque do Breu)')
+  assert.ok(!a.char!.regions.includes('bosque'), 'a Clareira das Teias fica para depois do Coração do Breu')
   assert.ok(a.room!.result!.story)
   const xpAfter = a.char!.xp + a.char!.level * 1000
 
@@ -402,6 +403,7 @@ test('save antigo: o Zarathos de antes aparece na lista com nível, itens e o Bo
   assert.equal(a.char!.inventory.costela_antiga, 3)
   assert.deepEqual(a.char!.prepared, ['tempestade', 'lanca_gelo'])
   assert.ok(a.char!.regions.includes('bosque'), 'vitória da versão anterior revela o Bosque')
+  for (const r of ['trilha', 'charco', 'ninho', 'coracao']) assert.ok(a.char!.regions.includes(r), 'save antigo ganha as arenas novas do Breu: ' + r)
   assert.equal(a.char!.tutorial ?? null, null, 'save antigo não passa pelo tutorial')
   assert.equal(a.village.at, 'spawn', 'entra direto na vila')
   assert.ok(a.char!.regions.includes('cripta_patrulha'), 'mantém a patrulha da Cripta')

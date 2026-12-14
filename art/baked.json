@@ -4133,6 +4133,95 @@
   "category": "bosses",
   "source": "monstros-a#084"
  },
+ "m_broto": {
+  "file": "monsters/m_broto.png",
+  "fw": 36,
+  "fh": 34,
+  "frames": 20,
+  "cols": 8,
+  "ax": 18,
+  "ay": 30,
+  "scale": 0.7097,
+  "facing": -1,
+  "anims": {
+   "idle": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "walk": [
+    4,
+    5,
+    6,
+    7
+   ],
+   "atk": [
+    8,
+    9,
+    10,
+    11
+   ],
+   "cast": [
+    12,
+    13
+   ],
+   "hurt": [
+    14,
+    15
+   ],
+   "down": [
+    16,
+    17,
+    18,
+    19
+   ]
+  },
+  "legacy": {
+   "idle0": 0,
+   "idle1": 2,
+   "walk0": 5,
+   "walk1": 7,
+   "atk0": 8,
+   "atk1": 9,
+   "hurt": 14,
+   "down": 19
+  },
+  "fps": {
+   "idle": 4,
+   "walk": 9,
+   "atk": 11,
+   "cast": 8,
+   "hurt": 10,
+   "down": 8
+  },
+  "shadow": {
+   "w": 12.4,
+   "h": 3.9
+  },
+  "hit": {
+   "w": 10.6,
+   "h": 19.8
+  },
+  "points": {
+   "head": [
+    0,
+    -18.7
+   ],
+   "hand": [
+    -6.2,
+    -11.0
+   ],
+   "chest": [
+    0,
+    -11.0
+   ]
+  },
+  "height": 22.0,
+  "temporary": true,
+  "category": "monsters",
+  "source": "monstros-a#015"
+ },
  "m_servo_ossos": {
   "file": "monsters/m_servo_ossos.png",
   "fw": 42,
