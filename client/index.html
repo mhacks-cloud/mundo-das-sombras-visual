@@ -4,17 +4,18 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="theme-color" content="#140d1f" />
-    <title>Mundo das Sombras — Cripta do Sino</title>
-    <meta name="claude:search" content="Jogo tático por turnos em pixel art isométrico: um mago e uma guerreira defendem uma ponte numa cripta contra esqueletos. Toque nas casas para andar, escolha magias como a Tempestade Arcana e conjure; vença para ganhar itens, aprender feitiços e liberar a patrulha automática. Visual escuro com tochas, sino de bronze e canal turquesa; RPG tático estilo mobile." />
+    <title>Mundo das Sombras — Vila do Sino</title>
+    <meta name="claude:search" content="Jogo tático por turnos em pixel art isométrico: escolha seu personagem, ande pela Vila do Sino, compre na banca da Odete, equipe itens e saia em caçadas pela Cripta do Sino, Bosque do Breu, Mina das Cinzas e Ruínas da Vigília. Combate por turnos com magias, teias, investidas e linha de visão; patrulha automática depois da primeira vitória. RPG tático estilo mobile." />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1l2 5h5l-4 3 2 6-5-4-5 4 2-6-4-3h5z' fill='%23a46bff'/%3E%3C/svg%3E" />
   </head>
-  <body>
+  <body class="mode-boot">
     <div id="app">
       <header class="hdr">
         <div class="kicker">
           <svg class="sigil" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 0h2v2H7zM7 14h2v2H7zM0 7h2v2H0zM14 7h2v2h-2zM6 6h4v4H6zM3 3h2v2H3zM11 3h2v2h-2zM3 11h2v2H3zM11 11h2v2h-2z" /></svg>
           <span>MUNDO DAS SOMBRAS</span><i class="rule"></i>
           <button id="pill" class="pill" hidden>Patrulhar</button>
+          <button id="retreat" class="pill retreat" hidden aria-label="Recuar para a vila">↩ Recuar</button>
         </div>
         <div class="hdr-row">
           <h1 id="title">Cripta do Sino</h1>
@@ -47,6 +48,13 @@
         </div>
       </section>
 
+      <footer id="villagebar" class="villagebar">
+        <button id="vbag" class="vbtn"><img alt="" src="./assets/item_tunica_arcana.png"><b>Mochila</b></button>
+        <button id="vshop" class="vbtn"><img alt="" src="./assets/item_pocao_vida.png"><b>Banca</b></button>
+        <button id="vhunt" class="vbtn main"><img alt="" src="./assets/item_cajado_sino.png"><b>Caçadas</b></button>
+        <button id="vswitch" class="vbtn"><img alt="" src="./assets/portrait.png"><b>Trocar herói</b></button>
+      </footer>
+
       <footer id="actions" class="actions">
         <div id="skills" class="skills"></div>
         <i class="vsep"></i>
@@ -63,6 +71,7 @@
         <div class="pbtns"><button id="ptake" class="ghost">Assumir no próximo turno</button><button id="pstop" class="ghost">Encerrar após esta incursão</button></div>
       </footer>
     </div>
+    <div id="select" class="select" hidden></div>
     <div id="modal" class="modal" hidden></div>
     <script type="module" src="./src/main.ts"></script>
   </body>

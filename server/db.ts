@@ -4,8 +4,8 @@ import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
-import type { Store, Player, Campaign, RoomState } from '../shared/hub.ts'
-import type { Character, SpellId, Slot } from '../shared/data.ts'
+import type { Store, Player, Account, Campaign, RoomState } from '../shared/hub.ts'
+import type { Character, SpellId, Slot, Classe, Look } from '../shared/data.ts'
 
 export function openStore(file: string): Store & { db: DatabaseSync } {
   if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true })
@@ -34,16 +34,30 @@ export function openStore(file: string): Store & { db: DatabaseSync } {
       player_id TEXT NOT NULL REFERENCES players(id), choice_key TEXT NOT NULL, choice TEXT NOT NULL, PRIMARY KEY (player_id, choice_key));
     CREATE TABLE IF NOT EXISTS rooms (
       id TEXT PRIMARY KEY, code TEXT UNIQUE, kind TEXT NOT NULL, host_id TEXT NOT NULL, state TEXT NOT NULL, updated_at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS accounts (
+      id TEXT PRIMARY KEY, token TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL);
   `)
+  // migração: cada jogador antigo vira uma conta com o mesmo token e um único herói (o personagem que já tinha)
+  const cols = (t: string) => (db.prepare(`PRAGMA table_info(${t})`).all() as { name: string }[]).map((c) => c.name)
+  if (!cols('players').includes('account_id')) {
+    db.exec('ALTER TABLE players ADD COLUMN account_id TEXT')
+    db.exec('INSERT OR IGNORE INTO accounts (id, token, created_at) SELECT id, token, created_at FROM players')
+    db.exec('UPDATE players SET account_id = id WHERE account_id IS NULL')
+  }
+  if (!cols('characters').includes('look')) db.exec("ALTER TABLE characters ADD COLUMN look TEXT NOT NULL DEFAULT 'violeta'")
 
   const q = {
-    byToken: db.prepare('SELECT id, token, room_id FROM players WHERE token = ?'),
-    insPlayer: db.prepare('INSERT INTO players (id, token, room_id, created_at) VALUES (?, ?, NULL, ?)'),
+    accByToken: db.prepare('SELECT id, token FROM accounts WHERE token = ?'),
+    insAccount: db.prepare('INSERT INTO accounts (id, token, created_at) VALUES (?, ?, ?)'),
+    heroes: db.prepare('SELECT id, account_id, room_id FROM players WHERE account_id = ? ORDER BY created_at, id'),
+    player: db.prepare('SELECT id, account_id, room_id FROM players WHERE id = ?'),
+    // players.token continua UNIQUE (esquema original): cada herói novo ganha um token interno próprio
+    insPlayer: db.prepare('INSERT INTO players (id, token, room_id, created_at, account_id) VALUES (?, ?, NULL, ?, ?)'),
     setRoom: db.prepare('UPDATE players SET room_id = ? WHERE id = ?'),
     getChar: db.prepare('SELECT * FROM characters WHERE player_id = ?'),
-    upChar: db.prepare(`INSERT INTO characters (player_id, name, classe, level, xp, gold, hp_max, mp_max, atk, def, mov, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(player_id) DO UPDATE SET name=excluded.name, classe=excluded.classe, level=excluded.level, xp=excluded.xp, gold=excluded.gold,
+    upChar: db.prepare(`INSERT INTO characters (player_id, name, classe, level, xp, gold, hp_max, mp_max, atk, def, mov, updated_at, look)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(player_id) DO UPDATE SET name=excluded.name, classe=excluded.classe, level=excluded.level, xp=excluded.xp, gold=excluded.gold, look=excluded.look,
       hp_max=excluded.hp_max, mp_max=excluded.mp_max, atk=excluded.atk, def=excluded.def, mov=excluded.mov, updated_at=excluded.updated_at`),
     getEquip: db.prepare('SELECT slot, item_id FROM equipment WHERE player_id = ?'),
     delEquip: db.prepare('DELETE FROM equipment WHERE player_id = ?'),
@@ -80,13 +94,13 @@ export function openStore(file: string): Store & { db: DatabaseSync } {
   function loadCharacter(pid: string): Character | null {
     const row = q.getChar.get(pid) as Record<string, number | string> | undefined
     if (!row) return null
-    const equipment: Record<Slot, string | null> = { arma: null, armadura: null }
+    const equipment: Record<Slot, string | null> = { arma: null, armadura: null, botas: null, acessorio: null }
     for (const e of q.getEquip.all(pid) as { slot: Slot; item_id: string }[]) equipment[e.slot] = e.item_id
     const inventory: Record<string, number> = {}
     for (const i of q.getInv.all(pid) as { item_id: string; qty: number }[]) inventory[i.item_id] = i.qty
     const sp = q.getSpells.all(pid) as { spell_id: SpellId; prepared_slot: number | null }[]
     return {
-      name: String(row.name), classe: 'mago', level: Number(row.level), xp: Number(row.xp), gold: Number(row.gold),
+      name: String(row.name), classe: String(row.classe) as Classe, look: String(row.look ?? 'violeta') as Look, level: Number(row.level), xp: Number(row.xp), gold: Number(row.gold),
       hpMax: Number(row.hp_max), mpMax: Number(row.mp_max), atk: Number(row.atk), def: Number(row.def), mov: Number(row.mov),
       equipment, inventory,
       learned: sp.map((s) => s.spell_id),
@@ -97,7 +111,7 @@ export function openStore(file: string): Store & { db: DatabaseSync } {
 
   function writeCharacter(pid: string, c: Character) {
     const now = Date.now()
-    q.upChar.run(pid, c.name, c.classe, c.level, c.xp, c.gold, c.hpMax, c.mpMax, c.atk, c.def, c.mov, now)
+    q.upChar.run(pid, c.name, c.classe, c.level, c.xp, c.gold, c.hpMax, c.mpMax, c.atk, c.def, c.mov, now, c.look ?? 'violeta')
     q.delEquip.run(pid)
     for (const [slot, item] of Object.entries(c.equipment)) if (item) q.insEquip.run(pid, slot, item)
     q.delInv.run(pid)
@@ -109,13 +123,28 @@ export function openStore(file: string): Store & { db: DatabaseSync } {
 
   return {
     db,
-    playerByToken(token) {
-      const r = q.byToken.get(token) as { id: string; token: string; room_id: string | null } | undefined
-      return r ? { id: r.id, token: r.token, roomId: r.room_id } : null
+    accountByToken(token) {
+      const r = q.accByToken.get(token) as Account | undefined
+      return r ? { id: r.id, token: r.token } : null
     },
-    createPlayer(token) {
-      const p: Player = { id: randomUUID(), token, roomId: null }
-      q.insPlayer.run(p.id, token, Date.now())
+    createAccount(token) {
+      const a: Account = { id: randomUUID(), token }
+      q.insAccount.run(a.id, token, Date.now())
+      return a
+    },
+    heroesOf(accountId) {
+      return (q.heroes.all(accountId) as { id: string; account_id: string; room_id: string | null }[]).map((r) => ({ id: r.id, accountId: r.account_id, roomId: r.room_id }))
+    },
+    player(pid) {
+      const r = q.player.get(pid) as { id: string; account_id: string; room_id: string | null } | undefined
+      return r ? { id: r.id, accountId: r.account_id, roomId: r.room_id } : null
+    },
+    createHero(accountId, c) {
+      const p: Player = { id: randomUUID(), accountId, roomId: null }
+      tx(() => {
+        q.insPlayer.run(p.id, 'hero-' + randomUUID(), Date.now(), accountId)
+        writeCharacter(p.id, c)
+      })
       return p
     },
     setRoom(pid, roomId) { q.setRoom.run(roomId, pid) },

@@ -359,6 +359,680 @@
    "frames": 1,
    "ax": 0,
    "ay": 0
+  },
+  "item_cajado_carvalho": {
+   "file": "item_cajado_carvalho.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0
+  },
+  "item_cajado_vigia": {
+   "file": "item_cajado_vigia.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0
+  },
+  "item_manto_viajante": {
+   "file": "item_manto_viajante.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0
+  },
+  "item_couraca_escoria": {
+   "file": "item_couraca_escoria.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0
+  },
+  "item_botas_couro": {
+   "file": "item_botas_couro.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0
+  },
+  "item_botas_batedor": {
+   "file": "item_botas_batedor.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0
+  },
+  "item_anel_cobre": {
+   "file": "item_anel_cobre.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0
+  },
+  "item_talisma_musgo": {
+   "file": "item_talisma_musgo.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0
+  },
+  "item_amuleto_brasa": {
+   "file": "item_amuleto_brasa.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0
+  },
+  "item_anel_vigilia": {
+   "file": "item_anel_vigilia.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0
+  },
+  "item_pocao_vida": {
+   "file": "item_pocao_vida.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0
+  },
+  "item_pocao_mana": {
+   "file": "item_pocao_mana.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0
+  },
+  "item_pele_lobo": {
+   "file": "item_pele_lobo.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0
+  },
+  "item_seda_aranha": {
+   "file": "item_seda_aranha.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0
+  },
+  "item_asa_morcego": {
+   "file": "item_asa_morcego.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0
+  },
+  "item_fragmento_escoria": {
+   "file": "item_fragmento_escoria.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0
+  },
+  "item_cinza_espectral": {
+   "file": "item_cinza_espectral.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0
+  },
+  "item_lasca_eclipse": {
+   "file": "item_lasca_eclipse.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0
+  },
+  "mage_verde": {
+   "file": "mage_verde.png",
+   "fw": 32,
+   "fh": 44,
+   "frames": 8,
+   "ax": 16,
+   "ay": 42,
+   "names": [
+    "idle0",
+    "idle1",
+    "walk0",
+    "walk1",
+    "atk0",
+    "atk1",
+    "hurt",
+    "down"
+   ]
+  },
+  "portrait_azul": {
+   "file": "portrait_azul.png",
+   "fw": 30,
+   "fh": 30,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0
+  },
+  "portrait_verde": {
+   "file": "portrait_verde.png",
+   "fw": 30,
+   "fh": 30,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0
+  },
+  "wolf": {
+   "file": "wolf.png",
+   "fw": 34,
+   "fh": 26,
+   "frames": 8,
+   "ax": 17,
+   "ay": 24,
+   "names": [
+    "idle0",
+    "idle1",
+    "walk0",
+    "walk1",
+    "atk0",
+    "atk1",
+    "hurt",
+    "down"
+   ]
+  },
+  "spider": {
+   "file": "spider.png",
+   "fw": 30,
+   "fh": 22,
+   "frames": 8,
+   "ax": 15,
+   "ay": 20,
+   "names": [
+    "idle0",
+    "idle1",
+    "walk0",
+    "walk1",
+    "atk0",
+    "atk1",
+    "hurt",
+    "down"
+   ]
+  },
+  "spider_mother": {
+   "file": "spider_mother.png",
+   "fw": 42,
+   "fh": 32,
+   "frames": 8,
+   "ax": 21,
+   "ay": 29,
+   "names": [
+    "idle0",
+    "idle1",
+    "walk0",
+    "walk1",
+    "atk0",
+    "atk1",
+    "hurt",
+    "down"
+   ]
+  },
+  "bat": {
+   "file": "bat.png",
+   "fw": 28,
+   "fh": 30,
+   "frames": 8,
+   "ax": 14,
+   "ay": 27,
+   "names": [
+    "idle0",
+    "idle1",
+    "walk0",
+    "walk1",
+    "atk0",
+    "atk1",
+    "hurt",
+    "down"
+   ]
+  },
+  "golem": {
+   "file": "golem.png",
+   "fw": 38,
+   "fh": 46,
+   "frames": 8,
+   "ax": 19,
+   "ay": 44,
+   "names": [
+    "idle0",
+    "idle1",
+    "walk0",
+    "walk1",
+    "atk0",
+    "atk1",
+    "hurt",
+    "down"
+   ]
+  },
+  "sentinel": {
+   "file": "sentinel.png",
+   "fw": 30,
+   "fh": 42,
+   "frames": 8,
+   "ax": 15,
+   "ay": 40,
+   "names": [
+    "idle0",
+    "idle1",
+    "walk0",
+    "walk1",
+    "atk0",
+    "atk1",
+    "hurt",
+    "down"
+   ]
+  },
+  "archer": {
+   "file": "archer.png",
+   "fw": 30,
+   "fh": 40,
+   "frames": 8,
+   "ax": 15,
+   "ay": 38,
+   "names": [
+    "idle0",
+    "idle1",
+    "walk0",
+    "walk1",
+    "atk0",
+    "atk1",
+    "hurt",
+    "down"
+   ]
+  },
+  "warden": {
+   "file": "warden.png",
+   "fw": 34,
+   "fh": 48,
+   "frames": 8,
+   "ax": 17,
+   "ay": 46,
+   "names": [
+    "idle0",
+    "idle1",
+    "walk0",
+    "walk1",
+    "atk0",
+    "atk1",
+    "hurt",
+    "down"
+   ]
+  },
+  "merchant": {
+   "file": "merchant.png",
+   "fw": 32,
+   "fh": 44,
+   "frames": 2,
+   "ax": 16,
+   "ay": 42,
+   "names": [
+    "idle0",
+    "idle1"
+   ]
+  },
+  "scout": {
+   "file": "scout.png",
+   "fw": 32,
+   "fh": 44,
+   "frames": 2,
+   "ax": 16,
+   "ay": 42,
+   "names": [
+    "idle0",
+    "idle1"
+   ]
+  },
+  "floor_bosque": {
+   "file": "floor_bosque.png",
+   "fw": 32,
+   "fh": 20,
+   "frames": 6,
+   "ax": 16,
+   "ay": 0
+  },
+  "floor_mina": {
+   "file": "floor_mina.png",
+   "fw": 32,
+   "fh": 20,
+   "frames": 6,
+   "ax": 16,
+   "ay": 0
+  },
+  "floor_ruinas": {
+   "file": "floor_ruinas.png",
+   "fw": 32,
+   "fh": 20,
+   "frames": 6,
+   "ax": 16,
+   "ay": 0
+  },
+  "floor_vila": {
+   "file": "floor_vila.png",
+   "fw": 32,
+   "fh": 20,
+   "frames": 6,
+   "ax": 16,
+   "ay": 0
+  },
+  "grass_vila": {
+   "file": "grass_vila.png",
+   "fw": 32,
+   "fh": 20,
+   "frames": 6,
+   "ax": 16,
+   "ay": 0
+  },
+  "trail_vila": {
+   "file": "trail_vila.png",
+   "fw": 32,
+   "fh": 20,
+   "frames": 4,
+   "ax": 16,
+   "ay": 0
+  },
+  "rail": {
+   "file": "rail.png",
+   "fw": 32,
+   "fh": 20,
+   "frames": 1,
+   "ax": 16,
+   "ay": 0
+  },
+  "slab_l_bosque": {
+   "file": "slab_l_bosque.png",
+   "fw": 16,
+   "fh": 20,
+   "frames": 4,
+   "ax": 0,
+   "ay": 0
+  },
+  "slab_r_bosque": {
+   "file": "slab_r_bosque.png",
+   "fw": 16,
+   "fh": 20,
+   "frames": 4,
+   "ax": 0,
+   "ay": 0
+  },
+  "walls_bosque": {
+   "file": "walls_bosque.png",
+   "fw": 256,
+   "fh": 144,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "x": 0,
+   "y": -6
+  },
+  "slab_l_mina": {
+   "file": "slab_l_mina.png",
+   "fw": 16,
+   "fh": 20,
+   "frames": 4,
+   "ax": 0,
+   "ay": 0
+  },
+  "slab_r_mina": {
+   "file": "slab_r_mina.png",
+   "fw": 16,
+   "fh": 20,
+   "frames": 4,
+   "ax": 0,
+   "ay": 0
+  },
+  "walls_mina": {
+   "file": "walls_mina.png",
+   "fw": 256,
+   "fh": 144,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "x": 0,
+   "y": -6
+  },
+  "slab_l_ruinas": {
+   "file": "slab_l_ruinas.png",
+   "fw": 16,
+   "fh": 20,
+   "frames": 4,
+   "ax": 0,
+   "ay": 0
+  },
+  "slab_r_ruinas": {
+   "file": "slab_r_ruinas.png",
+   "fw": 16,
+   "fh": 20,
+   "frames": 4,
+   "ax": 0,
+   "ay": 0
+  },
+  "walls_ruinas": {
+   "file": "walls_ruinas.png",
+   "fw": 256,
+   "fh": 144,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "x": 0,
+   "y": -6
+  },
+  "slab_l_vila": {
+   "file": "slab_l_vila.png",
+   "fw": 16,
+   "fh": 20,
+   "frames": 4,
+   "ax": 0,
+   "ay": 0
+  },
+  "slab_r_vila": {
+   "file": "slab_r_vila.png",
+   "fw": 16,
+   "fh": 20,
+   "frames": 4,
+   "ax": 0,
+   "ay": 0
+  },
+  "walls_vila": {
+   "file": "walls_vila.png",
+   "fw": 320,
+   "fh": 164,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "x": 0,
+   "y": -6
+  },
+  "tree": {
+   "file": "tree.png",
+   "fw": 36,
+   "fh": 58,
+   "frames": 4,
+   "ax": 18,
+   "ay": 54
+  },
+  "log": {
+   "file": "log.png",
+   "fw": 36,
+   "fh": 28,
+   "frames": 4,
+   "ax": 18,
+   "ay": 16
+  },
+  "cart": {
+   "file": "cart.png",
+   "fw": 34,
+   "fh": 34,
+   "frames": 1,
+   "ax": 17,
+   "ay": 20
+  },
+  "pillar": {
+   "file": "pillar.png",
+   "fw": 26,
+   "fh": 62,
+   "frames": 2,
+   "ax": 13,
+   "ay": 56
+  },
+  "rubble": {
+   "file": "rubble.png",
+   "fw": 32,
+   "fh": 22,
+   "frames": 1,
+   "ax": 16,
+   "ay": 13
+  },
+  "workshop": {
+   "file": "workshop.png",
+   "fw": 84,
+   "fh": 120,
+   "frames": 1,
+   "ax": 34,
+   "ay": 68
+  },
+  "stall": {
+   "file": "stall.png",
+   "fw": 54,
+   "fh": 80,
+   "frames": 1,
+   "ax": 19,
+   "ay": 46
+  },
+  "forge": {
+   "file": "forge.png",
+   "fw": 34,
+   "fh": 44,
+   "frames": 1,
+   "ax": 17,
+   "ay": 30
+  },
+  "anvil": {
+   "file": "anvil.png",
+   "fw": 24,
+   "fh": 22,
+   "frames": 1,
+   "ax": 12,
+   "ay": 18
+  },
+  "village_bell": {
+   "file": "village_bell.png",
+   "fw": 36,
+   "fh": 62,
+   "frames": 1,
+   "ax": 18,
+   "ay": 54
+  },
+  "crates": {
+   "file": "crates.png",
+   "fw": 30,
+   "fh": 34,
+   "frames": 1,
+   "ax": 15,
+   "ay": 26
+  },
+  "well": {
+   "file": "well.png",
+   "fw": 32,
+   "fh": 48,
+   "frames": 1,
+   "ax": 16,
+   "ay": 42
+  },
+  "barrels": {
+   "file": "barrels.png",
+   "fw": 30,
+   "fh": 30,
+   "frames": 1,
+   "ax": 15,
+   "ay": 26
+  },
+  "lantern": {
+   "file": "lantern.png",
+   "fw": 12,
+   "fh": 16,
+   "frames": 1,
+   "ax": 6,
+   "ay": 2
+  },
+  "flame_blue": {
+   "file": "flame_blue.png",
+   "fw": 12,
+   "fh": 16,
+   "frames": 4,
+   "ax": 6,
+   "ay": 13
+  },
+  "marker": {
+   "file": "marker.png",
+   "fw": 9,
+   "fh": 9,
+   "frames": 1,
+   "ax": 4,
+   "ay": 8
+  },
+  "web": {
+   "file": "web.png",
+   "fw": 28,
+   "fh": 14,
+   "frames": 1,
+   "ax": 14,
+   "ay": 7
+  },
+  "charge": {
+   "file": "charge.png",
+   "fw": 32,
+   "fh": 20,
+   "frames": 1,
+   "ax": 16,
+   "ay": 0
+  },
+  "arrow": {
+   "file": "arrow.png",
+   "fw": 14,
+   "fh": 5,
+   "frames": 1,
+   "ax": 7,
+   "ay": 2
+  },
+  "web_shot": {
+   "file": "web_shot.png",
+   "fw": 10,
+   "fh": 10,
+   "frames": 1,
+   "ax": 5,
+   "ay": 5
+  },
+  "dust": {
+   "file": "dust.png",
+   "fw": 24,
+   "fh": 14,
+   "frames": 3,
+   "ax": 12,
+   "ay": 8
   }
  }
 }

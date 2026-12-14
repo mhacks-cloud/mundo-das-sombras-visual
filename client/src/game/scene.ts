@@ -1,6 +1,7 @@
-// Tabuleiro isométrico em PixiJS: cenário, peças, destaques e animações de eventos.
+// Tabuleiro isométrico em PixiJS: cenário de cada região e da vila, peças, destaques e animações.
 import { Application, Assets, Container, Sprite, Texture, Rectangle, Graphics, TextureStyle } from 'pixi.js'
-import { N, SCENE_W, SCENE_H, ORIGIN, cellTop, cellCenter, screenToCell, inBounds, isCanal, BRIDGE } from '../../../shared/layout.ts'
+import { TW, TH, WALL_H, originOf, sceneW, sceneH } from '../../../shared/layout.ts'
+import { MAPS, charAt, tileAt, type MapId, type MapDef } from '../../../shared/maps.ts'
 import { SPELLS } from '../../../shared/data.ts'
 import type { Battle, Ev, Unit, XY } from '../../../shared/rules.ts'
 
@@ -12,6 +13,23 @@ type Pose = 'idle0' | 'idle1' | 'walk0' | 'walk1' | 'atk0' | 'atk1' | 'hurt' | '
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 const easeOut = (t: number) => 1 - (1 - t) * (1 - t)
+const ALLY_SHEETS = new Set(['mage', 'mage_guest', 'mage_verde', 'warrior', 'merchant', 'scout'])
+
+// geometria para um tabuleiro n x n
+const geo = (n: number) => {
+  const o = originOf(n)
+  const top = (gx: number, gy: number) => ({ x: o.x + ((gx - gy) * TW) / 2, y: o.y + ((gx + gy) * TH) / 2 })
+  return {
+    n, o, top,
+    center: (gx: number, gy: number) => { const t = top(gx, gy); return { x: t.x, y: t.y + TH / 2 } },
+    toCell: (x: number, y: number) => {
+      const dx = (x - o.x) / (TW / 2), dy = (y - o.y) / (TH / 2)
+      return { x: Math.floor((dx + dy) / 2), y: Math.floor((dy - dx) / 2) }
+    },
+    inside: (x: number, y: number) => x >= 0 && y >= 0 && x < n && y < n,
+  }
+}
+type Geo = ReturnType<typeof geo>
 
 class UnitView {
   c = new Container()
@@ -20,59 +38,99 @@ class UnitView {
   bar = new Graphics()
   shield: Sprite
   ice: Sprite
+  web: Sprite
   pose: 'idle' | 'walk' | 'atk0' | 'atk1' | 'hurt' | 'down' = 'idle'
   phase = Math.random() * 1000
   facing: 1 | -1 = 1
   natural: 1 | -1
   dead = false
+  height: number
   u: Unit
   scene: Scene
-  constructor(scene: Scene, u: Unit) {
+  constructor(scene: Scene, u: Unit, sheetOverride?: string) {
     this.scene = scene
     this.u = u
-    this.natural = u.sprite === 'skeleton' ? -1 : 1
+    const sheet = sheetOverride ?? (u.sprite === 'mage' && u.owner && u.owner !== scene.hostId ? 'mage_guest' : u.sprite)
+    this.natural = ALLY_SHEETS.has(sheet) ? 1 : -1
     this.base = scene.sprite(u.team === 'ally' ? 'base_blue' : 'base_red')
-    const sheet = u.sprite === 'mage' && u.owner && u.owner !== scene.hostId ? 'mage_guest' : u.sprite
     this.body = scene.sprite(sheet)
     this.body.label = sheet
+    this.height = scene.meta[sheet].ay
     this.shield = scene.sprite('shield')
     this.ice = scene.sprite('ice_block')
+    this.web = scene.sprite('web')
     this.shield.visible = false
     this.ice.visible = false
-    this.c.addChild(this.base, this.body, this.ice, this.shield, this.bar)
+    this.web.visible = false
+    this.c.addChild(this.base, this.web, this.body, this.ice, this.shield, this.bar)
     this.body.y = 3
     this.ice.y = 4
     this.shield.y = 5
+    this.web.y = 1
   }
   setPose(p: Pose) { this.body.texture = this.scene.frame(this.body.label, p) }
   place(x: number, y: number) {
     this.c.position.set(x, y)
     this.c.zIndex = y * 10 + (this.u.team === 'ally' ? 1 : 0)
   }
-  cell(gx: number, gy: number) { const p = cellCenter(gx, gy); this.place(p.x, p.y) }
+  cell(gx: number, gy: number) { const p = this.scene.g.center(gx, gy); this.place(p.x, p.y) }
   face(dir: 1 | -1) { this.facing = dir; this.body.scale.x = dir * this.natural }
   sync(u: Unit) {
     this.u = u
     this.face(u.facing)
     this.shield.visible = u.shield > 0 && u.hp > 0
     this.ice.visible = u.frozen && u.hp > 0
+    this.web.visible = ((u.webbed ?? 0) > 0 || !!u.slowed) && u.hp > 0
     this.drawBar()
-    if (u.hp <= 0 && !this.dead) { this.dead = true; this.pose = 'down'; this.setPose('down'); this.base.alpha = 0.25 }
+    if (u.hp <= 0 && !this.dead) { this.dead = true; this.pose = 'down'; this.setPose('down'); this.base.alpha = 0.25; this.web.visible = false }
     if (u.hp > 0 && this.dead) { this.dead = false; this.pose = 'idle'; this.base.alpha = 1; this.c.alpha = 1 }
   }
   drawBar() {
     const u = this.u
     this.bar.clear()
     if (u.hp <= 0 || u.hp >= u.hpMax) return
-    const w = 14, y = -38 + (u.sprite === 'skeleton' ? 4 : 0)
+    const w = u.boss ? 20 : 14, y = -Math.min(46, this.height) + 1
     this.bar.rect(-w / 2 - 1, y - 1, w + 2, 4).fill(0x140c1c)
     this.bar.rect(-w / 2, y, w, 2).fill(0x3a1a22)
     this.bar.rect(-w / 2, y, Math.max(1, Math.round((w * u.hp) / u.hpMax)), 2).fill(u.team === 'ally' ? 0x5fb0ff : 0xe2404e)
   }
   tick(now: number) {
     if (this.dead) return
-    if (this.pose === 'idle') this.setPose(Math.floor((now + this.phase) / 520) % 2 ? 'idle1' : 'idle0')
+    const fly = this.body.label === 'bat'
+    if (this.pose === 'idle') this.setPose(Math.floor((now + this.phase) / (fly ? 180 : 520)) % 2 ? 'idle1' : 'idle0')
     else if (this.pose === 'walk') this.setPose(Math.floor(now / 110) % 2 ? 'walk1' : 'walk0')
+  }
+}
+
+// figurantes da vila (herói passeando e NPCs)
+export class Actor {
+  c = new Container()
+  body: Sprite
+  base: Sprite | null = null
+  marker: Sprite | null = null
+  sheet: string
+  x = 0
+  y = 0
+  walking = false
+  phase = Math.random() * 1000
+  scene: Scene
+  constructor(scene: Scene, sheet: string, withBase: boolean, marker: boolean) {
+    this.scene = scene
+    this.sheet = sheet
+    if (withBase) { this.base = scene.sprite('base_blue'); this.c.addChild(this.base) }
+    this.body = scene.sprite(sheet)
+    this.body.y = 3
+    this.c.addChild(this.body)
+    if (marker) { this.marker = scene.sprite('marker'); this.marker.y = -44; this.c.addChild(this.marker) }
+  }
+  at(x: number, y: number) { this.x = x; this.y = y; const p = this.scene.g.center(x, y); this.place(p.x, p.y) }
+  place(px: number, py: number) { this.c.position.set(px, py); this.c.zIndex = py * 10 + 2 }
+  face(d: 1 | -1) { this.body.scale.x = d }
+  tick(now: number) {
+    const names = this.scene.meta[this.sheet].names ?? []
+    const walk = this.walking && names.includes('walk0')
+    this.body.texture = this.scene.frame(this.sheet, walk ? (Math.floor(now / 110) % 2 ? 'walk1' : 'walk0') : Math.floor((now + this.phase) / 520) % 2 ? 'idle1' : 'idle0')
+    if (this.marker) this.marker.y = -46 + Math.round(Math.sin(now / 260) * 1.5)
   }
 }
 
@@ -83,17 +141,24 @@ export class Scene {
   root = new Container()
   floor = new Container()
   hl = new Container()
+  danger = new Container()
   marks = new Container()
   units = new Container()
   fx = new Container()
   meta: Record<string, Meta> = {}
   tex: Record<string, Texture[]> = {}
+  images: Record<string, HTMLImageElement> = {}
   views = new Map<string, UnitView>()
+  actors: Actor[] = []
+  props: Container[] = []
   hostId = ''
   scale = 1
   el!: HTMLElement
-  bell!: Sprite
+  bell: Sprite | null = null
   glows: Graphics[] = []
+  waterTiles: Sprite[] = []
+  mapId: MapId | null = null
+  g: Geo = geo(8)
   onTap: (c: XY) => void = () => {}
   onLongPress: (c: XY) => void = () => {}
   onEvent: (e: Ev) => void = () => {}
@@ -111,12 +176,12 @@ export class Scene {
       const t = (await Assets.load(base + m.file)) as Texture
       t.source.scaleMode = 'nearest'
       this.tex[name] = Array.from({ length: m.frames }, (_, i) => new Texture({ source: t.source, frame: new Rectangle(i * m.fw, 0, m.fw, m.fh) }))
+      this.images[name] = t.source.resource as HTMLImageElement
     }))
     this.app.stage.addChild(this.root)
-    this.root.addChild(this.floor, this.hl, this.marks, this.units, this.fx)
+    this.root.addChild(this.floor, this.danger, this.hl, this.marks, this.units, this.fx)
     this.units.sortableChildren = true
-    this.build()
-    this.layout()
+    this.setMap('cripta')
     this.app.renderer.on('resize', () => this.layout())
     // zoom do navegador ou troca de monitor mudam a densidade: refaz a resolução para manter o pixel nítido
     window.addEventListener('resize', () => {
@@ -124,12 +189,17 @@ export class Scene {
       if (Math.abs(d - this.app.renderer.resolution) > 0.01) { this.app.renderer.resolution = d; this.app.resize() }
     })
     this.input()
-    this.app.ticker.add(() => {
+    let wf = 0, acc = 0
+    this.app.ticker.add((t) => {
       const now = performance.now()
       for (const v of this.views.values()) v.tick(now)
+      for (const a of this.actors) a.tick(now)
       for (const g of this.glows) g.alpha = 0.75 + Math.sin(now / 90 + g.x) * 0.12 + Math.sin(now / 37 + g.y) * 0.08
       if (this.bell) this.bell.rotation = Math.sin(now / 900) * 0.025 + this.bellSwing * Math.sin(now / 160)
       this.bellSwing *= 0.985
+      acc += t.deltaMS
+      // água: todos os trechos trocam de quadro juntos (o padrão é contínuo entre casas)
+      if (acc > 260) { acc = 0; wf = (wf + 1) % 4; for (const w of this.waterTiles) w.texture = this.tex.water[wf] }
     })
   }
   bellSwing = 0
@@ -157,62 +227,173 @@ export class Scene {
     return s
   }
 
-  // ------------------------------------------------------------ cenário fixo
-  build() {
-    const walls = this.sprite('walls')
+  // quadro parado de um sprite como <canvas> (retratos, prévias e ícones das criaturas na interface)
+  still(name: string, pose = 'idle0', scale = 2): HTMLCanvasElement {
+    const m = this.meta[name]
+    const i = Math.max(0, m.names?.indexOf(pose) ?? 0)
+    const c = document.createElement('canvas')
+    c.width = m.fw * scale
+    c.height = m.fh * scale
+    const ctx = c.getContext('2d')!
+    ctx.imageSmoothingEnabled = false
+    ctx.drawImage(this.images[name], i * m.fw, 0, m.fw, m.fh, 0, 0, m.fw * scale, m.fh * scale)
+    c.className = 'px'
+    return c
+  }
+
+  // ------------------------------------------------------------ cenário
+  setMap(id: MapId) {
+    if (this.mapId === id) return
+    this.mapId = id
+    for (const c of [this.floor, this.danger, this.hl, this.marks, this.fx]) c.removeChildren().forEach((x) => x.destroy({ children: true }))
+    for (const p of this.props) p.destroy({ children: true })
+    this.props = []
+    this.clearUnits()
+    this.glows = []
+    this.waterTiles = []
+    this.bell = null
+    this.g = geo(MAPS[id].n)
+    const built = this.terrain(MAPS[id], this.g, true)
+    this.floor.addChild(built.floor)
+    for (const p of built.props) { this.units.addChild(p); this.props.push(p) }
+    this.layout()
+  }
+  clearUnits() {
+    for (const v of this.views.values()) v.c.destroy({ children: true })
+    this.views.clear()
+    for (const a of this.actors) a.c.destroy({ children: true })
+    this.actors = []
+  }
+
+  // monta o chão, as paredes, a água, as luzes e os objetos de um mapa
+  terrain(m: MapDef, g: Geo, live: boolean): { floor: Container; props: Container[] } {
+    const floor = new Container()
+    const props: Container[] = []
+    const theme = m.theme
+    const walls = this.sprite(theme === 'cripta' ? 'walls' : 'walls_' + theme)
     walls.anchor.set(0, 0)
-    walls.position.set(0, this.meta.walls.y ?? 0)
-    this.floor.addChild(walls)
-    const waterTiles: Sprite[] = []
-    for (let gy = 0; gy < N; gy++)
-      for (let gx = 0; gx < N; gx++) {
-        const t = cellTop(gx, gy)
-        if (isCanal(gx, gy)) {
-          const w = this.sprite('water')
-          w.position.set(t.x, t.y)
-          waterTiles.push(w)
-          this.floor.addChild(w)
-        } else {
-          const f = this.sprite('floor', (gx * 7 + gy * 13 + gx * gy) % this.meta.floor.frames)
-          f.position.set(t.x, t.y)
-          this.floor.addChild(f)
-        }
-        if (gy === N - 1) { const s = this.sprite('slab_l', (gx + gy) % 4); s.position.set(t.x - 16, t.y + 10); this.floor.addChild(s) }
-        if (gx === N - 1) { const s = this.sprite('slab_r', isCanal(gx, gy) ? 4 : (gx * 3 + gy) % 4); s.position.set(t.x, t.y + 10); this.floor.addChild(s) }
-      }
-    // água: todos os trechos trocam de quadro juntos (o padrão é contínuo entre casas)
-    let wf = 0
-    setInterval(() => { wf = (wf + 1) % 4; for (const w of waterTiles) w.texture = this.tex.water[wf] }, 260)
-    const bt = cellTop(BRIDGE.x, BRIDGE.y)
-    const bridge = this.sprite('bridge')
-    bridge.position.set(bt.x, bt.y)
-    this.floor.addChild(bridge)
-    // sino ao fundo
-    const bc = cellCenter(0, 0)
-    const frame = this.sprite('bell_frame')
-    frame.position.set(bc.x, bc.y + 4)
-    this.bell = this.sprite('bell')
-    this.bell.position.set(bc.x, bc.y + 4 - 46 + 11)
-    this.floor.addChild(frame, this.bell)
-    // tochas com brilho trêmulo
-    for (const [x, y] of [[ORIGIN.x - 72, ORIGIN.y + 21], [ORIGIN.x + 72, ORIGIN.y + 21]]) {
-      const g = new Graphics()
-      for (const [r, a] of [[30, 0.05], [21, 0.06], [13, 0.08]]) g.circle(0, 0, r).fill({ color: 0xff9a3c, alpha: a })
-      g.position.set(x, y - 14)
-      g.blendMode = 'add'
-      this.glows.push(g)
-      this.floor.addChild(g)
-      const sc = this.sprite('sconce')
-      sc.position.set(x, y)
-      this.floor.addChild(sc)
-      this.floor.addChild(this.anim('flame', x, y - 10, 9, Math.floor(Math.random() * 4)))
+    walls.position.set(0, this.meta[theme === 'cripta' ? 'walls' : 'walls_' + theme].y ?? 0)
+    floor.addChild(walls)
+    const fl = (name: string, gx: number, gy: number, mod = 0) => {
+      const t = g.top(gx, gy)
+      const s = this.sprite(name, (gx * 7 + gy * 13 + gx * gy + mod) % this.meta[name].frames)
+      s.position.set(t.x, t.y)
+      floor.addChild(s)
+      return s
     }
+    for (let gy = 0; gy < m.n; gy++)
+      for (let gx = 0; gx < m.n; gx++) {
+        const ch = charAt(m, gx, gy)
+        const tile = tileAt(m, gx, gy)
+        let water = false
+        if (theme === 'cripta') {
+          if (tile === 'water' || tile === 'bridge') { const w = fl('water', gx, gy); if (live) this.waterTiles.push(w); water = true }
+          else fl('floor', gx, gy)
+        } else if (theme === 'vila') {
+          fl(ch === '.' || ch === 'o' && (gx + gy) % 3 === 0 ? 'floor_vila' : ch === 't' || ch === 'g' ? 'trail_vila' : 'grass_vila', gx, gy)
+        } else {
+          fl('floor_' + theme, gx, gy)
+          if (ch === 'r' || ch === 'C') fl('rail', gx, gy)
+        }
+        const lastRow = gy === m.n - 1, lastCol = gx === m.n - 1
+        if (theme === 'cripta') {
+          if (lastRow) { const s = this.sprite('slab_l', (gx + gy) % 4); const t = g.top(gx, gy); s.position.set(t.x - 16, t.y + 10); floor.addChild(s) }
+          if (lastCol) { const s = this.sprite('slab_r', water ? 4 : (gx * 3 + gy) % 4); const t = g.top(gx, gy); s.position.set(t.x, t.y + 10); floor.addChild(s) }
+        } else {
+          if (lastRow) { const s = this.sprite('slab_l_' + theme, (gx + gy) % 4); const t = g.top(gx, gy); s.position.set(t.x - 16, t.y + 10); floor.addChild(s) }
+          if (lastCol) { const s = this.sprite('slab_r_' + theme, (gx * 3 + gy) % 4); const t = g.top(gx, gy); s.position.set(t.x, t.y + 10); floor.addChild(s) }
+        }
+      }
+    if (theme === 'cripta') {
+      const bt = g.top(4, 4)
+      const bridge = this.sprite('bridge')
+      bridge.position.set(bt.x, bt.y)
+      floor.addChild(bridge)
+      const bc = g.center(0, 0)
+      const frame = this.sprite('bell_frame')
+      frame.position.set(bc.x, bc.y + 4)
+      const bell = this.sprite('bell')
+      bell.position.set(bc.x, bc.y + 4 - 46 + 11)
+      floor.addChild(frame, bell)
+      if (live) this.bell = bell
+    }
+    // luzes nas paredes
+    for (const l of m.lights) {
+      const along = l.at * 16
+      const x = l.wall === 'L' ? g.o.x - along : g.o.x + along
+      const y = g.o.y + along * 0.625 - 24
+      const color = l.kind === 'blue' ? 0x5fd6f0 : l.kind === 'lamp' ? 0xffc04a : 0xff9a3c
+      const glow = new Graphics()
+      for (const [r, a] of [[30, 0.05], [21, 0.06], [13, 0.08]]) glow.circle(0, 0, r).fill({ color, alpha: a })
+      glow.position.set(x, y - 14)
+      glow.blendMode = 'add'
+      if (live) this.glows.push(glow)
+      floor.addChild(glow)
+      if (l.kind === 'lamp') { const s = this.sprite('lantern'); s.position.set(x, y - 18); floor.addChild(s) }
+      else {
+        const sc = this.sprite('sconce')
+        sc.position.set(x, y)
+        floor.addChild(sc)
+        floor.addChild(live ? this.anim(l.kind === 'blue' ? 'flame_blue' : 'flame', x, y - 10, 9, Math.floor(Math.random() * 4)) : Object.assign(this.sprite(l.kind === 'blue' ? 'flame_blue' : 'flame', 1), { x, y: y - 10 }))
+      }
+    }
+    for (const gl of m.glows ?? []) {
+      const c = g.center(gl.x, gl.y)
+      const glow = new Graphics()
+      for (const [r, a] of [[gl.r, 0.06], [gl.r * 0.7, 0.07], [gl.r * 0.4, 0.09]]) glow.circle(0, 0, r).fill({ color: gl.color, alpha: a })
+      glow.position.set(c.x, c.y + (gl.dy ?? 0))
+      glow.blendMode = 'add'
+      if (live) this.glows.push(glow)
+      props.push(Object.assign(glow, { zIndex: 999999 }))
+    }
+    // objetos com profundidade (ordenados junto com as peças)
+    for (const p of m.props) {
+      const s = this.sprite(p.kind, p.frame ?? 0)
+      const anchorTop = p.kind === 'workshop' || p.kind === 'stall'
+      const pos = anchorTop ? g.top(p.x, p.y) : g.center(p.x, p.y)
+      s.position.set(pos.x, pos.y)
+      const zc = g.center(...(p.z ?? [p.x, p.y]))
+      s.zIndex = zc.y * 10 + 5
+      props.push(s)
+    }
+    return { floor, props }
+  }
+
+  // imagem do cenário de uma região (com as criaturas nas posições de entrada) para o quadro de caças
+  snapshot(id: MapId, units: { sprite: string; x: number; y: number; ally?: boolean }[] = []): HTMLCanvasElement {
+    const m = MAPS[id]
+    const g = geo(m.n)
+    const box = new Container()
+    const built = this.terrain(m, g, false)
+    box.addChild(built.floor)
+    const top = new Container()
+    top.sortableChildren = true
+    box.addChild(top)
+    for (const p of built.props) top.addChild(p)
+    for (const u of units) {
+      const c = g.center(u.x, u.y)
+      const b = this.sprite(u.ally ? 'base_blue' : 'base_red')
+      b.position.set(c.x, c.y)
+      b.zIndex = c.y * 10
+      const s = this.sprite(u.sprite)
+      s.position.set(c.x, c.y + 3)
+      s.zIndex = c.y * 10 + 1
+      top.addChild(b, s)
+    }
+    const frame = new Graphics().rect(0, 0, sceneW(m.n), sceneH(m.n)).fill({ color: 0x150d21, alpha: 1 })
+    const holder = new Container()
+    holder.addChild(frame, box)
+    const canvas = this.app.renderer.extract.canvas({ target: holder, resolution: 1, frame: new Rectangle(0, 0, sceneW(m.n), sceneH(m.n)) }) as HTMLCanvasElement
+    holder.destroy({ children: true })
+    canvas.className = 'px'
+    return canvas
   }
 
   layout() {
     const dpr = this.app.renderer.resolution
     const w = this.el.clientWidth, h = this.el.clientHeight
-    const dev = Math.min((w * dpr) / SCENE_W, (h * dpr) / SCENE_H)
+    const SW = sceneW(this.g.n), SH = sceneH(this.g.n)
+    const dev = Math.min((w * dpr) / SW, (h * dpr) / SH)
     // escala inteira (ou meia) quando quase não perde tamanho; em telas densas aceita fração para ocupar a largura
     const int = Math.floor(dev), half = Math.floor(dev * 2) / 2
     let s = dev
@@ -224,11 +405,12 @@ export class Scene {
     s = Math.max(0.5, s)
     this.scale = s / dpr
     this.root.scale.set(this.scale)
-    this.root.position.set(Math.round((w * dpr - SCENE_W * s) / 2) / dpr, Math.round((h * dpr - SCENE_H * s) / 2) / dpr)
+    this.root.position.set(Math.round((w * dpr - SW * s) / 2) / dpr, Math.round((h * dpr - SH * s) / 2) / dpr)
   }
 
   // posição (px CSS dentro do #board) de um ponto da cena
   toCss(x: number, y: number) { return { x: this.root.x + x * this.scale, y: this.root.y + y * this.scale } }
+  cellCss(x: number, y: number) { const c = this.g.center(x, y); return this.toCss(c.x, c.y) }
 
   input() {
     const st = this.app.stage
@@ -241,10 +423,14 @@ export class Scene {
       for (const v of [...this.views.values()].sort((a, b) => b.c.zIndex - a.c.zIndex)) {
         if (v.dead) continue
         const b = v.c
-        if (Math.abs(p.x - b.x) <= 9 && p.y <= b.y + 4 && p.y >= b.y - 34) return [v.u.x, v.u.y]
+        const w = Math.max(9, this.meta[v.body.label].fw / 2 - 4)
+        if (Math.abs(p.x - b.x) <= w && p.y <= b.y + 4 && p.y >= b.y - v.height + 6) return [v.u.x, v.u.y]
       }
-      const c = screenToCell(p.x, p.y)
-      return inBounds(c.x, c.y) ? [c.x, c.y] : null
+      for (const a of [...this.actors].sort((x, y) => y.c.zIndex - x.c.zIndex)) {
+        if (Math.abs(p.x - a.c.x) <= 9 && p.y <= a.c.y + 4 && p.y >= a.c.y - 38) return [a.x, a.y]
+      }
+      const c = this.g.toCell(p.x, p.y)
+      return this.g.inside(c.x, c.y) ? [c.x, c.y] : null
     }
     st.on('pointerdown', (e) => {
       const g = { x: e.global.x, y: e.global.y }
@@ -268,8 +454,33 @@ export class Scene {
     st.on('pointerupoutside', () => { if (down?.timer) clearTimeout(down.timer); down = null })
   }
 
+  // ------------------------------------------------------------ vila
+  actor(sheet: string, x: number, y: number, opts: { base?: boolean; marker?: boolean; facing?: 1 | -1 } = {}) {
+    const a = new Actor(this, sheet, !!opts.base, !!opts.marker)
+    a.at(x, y)
+    a.face(opts.facing ?? 1)
+    this.units.addChild(a.c)
+    this.actors.push(a)
+    return a
+  }
+  async walkActor(a: Actor, path: XY[], ms = 170, cancelled: () => boolean = () => false) {
+    a.walking = true
+    for (const [x, y] of path) {
+      if (cancelled()) break
+      const from = { x: a.c.x, y: a.c.y }, to = this.g.center(x, y)
+      if (to.x !== from.x) a.face(to.x > from.x ? 1 : -1)
+      await this.tween(ms, (t) => a.place(lerp(from.x, to.x, t), lerp(from.y, to.y, t) - Math.sin(t * Math.PI) * 1.2), true)
+      a.x = x
+      a.y = y
+    }
+    a.walking = false
+  }
+
   // ------------------------------------------------------------ estado
   sync(b: Battle) {
+    this.setMap(b.map ?? 'cripta')
+    for (const a of this.actors) a.c.destroy({ children: true })
+    this.actors = []
     const ids = new Set(b.units.map((u) => u.id))
     for (const [id, v] of this.views) if (!ids.has(id)) { v.c.destroy({ children: true }); this.views.delete(id) }
     for (const u of b.units) {
@@ -285,6 +496,17 @@ export class Scene {
       v.c.alpha = u.hp > 0 ? 1 : u.team === 'enemy' ? 0.55 : 0.8
       v.sync(u)
     }
+    this.syncDanger(b)
+  }
+  // linhas de investida marcadas ficam pintadas até o golem agir
+  syncDanger(b: Battle) {
+    this.danger.removeChildren().forEach((c) => c.destroy())
+    for (const u of b.units) for (const [x, y] of (u.hp > 0 && u.charge) || []) {
+      const t = this.g.top(x, y)
+      const s = this.sprite('charge')
+      s.position.set(t.x, t.y)
+      this.danger.addChild(s)
+    }
   }
 
   unitScreen(id: string) {
@@ -297,7 +519,7 @@ export class Scene {
     this.hl.removeChildren().forEach((c) => c.destroy())
     const put = (cells: XY[] | undefined, kind: string, alpha = 1) => {
       for (const [x, y] of cells ?? []) {
-        const t = cellTop(x, y)
+        const t = this.g.top(x, y)
         const s = this.sprite('hl', this.meta.hl.names!.indexOf(kind))
         s.position.set(t.x, t.y)
         s.alpha = alpha
@@ -314,7 +536,7 @@ export class Scene {
   }
 
   ping(x: number, y: number) {
-    const t = cellTop(x, y)
+    const t = this.g.top(x, y)
     const s = this.sprite('hl', this.meta.hl.names!.indexOf('ping'))
     s.position.set(t.x, t.y)
     this.marks.addChild(s)
@@ -328,8 +550,8 @@ export class Scene {
   }
 
   // ------------------------------------------------------------ animações
-  tween(ms: number, fn: (t: number) => void) {
-    ms = ms / this.speed
+  tween(ms: number, fn: (t: number) => void, raw = false) {
+    if (!raw) ms = ms / this.speed
     return new Promise<void>((res) => {
       const t0 = performance.now()
       let done = false
@@ -380,9 +602,10 @@ export class Scene {
       if (!v) return
       v.pose = 'walk'
       for (const [x, y] of e.path) {
-        const a = { x: v.c.x, y: v.c.y }, b = cellCenter(x, y)
+        const a = { x: v.c.x, y: v.c.y }, b = this.g.center(x, y)
         if (b.x !== a.x) v.face(b.x > a.x ? 1 : -1)
-        await this.tween(190, (t) => v.place(lerp(a.x, b.x, t), lerp(a.y, b.y, t) - Math.sin(t * Math.PI) * 1.5))
+        const fly = v.u.fly ? 4 : 1.5
+        await this.tween(190, (t) => v.place(lerp(a.x, b.x, t), lerp(a.y, b.y, t) - Math.sin(t * Math.PI) * fly))
       }
       v.pose = 'idle'
       v.u = { ...v.u, x: e.path.at(-1)![0], y: e.path.at(-1)![1] }
@@ -394,6 +617,9 @@ export class Scene {
         const ring = this.sprite('base_gold')
         ring.position.set(v.c.x, v.c.y)
         this.fx.addChild(ring)
+        const nu = next.units.find((u) => u.id === e.u)
+        if (nu?.slowed) { v.web.visible = true; this.floatText(v.c.x, v.c.y - 30, 'preso na teia', 'web') }
+        else if (!(nu?.webbed)) v.web.visible = false
         await this.tween(220, (t) => { ring.alpha = 1 - t; ring.scale.set(1 + t * 0.35) })
         ring.destroy()
       }
@@ -411,15 +637,60 @@ export class Scene {
     }
     if (e.k === 'unshield') { const v = this.views.get(e.u); if (v) v.shield.visible = false; return }
     if (e.k === 'regen' || e.k === 'say' || e.k === 'mark') { if (e.k === 'mark') this.ping(e.x, e.y); return }
-    if (e.k === 'end') { if (e.status === 'victory') this.bellSwing = 0.18; await this.wait(600); return }
+    if (e.k === 'end') { if (e.status === 'victory') this.bellSwing = 0.18; this.danger.removeChildren(); await this.wait(600); return }
     if (e.k === 'cast') return this.playCast(e, next)
+    if (e.k === 'item') {
+      const v = this.views.get(e.u)
+      if (!v) return
+      v.setPose('atk0')
+      await this.wait(200)
+      this.burst(v.c.x, v.c.y - 16)
+      this.floatText(v.c.x, v.c.y - 34, e.hp ? `+${e.hp} vida` : `+${e.mp} mana`, e.hp ? 'heal' : 'mana')
+      await this.wait(380)
+      v.pose = 'idle'
+      return
+    }
+    if (e.k === 'telegraph') {
+      const v = this.views.get(e.u)
+      if (!v) return
+      v.setPose('atk0')
+      const cells = e.cells
+      for (let k = 0; k < 2; k++) {
+        const ss = cells.map(([x, y]) => { const t = this.g.top(x, y); const s = this.sprite('charge'); s.position.set(t.x, t.y); s.blendMode = 'add'; this.fx.addChild(s); return s })
+        await this.tween(260, (t) => ss.forEach((s) => (s.alpha = 1 - t)))
+        ss.forEach((s) => s.destroy())
+      }
+      const nu = next.units.find((u) => u.id === e.u)
+      if (nu) this.syncDanger({ ...next, units: next.units.map((u) => (u.id === e.u ? { ...u, charge: cells } : u)) })
+      this.floatText(v.c.x, v.c.y - v.height, 'vai investir!', 'warn')
+      v.pose = 'idle'
+      return
+    }
+    if (e.k === 'charge') {
+      const v = this.views.get(e.u)
+      if (!v) return
+      this.danger.removeChildren().forEach((c) => c.destroy())
+      v.setPose('atk0')
+      this.dust(v.c.x, v.c.y)
+      for (const [x, y] of e.path) {
+        const a = { x: v.c.x, y: v.c.y }, b = this.g.center(x, y)
+        if (b.x !== a.x) v.face(b.x > a.x ? 1 : -1)
+        await this.tween(90, (t) => v.place(lerp(a.x, b.x, t), lerp(a.y, b.y, t)))
+      }
+      v.setPose('atk1')
+      if (e.hits.length) { this.shake(3); this.applyHits(e.hits, next) }
+      await this.wait(360)
+      v.pose = 'idle'
+      v.u = { ...v.u, charge: null }
+      return
+    }
   }
 
   private async playCast(e: Extract<Ev, { k: 'cast' }>, next: Battle) {
     const v = this.views.get(e.u)
     if (!v) return
     const s = SPELLS[e.spell]
-    const target = cellCenter(e.x, e.y)
+    const target = this.g.center(e.x, e.y)
     if (target.x !== v.c.x) v.face(target.x > v.c.x ? 1 : -1)
     v.pose = 'atk0'
     v.setPose('atk0')
@@ -440,7 +711,8 @@ export class Scene {
     } else {
       await this.wait(170)
       v.setPose('atk1')
-      const orb = { x: v.c.x + v.facing * 12, y: v.c.y - 32 }
+      const ally = v.u.team === 'ally'
+      const orb = ally ? { x: v.c.x + v.facing * 12, y: v.c.y - 32 } : { x: v.c.x + v.facing * 6, y: v.c.y - Math.min(30, v.height - 8) }
       if (e.spell === 'tempestade') {
         for (const [x, y] of e.cells) this.flashCell(x, y)
         const bolts: Sprite[] = []
@@ -467,37 +739,58 @@ export class Scene {
           this.floatText(t.c.x, t.c.y - 30, '+' + (e.hits[0].shield ?? 0) + ' escudo', 'shield')
         }
         await this.wait(200)
+      } else if (e.spell === 'eclipse') {
+        for (const [x, y] of e.cells) this.flashCell(x, y, 0xffc04a)
+        await this.wait(220)
+        for (const h of e.hits) {
+          const t = this.views.get(h.u)
+          if (!t) continue
+          const sl = this.sprite('slash')
+          sl.position.set(t.c.x, t.c.y - 14)
+          sl.tint = 0xffd774
+          this.fx.addChild(sl)
+          void (async () => { for (let f = 0; f < 3; f++) { sl.texture = this.tex.slash[f]; await this.wait(70) } sl.destroy() })()
+        }
+        this.shake(2)
+        this.hits(e, next)
+        await this.wait(420)
       } else {
-        const proj = this.sprite(e.spell === 'lanca_gelo' ? 'ice_shard' : 'dart')
+        const projName = e.spell === 'lanca_gelo' ? 'ice_shard' : e.spell === 'flecha' ? 'arrow' : e.spell === 'teia' || e.spell === 'teia_mae' ? 'web_shot' : 'dart'
+        const proj = this.sprite(projName)
         const tv = this.views.get(e.hits[0]?.u)
-        const dest = tv ? { x: tv.c.x, y: tv.c.y - 14 } : { x: target.x, y: target.y - 14 }
+        const dest = s.area ? { x: target.x, y: target.y - 8 } : tv ? { x: tv.c.x, y: tv.c.y - 14 } : { x: target.x, y: target.y - 14 }
         proj.position.set(orb.x, orb.y)
-        proj.rotation = Math.atan2(dest.y - orb.y, dest.x - orb.x)
-        if (e.spell !== 'lanca_gelo') proj.blendMode = 'add'
+        proj.rotation = projName === 'web_shot' ? 0 : Math.atan2(dest.y - orb.y, dest.x - orb.x)
+        if (projName === 'dart') proj.blendMode = 'add'
         this.fx.addChild(proj)
-        await this.tween(e.spell === 'lanca_gelo' ? 300 : 240, (t) => proj.position.set(lerp(orb.x, dest.x, t), lerp(orb.y, dest.y, t) - Math.sin(t * Math.PI) * 6))
+        await this.tween(e.spell === 'lanca_gelo' ? 300 : 240, (t) => proj.position.set(lerp(orb.x, dest.x, t), lerp(orb.y, dest.y, t) - Math.sin(t * Math.PI) * (projName === 'web_shot' ? 12 : 6)))
         proj.destroy()
+        if (s.area) for (const [x, y] of e.cells) this.flashCell(x, y, 0xe8e8f0)
         if (e.spell === 'lanca_gelo') this.shatter(dest.x, dest.y)
-        else this.burst(dest.x, dest.y + 10)
+        else if (projName !== 'web_shot') this.burst(dest.x, dest.y + 10)
         this.hits(e, next)
         await this.wait(380)
       }
     }
+    if (e.mana) this.floatText(v.c.x, v.c.y - 40, `+${e.mana} mana (Anel)`, 'mana')
     v.pose = 'idle'
   }
 
-  private hits(e: Extract<Ev, { k: 'cast' }>, next: Battle) {
-    for (const h of e.hits) {
+  private hits(e: Extract<Ev, { k: 'cast' }>, next: Battle) { this.applyHits(e.hits, next) }
+  private applyHits(hs: Extract<Ev, { k: 'cast' }>['hits'], next: Battle) {
+    for (const h of hs) {
       const t = this.views.get(h.u)
       if (!t) continue
       const nu = next.units.find((u) => u.id === h.u)
       if (h.dmg > 0 || h.absorbed > 0) {
         if (h.dmg > 0) this.floatText(t.c.x, t.c.y - 34, '-' + h.dmg, t.u.team === 'enemy' ? 'dmg' : 'hurt')
         if (h.absorbed > 0) this.floatText(t.c.x + 6, t.c.y - 26, 'bloqueou ' + h.absorbed, 'shield')
+        if (h.guarded) this.floatText(t.c.x, t.c.y - 20, 'protegido: metade', 'shield')
         void this.hurt(t, h.died)
       }
-      t.u = { ...t.u, hp: h.hp, frozen: !!h.frozen, shield: h.shield ?? (nu?.shield ?? t.u.shield) }
+      t.u = { ...t.u, hp: h.hp, frozen: !!h.frozen, shield: h.shield ?? (nu?.shield ?? t.u.shield), webbed: h.webbed ?? t.u.webbed }
       if (h.frozen) { t.ice.visible = true; this.floatText(t.c.x, t.c.y - 24, 'congelado', 'ice') }
+      if (h.webbed && h.hp > 0) { t.web.visible = true; this.floatText(t.c.x, t.c.y - 22, 'teia: −mov.', 'web') }
       t.shield.visible = (nu?.shield ?? 0) > 0 && h.hp > 0
       t.drawBar()
     }
@@ -515,16 +808,18 @@ export class Scene {
       v.dead = true
       v.pose = 'down'
       v.setPose('down')
+      v.web.visible = false
       await this.tween(500, (t) => { v.c.alpha = 1 - t * 0.45; v.base.alpha = 1 - t * 0.75 })
       v.bar.clear()
     } else v.pose = 'idle'
   }
 
-  private flashCell(x: number, y: number) {
-    const t = cellTop(x, y)
+  private flashCell(x: number, y: number, tint = 0xffffff) {
+    const t = this.g.top(x, y)
     const s = this.sprite('hl', this.meta.hl.names!.indexOf('aoe'))
     s.position.set(t.x, t.y)
     s.blendMode = 'add'
+    s.tint = tint
     this.fx.addChild(s)
     void this.tween(520, (k) => { s.alpha = 1 - k }).then(() => s.destroy())
   }
@@ -534,6 +829,12 @@ export class Scene {
     s.blendMode = 'add'
     this.fx.addChild(s)
     void (async () => { for (let f = 0; f < 4; f++) { s.texture = this.tex.spark[f]; await this.wait(60) } s.destroy() })()
+  }
+  private dust(x: number, y: number) {
+    const s = this.sprite('dust')
+    s.position.set(x, y)
+    this.fx.addChild(s)
+    void (async () => { for (let f = 0; f < 3; f++) { s.texture = this.tex.dust[f]; await this.wait(80) } s.destroy() })()
   }
   private shatter(x: number, y: number) {
     for (let i = 0; i < 6; i++) {
@@ -552,3 +853,4 @@ export class Scene {
     }).then(() => this.root.position.set(x0, y0))
   }
 }
+export { WALL_H }

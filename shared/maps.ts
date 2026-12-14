@@ -1,0 +1,212 @@
+// Mapas: salas de caça (8×8) e a Vila do Sino (10×10).
+// Cada letra é uma casa; a linha é y (0 = fundo) e a coluna é x.
+//   .  chão             ~  água (bloqueia; voadores passam)      =  ponte
+//   B  sino (sólido)     T  árvore (sólido)                       L  tronco caído (baixo: voadores passam)
+//   C  vagonete (baixo)  r  trilho (chão)                         P  pilar (sólido, bloqueia a visão)
+//   R  entulho (baixo)   o  objeto sólido da vila                 g  portão da vila (chão; abre o quadro de caças)
+//   t  trilha (chão)     ,  grama (chão)
+import type { XY } from './rules.ts'
+
+export type MapId = 'cripta' | 'bosque' | 'mina' | 'ruinas' | 'vila'
+export type Tile = 'floor' | 'water' | 'bridge' | 'solid' | 'low' | 'pillar'
+
+export interface Prop { kind: string; x: number; y: number; frame?: number; z?: XY }
+// luzes presas nas paredes do fundo (L = parede da esquerda, R = da direita; `at` em casas a partir do canto)
+export interface Light { wall: 'L' | 'R'; at: number; kind: 'torch' | 'lamp' | 'blue' }
+export interface Glow { x: number; y: number; color: number; r: number; dy?: number }
+export interface MapDef {
+  id: MapId
+  n: number
+  rows: string[]
+  theme: 'cripta' | 'bosque' | 'mina' | 'ruinas' | 'vila'
+  hero: XY // onde o herói do anfitrião começa
+  ally: XY // vaga da companheira (ou do convidado)
+  enemyZone: XY[] // casas onde inimigos podem surgir
+  props: Prop[] // objetos desenhados por cima do chão (árvores, vagonetes, pilares…)
+  lights: Light[]
+  glows?: Glow[]
+}
+
+const TILE: Record<string, Tile> = {
+  '.': 'floor', ',': 'floor', t: 'floor', r: 'floor', g: 'floor',
+  '~': 'water', '=': 'bridge', B: 'solid', T: 'solid', o: 'solid', P: 'pillar', L: 'low', C: 'low', R: 'low',
+}
+
+function zone(rows: string[], ys: number[]): XY[] {
+  const out: XY[] = []
+  for (const y of ys) for (let x = 0; x < rows[y].length; x++) if ((TILE[rows[y][x]] ?? 'floor') === 'floor') out.push([x, y])
+  return out
+}
+function propsOf(rows: string[], map: Record<string, string>): Prop[] {
+  const out: Prop[] = []
+  rows.forEach((row, y) => [...row].forEach((ch, x) => { if (map[ch]) out.push({ kind: map[ch], x, y, frame: (x * 3 + y * 5) % 2 }) }))
+  return out
+}
+
+const CRIPTA_ROWS = [
+  'B.......',
+  '........',
+  '........',
+  '........',
+  '~~~~=~~~',
+  '........',
+  '........',
+  '........',
+]
+const BOSQUE_ROWS = [
+  'T.....,T',
+  '..T.....',
+  ',.....T.',
+  '.LLLLLL.',
+  '........',
+  '.T....T,',
+  ',.......',
+  'T......,',
+]
+const MINA_ROWS = [
+  '...r....',
+  '..Cr.C..',
+  '...r....',
+  '..Cr.C..',
+  '..Cr.C..',
+  '...r....',
+  '..Cr.C..',
+  '...r....',
+]
+const RUINAS_ROWS = [
+  '........',
+  '.P....P.',
+  '........',
+  '...PP...',
+  '........',
+  '.P....R.',
+  '........',
+  '........',
+]
+const VILA_ROWS = [
+  'ooo,,,gg,,',
+  'ooo,,,t.oo',
+  ',o,..,t..o',
+  'o,..o.t.,,',
+  ',,......,,',
+  ',,......,,',
+  ',,o....,,,',
+  ',,,....o,,',
+  'o,,,,,,,,o',
+  ',,,,,,,,,,',
+]
+
+export const MAPS: Record<MapId, MapDef> = {
+  cripta: {
+    id: 'cripta', n: 8, rows: CRIPTA_ROWS, theme: 'cripta', hero: [3, 7], ally: [4, 5],
+    enemyZone: zone(CRIPTA_ROWS, [0, 1, 2, 3]),
+    props: [],
+    lights: [{ wall: 'L', at: 4.5, kind: 'torch' }, { wall: 'R', at: 4.5, kind: 'torch' }],
+  },
+  bosque: {
+    id: 'bosque', n: 8, rows: BOSQUE_ROWS, theme: 'bosque', hero: [3, 7], ally: [4, 6],
+    enemyZone: zone(BOSQUE_ROWS, [0, 1, 2]),
+    props: propsOf(BOSQUE_ROWS, { T: 'tree', L: 'log' }).map((p) => (p.kind === 'log' ? { ...p, frame: p.x === 1 ? 1 : p.x === 6 ? 2 : p.x === 3 ? 3 : 0 } : p)),
+    lights: [],
+  },
+  mina: {
+    id: 'mina', n: 8, rows: MINA_ROWS, theme: 'mina', hero: [3, 7], ally: [4, 6],
+    enemyZone: zone(MINA_ROWS, [0, 1, 2]),
+    props: propsOf(MINA_ROWS, { C: 'cart' }),
+    lights: [{ wall: 'R', at: 1.5, kind: 'lamp' }, { wall: 'R', at: 5.5, kind: 'lamp' }, { wall: 'L', at: 3.5, kind: 'lamp' }],
+  },
+  ruinas: {
+    id: 'ruinas', n: 8, rows: RUINAS_ROWS, theme: 'ruinas', hero: [3, 7], ally: [4, 6],
+    enemyZone: zone(RUINAS_ROWS, [0, 1, 2]),
+    props: propsOf(RUINAS_ROWS, { P: 'pillar', R: 'rubble' }),
+    lights: [{ wall: 'L', at: 2.5, kind: 'blue' }, { wall: 'R', at: 4.5, kind: 'blue' }],
+  },
+  vila: {
+    id: 'vila', n: 10, rows: VILA_ROWS, theme: 'vila', hero: [4, 4], ally: [4, 4],
+    enemyZone: [],
+    props: [
+      { kind: 'workshop', x: 0, y: 0, z: [2, 1] },
+      { kind: 'forge', x: 1, y: 2 },
+      { kind: 'anvil', x: 0, y: 3 },
+      { kind: 'village_bell', x: 4, y: 3 },
+      { kind: 'stall', x: 8, y: 1, z: [9, 1] },
+      { kind: 'crates', x: 9, y: 2 },
+      { kind: 'well', x: 2, y: 6 },
+      { kind: 'barrels', x: 7, y: 7 },
+      { kind: 'tree', x: 0, y: 8, frame: 2 },
+      { kind: 'tree', x: 9, y: 8, frame: 3 },
+    ],
+    lights: [],
+    glows: [
+      { x: 8.5, y: 1.6, color: 0xffc04a, r: 26, dy: -26 },
+      { x: 1, y: 2, color: 0xff7a2a, r: 24, dy: -6 },
+      { x: 1.5, y: 1.9, color: 0xff9a3c, r: 22, dy: -10 },
+    ],
+  },
+}
+
+export const tileAt = (m: MapDef, x: number, y: number): Tile | null =>
+  x < 0 || y < 0 || x >= m.n || y >= m.n ? null : TILE[m.rows[y][x]] ?? 'floor'
+export const charAt = (m: MapDef, x: number, y: number) => m.rows[y]?.[x] ?? ' '
+
+// pode terminar o movimento aqui
+export const standable = (m: MapDef, x: number, y: number) => { const t = tileAt(m, x, y); return t === 'floor' || t === 'bridge' }
+// pode atravessar (voadores passam por cima de água e de obstáculos baixos)
+export const passable = (m: MapDef, x: number, y: number, fly = false) => {
+  const t = tileAt(m, x, y)
+  if (t === 'floor' || t === 'bridge') return true
+  return fly && (t === 'water' || t === 'low')
+}
+export const blocksSight = (m: MapDef, x: number, y: number) => tileAt(m, x, y) === 'pillar'
+export const isWater = (m: MapDef, x: number, y: number) => tileAt(m, x, y) === 'water'
+
+// linha de visão entre centros de casas: nenhuma casa intermediária pode ter um pilar.
+// Quando a linha passa exatamente por um canto, as duas casas vizinhas contam (conservador).
+export function lineOfSight(m: MapDef, ax: number, ay: number, bx: number, by: number): boolean {
+  if (ax === bx && ay === by) return true
+  const dx = bx - ax, dy = by - ay
+  const nx = Math.abs(dx), ny = Math.abs(dy)
+  const sx = Math.sign(dx), sy = Math.sign(dy)
+  let x = ax, y = ay
+  for (let ix = 0, iy = 0; ix < nx || iy < ny;) {
+    const t = (0.5 + ix) / nx - (0.5 + iy) / ny
+    if (nx && (!ny || t < -1e-9)) { x += sx; ix++ }
+    else if (ny && (!nx || t > 1e-9)) { y += sy; iy++ }
+    else {
+      // canto exato: confere as duas casas laterais
+      if (blocksSight(m, x + sx, y) || blocksSight(m, x, y + sy)) return false
+      x += sx; y += sy; ix++; iy++
+    }
+    if ((x !== bx || y !== by) && blocksSight(m, x, y)) return false
+  }
+  return true
+}
+
+// casas por onde uma investida em linha reta passaria (para antes de obstáculos e da borda)
+export function lineCells(m: MapDef, x: number, y: number, dx: number, dy: number, max: number): XY[] {
+  const out: XY[] = []
+  for (let k = 1; k <= max; k++) {
+    const cx = x + dx * k, cy = y + dy * k
+    if (!standable(m, cx, cy)) break
+    out.push([cx, cy])
+  }
+  return out
+}
+
+// ------------------------------------------------------------ vila: NPCs e pontos de interesse
+export type NpcId = 'mercador' | 'batedora'
+export interface Npc { id: NpcId; name: string; sprite: string; x: number; y: number; facing: 1 | -1 }
+export const NPCS: Npc[] = [
+  { id: 'mercador', name: 'Odete, a mercadora', sprite: 'merchant', x: 8, y: 2, facing: -1 },
+  { id: 'batedora', name: 'Vesna, a batedora', sprite: 'scout', x: 5, y: 1, facing: -1 },
+]
+export const VILA_SPAWN: XY = [4, 4] // ao lado do sino da vila
+export const VILA_RETURN: XY = [6, 1] // logo depois do portão, a dois passos da banca
+export const GATE_CELLS: XY[] = [[6, 0], [7, 0]]
+export interface Spot { id: string; name: string; cells: XY[]; text: string }
+export const SPOTS: Spot[] = [
+  { id: 'oficina', name: 'Oficina de sinos', cells: [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [1, 2], [0, 3]], text: 'A forja ainda está quente. Os sinos que protegem a vila saem daqui, fundidos com o bronze resgatado da cripta.' },
+  { id: 'sino', name: 'Sino da vila', cells: [[4, 3]], text: 'O sino da praça só toca quando alguém volta da caça. Hoje ele está em silêncio.' },
+  { id: 'poco', name: 'Poço', cells: [[2, 6]], text: 'A água é fria e limpa. Alguém deixou um balde pela metade.' },
+  { id: 'banca', name: 'Banca da Odete', cells: [[8, 1], [9, 1], [9, 2]], text: '' },
+]

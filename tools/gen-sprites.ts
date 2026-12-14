@@ -5,7 +5,10 @@ import { join } from 'node:path'
 import { Pix, strip } from './pix.ts'
 import { mage, warrior, skeleton, portrait, POSES } from './art-chars.ts'
 import * as E from './art-env.ts'
-import { TW, TH, N, cellTop, cellCenter, isCanal, isBridge, BRIDGE, SCENE_W, SCENE_H, ORIGIN, WALL_H } from '../shared/layout.ts'
+import * as W from './art-world.ts'
+import * as C from './art-creatures.ts'
+import { TW, TH } from '../shared/layout.ts'
+import { ITEMS } from '../shared/data.ts'
 
 const OUT_DIR = join(import.meta.dirname, '..', 'client', 'public', 'assets')
 mkdirSync(OUT_DIR, { recursive: true })
@@ -59,55 +62,68 @@ save('shield', [0, 1].map((f) => E.shieldBubble(f)), 15, 38)
 // ícones e itens
 for (const k of ['tempestade', 'barreira', 'lanca_gelo', 'dardo'] as const) save('icon_' + k, [E.icon(k)], 0, 0)
 for (const k of ['cajado_aprendiz', 'cajado_sino', 'tunica_arcana', 'manto_ossos', 'costela_antiga', 'cranio_runico', 'ouro', 'xp']) save('item_' + k, [E.item(k)], 0, 0)
+for (const k of Object.keys(ITEMS)) {
+  if (manifest['item_' + k]) continue
+  const pix = C.item2(k)
+  if (!pix) throw new Error('item sem ícone: ' + k)
+  save('item_' + k, [pix], 0, 0)
+}
+
+// aparências do mago e retratos
+save('mage_verde', POSES.map((p) => C.mageLook(p, 'verde')), 16, 42, POSES)
+save('portrait_azul', [C.portraitOf(mage('idle0', 'guest'), ['#1b2a42', '#16233a'])], 0, 0)
+save('portrait_verde', [C.portraitOf(C.mageLook('idle0', 'verde'), ['#1b3324', '#162b1e'])], 0, 0)
+
+// criaturas
+save('wolf', POSES.map((p) => C.wolf(p)), 17, 24, POSES)
+save('spider', POSES.map((p) => C.spider(p)), 15, 20, POSES)
+save('spider_mother', POSES.map((p) => C.spiderMother(p)), 21, 29, POSES)
+save('bat', POSES.map((p) => C.bat(p)), 14, 27, POSES)
+save('golem', POSES.map((p) => C.golem(p)), 19, 44, POSES)
+save('sentinel', POSES.map((p) => C.sentinel(p)), 15, 40, POSES)
+save('archer', POSES.map((p) => C.archer(p)), 15, 38, POSES)
+save('warden', POSES.map((p) => C.warden(p)), 17, 46, POSES)
+// NPCs da vila
+save('merchant', [0, 1].map((f) => C.merchant(f)), 16, 42, ['idle0', 'idle1'])
+save('scout', [0, 1].map((f) => C.scout(f)), 16, 42, ['idle0', 'idle1'])
+
+// cenários das regiões e da vila
+save('floor_bosque', [0, 1, 2, 3, 4, 5].map((v) => W.grassTile(v)), 16, 0)
+save('floor_mina', [0, 1, 2, 3, 4, 5].map((v) => W.rockTile(v)), 16, 0)
+save('floor_ruinas', [0, 1, 2, 3, 4, 5].map((v) => W.flagTile(v)), 16, 0)
+save('floor_vila', [0, 1, 2, 3, 4, 5].map((v) => W.cobbleTile(v)), 16, 0)
+save('grass_vila', [0, 1, 2, 3, 4, 5].map((v) => W.grassTile(v, true)), 16, 0)
+save('trail_vila', [0, 1, 2, 3].map((v) => W.trailTile(v)), 16, 0)
+save('rail', [W.railOverlay()], 16, 0)
+for (const t of ['bosque', 'mina', 'ruinas', 'vila'] as const) {
+  save('slab_l_' + t, [0, 1, 2, 3].map((v) => W.slab(t, 'l', v)), 0, 0)
+  save('slab_r_' + t, [0, 1, 2, 3].map((v) => W.slab(t, 'r', v)), 0, 0)
+  const bd = W.backdrop(t === 'vila' ? 10 : 8, t)
+  save('walls_' + t, [bd.pix], 0, 0, undefined, { x: 0, y: bd.oy })
+}
+save('tree', [0, 1, 2, 3].map((v) => W.tree(v)), W.TREE_ANCHOR.x, W.TREE_ANCHOR.y)
+save('log', [0, 1, 2, 3].map((k) => W.logPiece(k)), W.LOG_ANCHOR.x, W.LOG_ANCHOR.y)
+save('cart', [W.cart()], W.CART_ANCHOR.x, W.CART_ANCHOR.y)
+save('pillar', [0, 1].map((v) => W.pillar(v)), W.PILLAR_ANCHOR.x, W.PILLAR_ANCHOR.y)
+save('rubble', [W.rubble()], W.RUBBLE_ANCHOR.x, W.RUBBLE_ANCHOR.y)
+{ const b = W.workshop(); save('workshop', [b.pix], b.ax, b.ay) }
+{ const b = W.stall(); save('stall', [b.pix], b.ax, b.ay) }
+save('forge', [W.forge()], W.BOX_ANCHOR.x, W.BOX_ANCHOR.y)
+save('anvil', [W.anvil()], 12, 18)
+save('village_bell', [W.villageBell()], W.VBELL_ANCHOR.x, W.VBELL_ANCHOR.y)
+save('crates', [W.crates()], 15, 26)
+save('well', [W.well()], W.WELL_ANCHOR.x, W.WELL_ANCHOR.y)
+save('barrels', [W.barrels()], 15, 26)
+save('lantern', [W.lantern()], 6, 2)
+save('flame_blue', [0, 1, 2, 3].map((f) => W.flameBlue(f)), 6, 13)
+save('marker', [W.marker()], 4, 8)
+// efeitos das regiões
+save('web', [W.webOverlay()], 14, 7)
+save('charge', [W.chargeTile()], 16, 0)
+save('arrow', [W.arrow()], 7, 2)
+save('web_shot', [W.webShot()], 5, 5)
+save('dust', [0, 1, 2].map((f) => W.dust(f)), 12, 8)
 
 writeFileSync(join(OUT_DIR, 'manifest.json'), JSON.stringify({ tile: { w: TW, h: TH }, sprites: manifest }, null, 1))
 console.log(`${Object.keys(manifest).length} sprites gerados em ${OUT_DIR}`)
 
-// ------------------------------------------------------------ prévia da cena
-const sceneArg = process.argv.indexOf('--scene')
-if (sceneArg > 0) {
-  const scale = 4
-  const scene = new Pix(SCENE_W, SCENE_H)
-  scene.rect(0, 0, SCENE_W, SCENE_H, '#120c1a')
-  const frame = (name: string, i: number) => {
-    const m = manifest[name]
-    const src = saved[name]
-    const f = new Pix(m.fw, m.fh)
-    for (let y = 0; y < m.fh; y++) for (let x = 0; x < m.fw; x++) { const c = src.get(i * m.fw + x, y); if (c[3]) f.set(x, y, c) }
-    return f
-  }
-  const put = (name: string, i: number, x: number, y: number, flip = false) => {
-    const m = manifest[name]
-    scene.blit(frame(name, i), Math.round(x - (flip ? m.fw - m.ax : m.ax)), Math.round(y - m.ay), flip)
-  }
-  scene.blit(saved.walls, 0, manifest.walls.y!)
-  for (let gy = 0; gy < N; gy++) for (let gx = 0; gx < N; gx++) {
-    const t = cellTop(gx, gy)
-    if (isCanal(gx, gy)) put('water', 0, t.x, t.y)
-    else put('floor', (gx * 7 + gy * 13 + gx * gy) % FLOOR_VARIANTS, t.x, t.y)
-    if (gy === N - 1) put('slab_l', (gx + gy) % 4, t.x - 16, t.y + 10)
-    if (gx === N - 1) put('slab_r', isCanal(gx, gy) ? 4 : (gx * 3 + gy) % 4, t.x, t.y + 10)
-  }
-  const bt = cellTop(BRIDGE.x, BRIDGE.y)
-  put('bridge', 0, bt.x, bt.y)
-  const bc = cellCenter(0, 0)
-  put('bell_frame', 0, bc.x, bc.y + 4)
-  put('bell', 0, bc.x, bc.y + 4 - 46 + 11)
-  const torch = (x: number, y: number) => { put('sconce', 0, x, y); put('flame', 1, x, y - 10) }
-  torch(ORIGIN.x - 72, ORIGIN.y + 45 - 24)
-  torch(ORIGIN.x + 72, ORIGIN.y + 45 - 24)
-  for (const [gx, gy] of [[4, 2], [3, 2], [5, 2], [4, 1], [4, 3]]) { const t = cellTop(gx, gy); put('hl', 0, t.x, t.y) }
-  const unit = (name: string, base: string, gx: number, gy: number, flip = false) => {
-    const c = cellCenter(gx, gy)
-    put(base, 0, c.x, c.y)
-    put(name, 0, c.x, c.y + 3, flip)
-  }
-  unit('skeleton', 'base_red', 3, 2)
-  unit('skeleton', 'base_red', 5, 2)
-  unit('warrior', 'base_blue', 4, 5)
-  unit('mage', 'base_blue', 3, 7)
-  const big = new Pix(SCENE_W * scale, SCENE_H * scale)
-  for (let y = 0; y < SCENE_H; y++) for (let x = 0; x < SCENE_W; x++) { const c = scene.get(x, y); if (c[3]) big.rect(x * scale, y * scale, scale, scale, c) }
-  writeFileSync(process.argv[sceneArg + 1], big.png())
-  console.log('prévia:', process.argv[sceneArg + 1], 'parede', WALL_H)
-}
