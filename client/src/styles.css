@@ -481,3 +481,11 @@ canvas.px.fit { object-fit: contain; max-width: 100%; max-height: 100%; }
 .worldmap .zone.open { border-color: #5fa05a; background: #172517; }
 .worldmap .zone.done { border-color: var(--gold); }
 .worldmap .zone.soon { opacity: .55; }
+
+/* ---- editor de mundo: botão de administração e faixa do modo de teste */
+.villagebar:has(#veditor:not([hidden])) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.vbtn.admin { border-color: #3d8bf0; background: #18243f; }
+#testbar { position: fixed; top: 0; left: 50%; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 14px; background: #3b2a08; border: 1px solid var(--gold); border-top: 0; border-radius: 0 0 12px 12px; box-shadow: 0 4px 14px #0008; font-size: 12.5px; white-space: nowrap; }
+#testbar b { color: var(--gold); letter-spacing: .06em; }
+#testbar span { color: #f3e2b8; }
+#testbar .btn.small { padding: 5px 10px; font-size: 12px; min-height: 0; }

@@ -1,7 +1,7 @@
 // Dados de demonstração próprios, inspirados em github.com/mhacks-cloud/mundo-das-sombras
 // (classes, "Tempestade Arcana", itens por espaço). Nada aqui lê saves reais.
 // O quadro de caças, os encontros, a oficina e as recompensas leem TODOS destas mesmas tabelas.
-import type { MapId } from './maps.ts'
+import type { MapId, BuiltinMapId } from './maps.ts'
 import { catalogEnemies, ZONE_BY_ID, type Role, type ZoneId } from './catalog.ts'
 
 export type SpellId =
@@ -514,7 +514,7 @@ export const LIA = { name: 'Lia', sprite: 'warrior', attack: 'golpe' as SpellId 
 export const liaStats = (level: number) => ({ hp: 24 + 4 * level, atk: 4 + level, def: 2 + Math.floor(level / 4), mov: 3, mp: 9 })
 
 // ------------------------------------------------------------------ regiões
-export type RegionId = Exclude<MapId, 'vila'>
+export type RegionId = Exclude<BuiltinMapId, 'vila'>
 export interface FirstClear {
   items: Record<string, number>
   classItems?: Partial<Record<Classe, Record<string, number>>>
@@ -541,7 +541,9 @@ export interface RegionDef {
 }
 // uma criatura do encontro: casas preferidas, tamanho mínimo do grupo, chance e chance de vir como elite
 // alt: criatura elite que toma o lugar desta (só ao repetir a arena), com a chance altChance
-export interface Spawn { id: string; at: [number, number][]; party?: number; chance?: number; repeat?: boolean; elite?: number; alt?: string; altChance?: number }
+// editor de mundo: first (só na primeira vez), lv (faixa de nível própria), respawn (volta N rodadas depois de cair) e
+// area (casas de onde a criatura não sai)
+export interface Spawn { id: string; at: [number, number][]; party?: number; chance?: number; repeat?: boolean; elite?: number; alt?: string; altChance?: number; first?: boolean; lv?: [number, number]; respawn?: number; area?: [number, number][] }
 export const REGIONS: Record<RegionId, RegionDef> = {
   cripta: {
     id: 'cripta', name: 'Cripta do Sino', levels: [1, 3], map: 'cripta', next: 'trilha',

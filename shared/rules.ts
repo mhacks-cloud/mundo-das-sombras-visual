@@ -68,6 +68,9 @@ export interface Unit {
   calls?: number // quantas vezes já chamou (o total é limitado: a luta sempre acaba)
   xp?: number // recompensa já escalada pelo nível da arena (criaturas do catálogo)
   gold?: number
+  // editor de mundo: casas de onde a criatura não sai (área de movimentação) e volta depois de cair (respawn em rodadas)
+  leash?: string[]
+  respawn?: { every: number; at: XY[]; level: number; elite: boolean; hpScale: number; down?: number }
 }
 
 export interface Seal { owner: string; x: number; y: number; cells: XY[]; turns: number; burn: number }
@@ -154,7 +157,7 @@ export function reachable(b: Battle, u: Unit, steps = effMov(u)): Map<string, No
       const x = n.x + dx, y = n.y + dy
       const k = key(x, y)
       if (out.has(k) || !passable(m, x, y, !!u.fly) || unitAt(b, x, y)) continue
-      const nn = { x, y, d: n.d + 1, prev: key(n.x, n.y), stand: standable(m, x, y) }
+      const nn = { x, y, d: n.d + 1, prev: key(n.x, n.y), stand: standable(m, x, y) && (!u.leash || u.leash.includes(k)) }
       out.set(k, nn)
       q.push(nn)
     }
@@ -913,6 +916,32 @@ export function applyCall(b: Battle, u: Unit): Ev[] {
   return evs
 }
 
+// criaturas com respawn (editor de mundo): caídas há `every` rodadas voltam numa casa livre do ponto delas.
+// Quem volta não dá XP nem ouro de novo; a luta termina quando todas estão caídas ao mesmo tempo.
+function respawns(b: Battle): Ev[] {
+  const evs: Ev[] = []
+  for (const u of [...b.units]) {
+    const r = u.respawn
+    if (!r || alive(u) || u.team !== 'enemy') continue
+    if (r.down === undefined) { r.down = b.round; continue }
+    if (b.round - r.down < r.every) continue
+    const m = mapOf(b)
+    const cell = r.at.find(([x, y]) => standable(m, x, y) && !unitAt(b, x, y))
+    if (!cell || !u.enemy || !ENEMIES[u.enemy]) continue
+    b.spawned = (b.spawned ?? 0) + 1
+    const e = enemyUnit('r' + b.spawned, ENEMIES[u.enemy], cell[0], cell[1], 1, r.hpScale, { level: r.level, elite: r.elite })
+    e.xp = 0
+    e.gold = 0
+    e.leash = u.leash
+    e.respawn = { ...r, down: undefined }
+    u.respawn = undefined
+    b.units.push(e)
+    b.order.push(e.id)
+    evs.push({ k: 'summon', u: e.id, unit: { ...e } })
+  }
+  return evs
+}
+
 export function checkEnd(b: Battle): Ev | null {
   if (b.status !== 'active') return null
   if (!b.units.some((u) => u.team === 'enemy' && alive(u))) { b.status = 'victory'; return { k: 'end', status: 'victory' } }
@@ -928,6 +957,7 @@ function roundStart(b: Battle): Ev[] {
     b.seals = b.seals.filter((s) => s.turns > 0)
   }
   for (const u of b.units) if (u.exposed) u.exposed--
+  evs.push(...respawns(b))
   const f = b.forge
   if (!f) return evs
   if (f.warn.length || f.safe.length) {
@@ -1131,14 +1161,15 @@ export function formation(kind: 'intro' | 'patrulha', rand: () => number, count 
 }
 
 // party: quantos aliados entram (heróis + Lia). Solo é o padrão; grupos maiores trazem mais criaturas e mais vida
-export interface EncounterOpts { first: boolean; level: number; partyLevel?: number; sino?: string; easy?: boolean; party?: number; stage?: number; desafio?: boolean }
+// map: mapa usado no lugar do da região (teste de rascunho no editor de mundo)
+export interface EncounterOpts { first: boolean; level: number; partyLevel?: number; sino?: string; easy?: boolean; party?: number; stage?: number; desafio?: boolean; map?: MapDef }
 export const PARTY_HP = [0.85, 1, 1.12, 1.24] // criaturas comuns
 export const BOSS_HP = [0.8, 1, 1.35, 1.65]
 export const DESAFIO_HP = [1, 1.25, 1.65, 2.05] // chefe do Desafio, por número de jogadores (1–4)
 
 // monta os inimigos de uma caça. Usa as mesmas criaturas que o quadro de caças lista para a região.
 export function encounterFor(region: RegionId, rand: () => number, o: EncounterOpts): { kind: Battle['encounter']; enemies: Unit[]; forge?: Forge } {
-  const m = MAPS[REGIONS[region].map]
+  const m = o.map ?? MAPS[REGIONS[region].map]
   const n = Math.max(1, Math.min(4, o.party ?? 2))
   const used: XY[] = []
   const pick = (cands: XY[]): XY => {
@@ -1151,7 +1182,7 @@ export function encounterFor(region: RegionId, rand: () => number, o: EncounterO
   const list: [string, XY][] = []
   // criaturas comuns extras para grupos de 3 e 4 (entram pelos cantos do fundo, longe da passagem)
   const extras = (id: string) => { for (let i = 2; i < n; i++) list.push([id, pick(i === 2 ? [[1, 0], [0, 1], [1, 1]] : [[6, 0], [7, 1], [6, 1]])]) }
-  if (region === 'cripta') {
+  if (region === 'cripta' && !m.spawns) {
     const kind = o.first ? 'intro' : 'patrulha'
     const count = (o.first ? 2 : o.sino === 'tocar' ? 3 : 2 + (rand() < 0.35 ? 1 : 0)) + Math.max(0, n - 2)
     // heróis recém-criados (abaixo do nível 10) enfrentam esqueletos rachados, mais fracos
@@ -1160,21 +1191,29 @@ export function encounterFor(region: RegionId, rand: () => number, o: EncounterO
     const scale = o.easy ? base * 0.7 : base
     return { kind, enemies: formation(kind, rand, count).map(([x, y], i) => enemyUnit('e' + (i + 1), ENEMIES.esqueleto, x, y, scale, PARTY_HP[n - 1])) }
   }
-  // arenas do catálogo: o encontro vem dos dados da região (spawns) e as criaturas sobem até o nível do grupo
-  const spec = REGIONS[region].spawns
+  // arenas do catálogo: o encontro vem dos dados da região (spawns) e as criaturas sobem até o nível do grupo.
+  // Um mapa montado no editor de mundo traz os próprios pontos de criaturas (com faixa de nível, área e respawn).
+  const spec = m.spawns ?? REGIONS[region].spawns
   if (spec) {
     const [lo, hi] = REGIONS[region].levels
-    const lv = Math.max(lo, Math.min(hi, o.partyLevel ?? o.level))
+    const want = o.partyLevel ?? o.level
+    const lv = Math.max(lo, Math.min(hi, want))
     const enemies: Unit[] = []
     for (const sp of spec) {
       if ((sp.party ?? 1) > n) continue
       if (sp.repeat && o.first) continue
+      if (sp.first && !o.first) continue
       if (sp.chance !== undefined && rand() >= sp.chance) continue
       const swap = !o.first && !!sp.alt && rand() < (sp.altChance ?? 0)
       const d = ENEMIES[swap ? sp.alt! : sp.id]
       const elite = !swap && !o.first && !!sp.elite && rand() < sp.elite
       const [x, y] = pick(sp.at)
-      enemies.push(enemyUnit('e' + (enemies.length + 1), d, x, y, 1, d.boss ? BOSS_HP[n - 1] : PARTY_HP[n - 1], { level: lv, elite }))
+      const level = sp.lv ? Math.max(sp.lv[0], Math.min(sp.lv[1], want)) : lv
+      const hpScale = d.boss ? BOSS_HP[n - 1] : PARTY_HP[n - 1]
+      const e = enemyUnit('e' + (enemies.length + 1), d, x, y, 1, hpScale, { level, elite })
+      if (sp.area?.length) e.leash = sp.area.map(([ax, ay]) => key(ax, ay))
+      if (sp.respawn) e.respawn = { every: sp.respawn, at: sp.at.map(([ax, ay]) => [ax, ay] as XY), level, elite, hpScale }
+      enemies.push(e)
     }
     return { kind: 'caca', enemies }
   }

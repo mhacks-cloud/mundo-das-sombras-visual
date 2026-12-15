@@ -9,6 +9,7 @@ import {
 } from './data.ts'
 import { inBounds } from './layout.ts'
 import { MAPS } from './maps.ts'
+import { compile, migrate, regionOfMap, type MapDoc } from './mapdoc.ts'
 import {
   type Battle, type Ev, type Unit, type XY, applyCast, applyMove, applyItem, applyTelegraph, applyCharge, applyRingMark, applyTombMark, applyPrismMark, applyBileMark, applyFrostMark, applySunMark, applyCall, canCall, applyRing, advance, alive, animMs, checkEnd,
   createBattle, current, encounterFor, heroUnit, liaUnit, reachable, pathTo, key,
@@ -52,6 +53,10 @@ export interface RoomState {
   msgSeq: number
   campaign: Campaign
   pendingGuest: boolean
+  // editor de mundo: teste administrativo de um rascunho (sem XP, ouro, itens nem gasto de poções; a sala não é salva)
+  test?: boolean
+  mapKey?: string // mapa usado no lugar do da região (o rascunho compilado)
+  testFirst?: boolean // simula a primeira vitória (pontos "só na primeira vez")
 }
 export interface HeroCard { id: string; name: string; classe: Classe; look: Look; level: number; gold: number; tutorial: Tutorial; battle: { region: RegionId; patrol: boolean } | null }
 
@@ -73,7 +78,8 @@ export interface Store {
   saveRoom(r: RoomState): void
 }
 
-export interface Conn { send(msg: unknown): void; pid?: string; roomId?: string; accountId?: string; invite?: string }
+// testing: o administrador está testando um mapa de andar (loja, oficina e progresso ficam bloqueados)
+export interface Conn { send(msg: unknown): void; pid?: string; roomId?: string; accountId?: string; invite?: string; testing?: boolean }
 
 export type ClientMsg =
   | { t: 'hello'; token?: string; room?: string }
@@ -104,10 +110,21 @@ export type ClientMsg =
   | { t: 'talents'; talents: string[] }
   | { t: 'craft'; recipe: string }
   | { t: 'chapter'; step: 'lia' | 'ivo' }
+  | { t: 'editor'; op: 'test'; map: string; region?: string; first?: boolean }
+  | { t: 'editor'; op: 'testing'; on: boolean }
+  | { t: 'editor'; op: 'endTest' }
 
 // turnLimit: no cooperativo, tempo (ms reais) que um jogador presente tem para agir antes da jogada automática
-export interface HubOptions { coop: boolean; rand?: () => number; delay?: (ms: number) => number; log?: (...a: unknown[]) => void; turnLimit?: number }
+// editor de mundo (só no servidor): quem é administrador, os mapas publicados e assets importados que o cliente
+// precisa ao entrar, e o rascunho de um mapa para o modo de teste
+export interface WorldHooks {
+  isAdmin(accountId: string): boolean
+  published(): { maps: MapDoc[]; assets: unknown[] }
+  draft(mapId: string): MapDoc | null
+}
+export interface HubOptions { coop: boolean; rand?: () => number; delay?: (ms: number) => number; log?: (...a: unknown[]) => void; turnLimit?: number; world?: WorldHooks }
 
+const TEST_BLOCKED = new Set<string>(['buy', 'sell', 'craft', 'hire', 'chapter', 'tutorial', 'coop', 'story', 'rename', 'create'])
 const uid = () => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36))
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const MAX_HEROES = 6
@@ -214,6 +231,11 @@ export class Hub {
       if (!c.pid) throw new Error('Escolha um personagem')
       const r = c.roomId ? this.room(c.roomId) : null
       const need = () => { if (!r) throw new Error('Você está na vila'); return r }
+      if (msg.t === 'editor') return this.editor(c, r, msg)
+      // teste administrativo: nada de economia, progresso ou cooperativo
+      if ((c.testing || r?.test) && TEST_BLOCKED.has(msg.t)) throw new Error('Modo de teste do editor: loja, oficina, contratação e progresso ficam desativados')
+      if (r?.test && msg.t === 'patrol') throw new Error('Modo de teste do editor: a patrulha fica desativada')
+      if (c.testing && msg.t === 'hunt') return this.startTest(c, REGIONS[msg.region]?.map ?? '', msg.region, false)
       switch (msg.t) {
         case 'hunt': return this.hunt(c, msg.region, msg.party)
         case 'leave': return this.leave(c, need())
@@ -253,7 +275,10 @@ export class Hub {
     if (msg.room && this.opts.coop) c.invite = String(msg.room).toUpperCase().trim()
     if (c.pid) this.leaveConn(c, c.roomId ? this.room(c.roomId) : null)
     c.pid = undefined
-    c.send({ t: 'welcome', token: a.token, heroes: this.heroCards(a.id), coop: this.opts.coop, classes: CLASS_ORDER, invite: c.invite ?? null, turnLimit: this.opts.turnLimit ?? 0 })
+    c.testing = false
+    const w = this.opts.world
+    const world = w ? w.published() : { maps: [], assets: [] }
+    c.send({ t: 'welcome', token: a.token, heroes: this.heroCards(a.id), coop: this.opts.coop, classes: CLASS_ORDER, invite: c.invite ?? null, turnLimit: this.opts.turnLimit ?? 0, admin: !!w?.isAdmin(a.id), maps: world.maps, assets: world.assets })
   }
 
   private heroCards(accountId: string): HeroCard[] {
@@ -345,7 +370,7 @@ export class Hub {
 
   private attach(c: Conn, r: RoomState) {
     c.roomId = r.id
-    this.store.setRoom(c.pid!, r.id)
+    if (!r.test) this.store.setRoom(c.pid!, r.id)
     r.online[c.pid!] = true
     const ch = this.store.loadCharacter(c.pid!)
     if (ch) r.names[c.pid!] = ch.name
@@ -361,6 +386,8 @@ export class Hub {
     r.online = {}
     r.region ??= 'cripta'
     r.battle.map ??= 'cripta'
+    // cópia de mapa de uma luta salva antes de reiniciar: volta ao mapa atual da região
+    if (!MAPS[r.battle.map]) r.battle.map = MAPS[r.battle.map.split('~')[0]] ? r.battle.map.split('~')[0] : REGIONS[r.region]?.map ?? 'cripta'
     r.battle.region ??= 'cripta'
     if (!Array.isArray(r.guests)) r.guests = r.guestId ? [r.guestId] : []
     delete r.guestId
@@ -386,7 +413,7 @@ export class Hub {
 
   // heróis (e a Lia) nas vagas do mapa da região
   private party(r: RoomState): Unit[] {
-    const m = MAPS[REGIONS[r.region].map]
+    const m = MAPS[r.mapKey ?? REGIONS[r.region].map]
     const host = this.char(r.hostId)
     if (r.kind === 'solo') {
       const out = [heroUnit(r.hostId, host, m.hero[0], m.hero[1])]
@@ -448,7 +475,7 @@ export class Hub {
   private newEncounter(r: RoomState): Ev[] {
     const host = this.char(r.hostId)
     const region = r.region ?? 'cripta'
-    const first = !host.regions.includes(patrolKey(region))
+    const first = r.test ? !!r.testFirst : !host.regions.includes(patrolKey(region))
     r.campaign = this.store.loadCampaign(r.hostId)
     // tutorial: perdeu a primeira caça? a nova tentativa vem com esqueletos mais fracos
     const retry = host.tutorial === 'caca' && region === 'cripta' && r.result?.status === 'defeat'
@@ -458,6 +485,7 @@ export class Hub {
     const desafio = r.variant === 'desafio'
     const { kind, enemies, forge } = encounterFor(region, this.rand, {
       first, level: host.level, partyLevel: Math.max(host.level, ...allies.filter((u) => u.kind === 'hero').map((u) => u.level)), sino: r.campaign.choices.sino, easy: retry, party: allies.length, stage: r.stage ?? 1, desafio,
+      map: r.mapKey ? MAPS[r.mapKey] : undefined,
     })
     // Fundição: entre os encontros, cada herói recupera um terço do que perdeu (a sequência pesa)
     if (carry) for (const u of allies) {
@@ -465,7 +493,10 @@ export class Hub {
       if (was) { u.hp = Math.max(1, Math.min(u.hpMax, was.hp + Math.round((u.hpMax - was.hp) / 3) + Math.round(u.hpMax * 0.15))); u.mp = Math.min(u.mpMax, was.mp + Math.round(u.mpMax * 0.4)) }
     }
     r.seq++
+    // cópia do mapa antigo (publicado durante a luta anterior) não serve mais
+    if (prev.map?.includes('~') && !r.mapKey) delete MAPS[prev.map]
     r.battle = createBattle(`${r.id}#${r.seq}`, kind, allies, enemies, region)
+    if (r.mapKey) r.battle.map = r.mapKey
     if (forge) r.battle.forge = forge
     if (region === 'fundicao') { r.battle.stage = desafio ? 3 : r.stage ?? 1; r.battle.stages = desafio ? 1 : REGIONS.fundicao.stages }
     r.battle.goal = this.goalFor(r, host)
@@ -473,6 +504,7 @@ export class Hub {
     r.pendingGuest = false
     if (r.patrol.on && r.patrol.summary) r.patrol.summary.incursions++
     const evs: Ev[] = [{ k: 'start', encounter: kind }]
+    if (r.test) evs.push(this.say(r, 'Editor', `Teste do mapa ${MAPS[r.mapKey ?? '']?.name ?? ''}: sem XP, ouro ou itens; poções não são gastas.`, 'system'))
     const lia = r.battle.units.find((u) => u.id === 'lia')
     const heroes = r.battle.units.filter((u) => u.kind === 'hero')
     if (lia) evs.push(this.say(r, 'Lia', kind === 'intro' ? 'segura a ponte!' : this.pickLine(LIA_START[region])))
@@ -488,7 +520,7 @@ export class Hub {
   private goalFor(r: RoomState, host: Character): Battle['goal'] {
     const region = r.region
     const ch = host.chapter
-    if (!ch || host.tutorial || r.kind !== 'solo' && r.variant === 'desafio') return null
+    if (!ch || host.tutorial || r.test || r.kind !== 'solo' && r.variant === 'desafio') return null
     if (region === 'fundicao') return ch.step === 'fundicao' && (r.stage ?? 1) === 3 ? { region, kind: 'avoid', text: REGIONS.fundicao.goal, done: false, failed: false } : null
     if (!PISTA_REGIONS.includes(region) || ch.pistas.includes(region) || ch.step === 'fim') return null
     const text = REGIONS[region].goal
@@ -537,7 +569,7 @@ export class Hub {
       const evs = applyItem(b, u, a.item)
       // a poção sai da mochila na hora (o resultado da batalha não precisa devolver nada)
       const ch = this.char(u.owner)
-      if ((ch.inventory[a.item] ?? 0) > 0) {
+      if (!r.test && (ch.inventory[a.item] ?? 0) > 0) {
         ch.inventory[a.item]--
         if (!ch.inventory[a.item]) delete ch.inventory[a.item]
         this.store.saveCharacter(u.owner, ch)
@@ -605,6 +637,14 @@ export class Hub {
     const stage = r.stage ?? 1
     const stages = region === 'fundicao' && r.variant !== 'desafio' ? def.stages ?? 1 : 1
     const finalStage = stage >= stages
+    if (r.test) {
+      // teste administrativo: nenhuma recompensa, nenhum progresso
+      evs.push(this.say(r, 'Editor', b.status === 'victory' ? 'Teste concluído: vitória. Nada foi concedido (XP, ouro e itens ficam de fora no teste).' : 'Teste concluído: derrota.', 'system'))
+      r.result = { status: b.status as 'victory' | 'defeat', rewards: {}, story: false, retreat: !!b.retreated, stage, stages }
+      r.autoFight = false
+      r.stage = 1
+      return evs
+    }
     if (b.status === 'victory') {
       const dead = b.units.filter((u) => u.team === 'enemy')
       const bonus = region === 'cripta' && r.campaign.choices.sino === 'tocar' ? 1.25 : 1
@@ -733,6 +773,7 @@ export class Hub {
     r.stage = 1
     this.save(r)
     this.leaveConn(c, r)
+    if (r.test) { this.dropTest(r); c.roomId = undefined; c.send({ t: 'village', at: 'gate', patrol: null }); return }
     this.toVillage(c, 'gate')
   }
 
@@ -1298,7 +1339,79 @@ export class Hub {
   }
 
   // ------------------------------------------------------------ envio
-  private save(r: RoomState) { this.store.saveRoom(r) }
+  private save(r: RoomState) { if (!r.test) this.store.saveRoom(r) }
+
+  // ------------------------------------------------------------ editor de mundo
+  // toda operação confere no servidor se a conta é administradora (a interface nunca basta)
+  private editor(c: Conn, r: RoomState | null, msg: Extract<ClientMsg, { t: 'editor' }>) {
+    if (!this.opts.world?.isAdmin(c.accountId!)) throw new Error('Acesso restrito à administração')
+    if (msg.op === 'testing') { c.testing = !!msg.on; c.send({ t: 'testing', on: c.testing }); return }
+    if (msg.op === 'endTest') {
+      // fim do teste de arena (a qualquer momento): a sala de teste some sem resultado nem recompensa
+      if (r?.test) this.dropTest(r)
+      c.roomId = undefined
+      c.send({ t: 'village', at: 'gate', patrol: null })
+      return
+    }
+    if (msg.op === 'test') {
+      if (r && r.battle.status === 'active' && !r.test) throw new Error('Termine a batalha em andamento antes de testar um mapa')
+      return this.startTest(c, String(msg.map ?? ''), msg.region, !!msg.first)
+    }
+    throw new Error('Operação desconhecida')
+  }
+  private dropTest(r: RoomState) {
+    this.clearTimer(r.id)
+    this.clearIdle(r.id)
+    r.closed = true
+    this.rooms.delete(r.id)
+    if (r.mapKey) delete MAPS[r.mapKey]
+    for (const o of this.connsIn(r.id)) o.roomId = undefined
+  }
+  // sala de teste com o rascunho do mapa (ou o publicado, quando ele não tem rascunho)
+  private startTest(c: Conn, mapId: string, regionIn: string | undefined, first: boolean) {
+    const doc = this.opts.world!.draft(mapId)
+    if (!doc) throw new Error('Mapa não encontrado')
+    if (doc.kind !== 'arena') throw new Error('Mapas de andar são testados no próprio editor')
+    const region = (regionIn && REGIONS[regionIn as RegionId] ? regionIn : doc.useFor ?? regionOfMap(doc.id) ?? 'trilha') as RegionId
+    const key = '~teste-' + c.pid
+    const m = compile(doc)
+    m.id = key
+    MAPS[key] = m
+    c.send({ t: 'testMap', key, doc })
+    const id = 'teste-' + c.pid
+    if (c.roomId && c.roomId !== id) this.leaveConn(c, this.room(c.roomId))
+    const ch = this.char(c.pid!)
+    const r = this.blankRoom(id, 'solo', c.pid!, region, ch.hired?.includes('lia') && !ch.tutorial ? 'lia' : 'solo')
+    r.test = true
+    r.mapKey = key
+    r.testFirst = first
+    this.rooms.set(id, r)
+    r.battle.units = this.party(r)
+    this.newEncounter(r)
+    this.attach(c, r)
+  }
+
+  // mapa publicado no editor enquanto alguém luta nele: essas lutas terminam no mapa antigo (cópia com chave própria);
+  // a próxima luta já usa o novo
+  pinMap(id: string) {
+    const old = MAPS[id]
+    if (!old) return 0
+    let n = 0
+    for (const r of this.rooms.values()) {
+      if (r.test || r.closed || r.battle.status !== 'active' || r.battle.map !== id) continue
+      const key = `${id}~${r.id}`
+      const doc = old.doc ?? migrate(old)
+      const m = compile(doc)
+      m.id = key
+      MAPS[key] = m
+      r.battle.map = key
+      this.save(r)
+      for (const c of this.connsIn(r.id)) c.send({ t: 'mapKey', key, doc })
+      this.broadcast(r, [])
+      n++
+    }
+    return n
+  }
 
   broadcast(r: RoomState, events: Ev[]) {
     for (const c of this.connsIn(r.id)) c.send({ t: 'room', room: r, events, you: c.pid })

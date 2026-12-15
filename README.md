@@ -139,6 +139,147 @@ dos saves reais dele é lido ou alterado.
   - A ferramenta de sprites fica em `/sprites.html` no modo dev.
   - O que ainda falta de arte está em [docs/assets-pendentes.md](docs/assets-pendentes.md).
 
+## Fase 6 — Editor de Mundo (branch `feature/fase-6-editor-de-mundo`)
+
+Editor visual de mapas dentro do próprio jogo, só para administradores. Ele usa o mesmo renderizador isométrico
+do jogo, e todos os 30 mapas (a vila e as 29 arenas) podem ser editados sem mexer em código.
+
+| Vila do Sino com a visão de colisão | Arena da Trilha: pontos de criaturas |
+| --- | --- |
+| ![Editor com catálogo, camadas, cena e propriedades; verde andável, vermelho bloqueado, azul interação, roxo portal](docs/editor/01-vila-colisoes.jpg) | ![Javali do Breu selecionado: quantidade, respawn, níveis, condição, área de movimento](docs/editor/02-arena-criaturas.jpg) |
+| **Teste da arena, sem recompensas** | **Mapa criado no editor, aberto pelo portal da vila** |
+| ![Faixa TESTE DO EDITOR sobre a batalha com o rascunho](docs/editor/03-teste-arena.jpg) | ![Trilha do Norte no jogo, com NPC e árvores colocados no editor](docs/editor/04-mapa-novo-no-jogo.jpg) |
+| **Luz, vaga-lumes, neblina e terreno elevado** | **Histórico de versões** |
+| ![Tocha, efeitos ambientais e casas elevadas](docs/editor/05-luzes-efeitos-altura.jpg) | ![Rascunhos, salvamento automático, publicação e criação, cada um restaurável](docs/editor/06-historico.jpg) |
+
+![Lista de mapas por região, com miniaturas](docs/editor/07-mapas.jpg)
+
+**Acesso.**
+- O editor abre pelo botão **Editor** na barra da vila, ou com **F8**. O botão só aparece para administradores.
+- Para tornar uma conta administradora:
+  ```bash
+  node tools/admin.ts listar                    # heróis e contas (nunca mostra tokens)
+  node tools/admin.ts conceder <herói|conta>     # vale para a conta dona do herói
+  node tools/admin.ts revogar <herói|conta>
+  ```
+  Use `MDS_DB=...` para escolher outro banco.
+- Cada rota `/api/editor/*` e cada operação de editor no WebSocket confere no servidor se a conta é administradora:
+  sem sessão a resposta é 401, e um jogador comum recebe 403.
+- Enquanto o editor está aberto, a vila fica pausada (caminhada e patrulha dos NPCs).
+- O editor trabalha num **rascunho**: nada muda para os jogadores até alguém **publicar**.
+
+**Layout.**
+- Barra superior: escolher, criar, duplicar, renomear e excluir mapas; desfazer e refazer; grade, encaixe e
+  colisões; histórico; exportar e importar JSON; salvar, publicar, testar e sair.
+- Esquerda: ferramentas, camadas (olho e cadeado) e o catálogo.
+  - Pisos, Terrenos, Construções, Natureza, Decorações, Obstáculos, NPCs, Monstros, Chefes, Iluminação, Partículas
+    e Objetos interativos.
+  - Miniaturas, busca e importação de PNG.
+- Centro: a cena real, com zoom na roda do mouse e câmera no botão do meio ou direito.
+- Direita: propriedades do item selecionado ou do mapa.
+
+**Ferramentas.**
+- **Pisos:** pincel (1, 2, 3 ou 5 casas), borracha, balde, substituir um piso por outro em todo o mapa e copiar e
+  colar áreas (piso, altura e colisão). São duas camadas, terreno e piso de cima (tábuas, trilhos).
+- **Altura:** a altura visual vai de 0 a 4, e as peças sobem junto.
+- **Colisão:** pinta andável, parede, pilar, água, mureta ou ponte, sem mexer no visual. A visão de colisão
+  mostra verde (andável), vermelho (bloqueado), azul (interação), amarelo (criaturas e vagas) e roxo (portal).
+- **Objetos:** posição na grade ou livre (Alt ao colocar, ou desligando Encaixe).
+  - Propriedades: X/Y, altura, escala, rotação, opacidade, quadro, espelhar, profundidade, camada, colisão e âncora.
+  - Seleção múltipla (Shift ou arrastar no vazio), mover em grupo, setas para ajuste fino, Ctrl+D duplica.
+- **NPCs:**
+  - Nome, sprite, direção, casa de conversa e área de interação.
+  - Funções: Banca, quadro de caçadas, Oficina, Lia ou conversa com fala própria.
+  - Pontos de patrulha, só para NPCs de conversa.
+  - Os quatro NPCs da vila mantêm a função e não podem ser excluídos (missões, loja, tutorial e capítulo dependem
+    deles).
+- **Criaturas (arenas):** tipo (Monstros ou Chefes do catálogo), quantidade, níveis mínimo e máximo, respawn em
+  rodadas, área de movimento, grupo, condição (sempre, só na primeira vitória, só ao repetir), grupo mínimo, chance,
+  chance de elite e variante.
+- **Luzes e ambiente:**
+  - Luzes: brilho, tocha, lampião e chama azul, soltas numa casa ou presas na parede. Cada uma tem cor, raio,
+    intensidade, opacidade e tremor.
+  - Efeitos: neblina, chuva, neve, vaga-lumes, folhas, brasas, magia, areia, poeira, esporos e almas, cada um com
+    quantidade, velocidade, opacidade e cor.
+- **Mapa:**
+  - Nome, região (grupo da lista), faixa de níveis, tema, atmosfera, paredes e lajes.
+  - Tamanho de 6 a 16 nos mapas de andar.
+  - Entradas, portais (para as caçadas ou para outro mapa de andar) e áreas de interação (texto, loja, oficina ou
+    caçadas).
+  - Uma arena nova pode substituir a arena de uma região.
+
+**Salvar e publicar.**
+- Cada mapa é um documento JSON (`shared/mapdoc.ts`) guardado na tabela `map_docs`, com rascunho e publicado.
+- O histórico fica em `map_versions` e inclui:
+  - a conversão do mapa original;
+  - os rascunhos;
+  - os salvamentos automáticos (a cada 30 s, os últimos 20);
+  - as publicações e a cópia da versão publicada anterior;
+  - as importações, as restaurações e as exclusões.
+- O servidor valida tudo antes de salvar e de publicar: tamanhos, casas, sprites existentes, criaturas do catálogo,
+  ids únicos, vagas da arena, entradas e portais.
+  - Campos desconhecidos são descartados, e um documento inválido volta com a lista de problemas.
+  - Duas janelas editando o mesmo mapa não se sobrescrevem: a mais antiga recebe um aviso.
+- Publicar vale na hora para todos os jogadores e continua valendo depois de reiniciar o servidor.
+- Quem está lutando numa arena republicada termina a luta no mapa antigo, e a próxima luta já usa o novo.
+- **Restaurar o original do jogo** volta o mapa ao código. Um mapa igual ao original volta a acompanhar as
+  atualizações do código.
+- **Excluir** pede o id digitado, guarda uma cópia e recusa:
+  - mapas do jogo;
+  - mapas usados por portais ou que substituem uma arena.
+
+**Assets.**
+- O botão **+ PNG** importa um PNG com transparência (até 1024×1024, com os quadros lado a lado). O servidor confere
+  a assinatura, os blocos e o canal alfa.
+- O asset recebe nome, categoria, âncora e escala, entra no catálogo na hora e pode ser usado logo em seguida.
+- Os arquivos ficam em `data/editor-assets/<banco>/`, fora do Git.
+- Excluir um asset pede confirmação e só funciona se nenhum mapa (rascunho ou publicado) o usa.
+- Importe só arte própria ou com licença que permita uso e redistribuição.
+
+**Testar.**
+- Mapa de andar: o herói anda pelo rascunho, fala com os NPCs e usa os portais.
+- Arena: abre uma sala de teste com o rascunho, com colisões, criaturas e combate de verdade.
+- Nos dois casos o servidor não concede XP, ouro nem itens, não gasta poções e não salva a sala. Loja, oficina,
+  contratação e progresso ficam bloqueados.
+- **Voltar ao editor** retoma o mapa sem perder nada.
+
+**Atalhos:**
+
+| tecla | ação |
+| --- | --- |
+| F8 | abrir e fechar |
+| V | selecionar |
+| B | pincel |
+| E | borracha |
+| G | grade |
+| Delete | excluir |
+| Ctrl+D | duplicar |
+| Ctrl+Z | desfazer |
+| Ctrl+Y | refazer |
+| Ctrl+C | copiar |
+| Ctrl+V | colar |
+| Ctrl+S | salvar |
+| Esc | cancelar ou desmarcar |
+
+**Migração.**
+- Na primeira abertura, os 30 mapas do código viram documentos, com aparência, posições, colisões, NPCs e criaturas
+  preservados.
+- Os testes conferem, mapa a mapa, a colisão de cada casa, as vagas, as áreas de surgimento, os objetivos e os NPCs.
+- Enquanto não são editados, os mapas continuam acompanhando o código.
+
+**Limitações do editor.**
+- As arenas têm 8×8 casas, porque o motor de combate usa esse tamanho fixo. Os mapas de andar vão de 6 a 16.
+- Nos mapas convertidos, a colisão de árvores, casas e muros está na camada de colisão. Mover um desses objetos
+  não leva junto a casa bloqueada: ajuste com o pincel de Colisão. Objetos novos usam a opção “Colisão” e
+  acompanham o objeto.
+- As arenas da Cripta, da Clareira, da Mina, das Ruínas e da Fundição continuam com o encontro roteirizado (tutorial,
+  capítulo, alavancas). Isso muda quando você adiciona criaturas pelo catálogo.
+- Lojas, receitas e missões continuam definidas no jogo. O editor liga um NPC a elas pela função, mas não cria lojas
+  ou missões novas.
+- Alguns mapas do código já tinham objetos com um quadro que o sprite não possui (por exemplo, os carrinhos da Mina),
+  e eles nunca apareceram no jogo. O editor preserva isso e marca “quadro inexistente” nas propriedades.
+- A interface do editor foi feita para computador (a partir de ~1100 px de largura).
+
 ## Rodar localmente
 
 Requer **Node 23.6 ou mais novo** (roda `.ts` direto e usa o `node:sqlite` embutido).
@@ -150,9 +291,10 @@ npm run dev          # http://localhost:5180  (servidor + Vite com recarga autom
 
 | comando | o que faz |
 | --- | --- |
-| `npm test` | testes do motor: tutorial, vila, caçadas, recompensa única, save antigo, patrulha, as 6 classes, Lia, pontos e talentos, oficina, capítulo, Fundição, grupo de 4 e, da fase 5, catálogo, arenas do Breu, invocação, elites, migração, tática da IA, semiautomático, recuo, bestiário, manifesto (imagens quebradas) e ordem de desenho; do Cemitério, catálogo e arte, mapas sem casas isoladas, arenas, Sentença das Lápides, mortos erguidos, desbloqueio pelo Coração (com save antigo) e o fluxo pelo hub; das Minas, catálogo e arte, arenas, Feixe Prismático (cristais barram o feixe), gosmas de quartzo, desbloqueio pelo Mausoléu (com save antigo) e o Feixe recusado para humanos; do Pântano, catálogo e arte (nenhum recorte repetido), arenas e o canal do Mangue, Golfada Corrosiva (árvores barram, dano e veneno), bolhas de lodo, desbloqueio pelo Colosso (com save antigo) e a Golfada recusada para humanos; das Montanhas, catálogo e arte, arenas e a fenda da Geleira, Nevasca (anel de 2 a 3 casas, pilares de gelo abrigam, dano e enregelar), gelo vivo, desbloqueio pela Hidra (com save antigo) e a Nevasca recusada para humanos; do Deserto, catálogo e arte, arenas, o lago do Oásis e a areia movediça da Galeria, Julgamento Solar (quatro diagonais, obelisco barra, dano e cura do Faraó), areia viva, desbloqueio pelo Wyrm (com save antigo) e o Julgamento recusado para humanos |
+| `npm test` | testes do motor: tutorial, vila, caçadas, recompensa única, save antigo, patrulha, as 6 classes, Lia, pontos e talentos, oficina, capítulo, Fundição, grupo de 4 e, da fase 5, catálogo, arenas do Breu, invocação, elites, migração, tática da IA, semiautomático, recuo, bestiário, manifesto (imagens quebradas) e ordem de desenho; do Cemitério, catálogo e arte, mapas sem casas isoladas, arenas, Sentença das Lápides, mortos erguidos, desbloqueio pelo Coração (com save antigo) e o fluxo pelo hub; das Minas, catálogo e arte, arenas, Feixe Prismático (cristais barram o feixe), gosmas de quartzo, desbloqueio pelo Mausoléu (com save antigo) e o Feixe recusado para humanos; do Pântano, catálogo e arte (nenhum recorte repetido), arenas e o canal do Mangue, Golfada Corrosiva (árvores barram, dano e veneno), bolhas de lodo, desbloqueio pelo Colosso (com save antigo) e a Golfada recusada para humanos; das Montanhas, catálogo e arte, arenas e a fenda da Geleira, Nevasca (anel de 2 a 3 casas, pilares de gelo abrigam, dano e enregelar), gelo vivo, desbloqueio pela Hidra (com save antigo) e a Nevasca recusada para humanos; do Deserto, catálogo e arte, arenas, o lago do Oásis e a areia movediça da Galeria, Julgamento Solar (quatro diagonais, obelisco barra, dano e cura do Faraó), areia viva, desbloqueio pelo Wyrm (com save antigo) e o Julgamento recusado para humanos; do Editor de Mundo, migração dos 30 mapas, validação, permissões da API (401/403), rascunho, publicação e reinício, portais e dependências, assets PNG, teste sem recompensas e luta em andamento durante uma publicação |
 | `node tools/sim.ts [n] [breu\|cemiterio\|cristal\|pantano\|inverno\|deserto]` | simulação de balanceamento: primeira Cripta de cada classe, as arenas das Minas e do Cemitério (com grupos de 2 a 4 no chefe) e as 4 do Breu (primeira vez e repetindo), cada região perto do nível (sozinho e com a Lia), XP/hora da patrulha e grupos de 2 a 4 |
 | `node tools/trace.ts <região> <classe> <nível>` | mostra, turno a turno, o que a IA decidiu e por quê |
+| `node tools/admin.ts listar\|conceder\|revogar` | administradores do Editor de Mundo (`MDS_DB` escolhe o banco) |
 | `npm run build && npm start` | build de produção servido pelo mesmo servidor (porta 5180, ou `PORT`) |
 | `npm run build:offline` | prévia estática em `dist-offline/` (solo + patrulha, save no navegador) |
 | `npm run build:artifact` | igual à offline, mas carrega o PixiJS do jsDelivr (usada para publicar a prévia) |
@@ -313,6 +455,7 @@ resultado** na ficha recupera o que foi registrado.
 shared/    motor autoritativo; o mesmo código roda no servidor e na prévia offline
   layout.ts  geometria isométrica (casa 32×20, tabuleiros n×n) e ordem de desenho (depthOf)
   maps.ts    mapas das regiões, das arenas do Breu e da vila: terreno, objetos, luzes, ambiente, NPCs
+  mapdoc.ts  documento editável do mapa: migração, compilação para o motor, validação, aplicação em tempo real
   catalog.ts catálogo central: 10 zonas (níveis 1–100), criaturas, papéis, atributos por nível, elites
   data.ts    classes, aparências, magias, itens, criaturas, regiões, drops, progressão, tática e bestiário
   rules.ts   caminho (BFS, voo), alcance com linha de visão, dano, teia, investida, poções, encontros
@@ -320,7 +463,9 @@ shared/    motor autoritativo; o mesmo código roda no servidor e na prévia off
   hub.ts     contas e heróis, vila, loja, equipamento, salas solo e cooperativa, recompensas, patrulha
 server/    http + WebSocket (/ws) + SQLite (node:sqlite)
   db.ts      contas, heróis, fichas, inventário, regiões, reward_claims, campanhas, salas, migração
+  world.ts   Editor de Mundo: mapas (rascunho, publicado, versões), assets PNG e API /api/editor (só admin)
 client/    Vite + PixiJS (cenas e vila) + HTML/CSS (seleção, painéis)
+  src/editor/ Editor de Mundo (carregado só quando um administrador abre)
 tools/     gerador dos sprites (rasterizador próprio e codificador PNG), sim.ts, trace.ts
   refs/      recorte das referências e folhas animadas (Python, ver docs/assets-pendentes.md)
 art/       referências da fase 5, baked.json e sprite-tuning.json (ajuste fino por sprite)

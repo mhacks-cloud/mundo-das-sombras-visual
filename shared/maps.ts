@@ -31,11 +31,20 @@
 //   #  rocha de arenito (sólido)   %  duna (baixo)   &  sarcófago (baixo)   +  jarros (baixo)   $ trono do Faraó (sólido, duas casas)
 //   ~  água do oásis ou areia movediça da galeria: bloqueia; voadores passam   =  laje de pedra
 import type { XY } from './rules.ts'
+import type { Spawn } from './data.ts'
+import type { MapDoc } from './mapdoc.ts'
 
-export type MapId = 'dunas' | 'oasis' | 'galeria' | 'camara' | 'cripta' | 'bosque' | 'mina' | 'ruinas' | 'fundicao' | 'vila' | 'trilha' | 'charco' | 'ninho' | 'coracao' | 'lapides' | 'capela' | 'ossario' | 'mausoleu' | 'veios' | 'fenda' | 'geodo' | 'colosso' | 'brejo' | 'mangue' | 'fossa' | 'covil' | 'passo' | 'fortim' | 'geleira' | 'pico'
+export type BuiltinMapId = 'dunas' | 'oasis' | 'galeria' | 'camara' | 'cripta' | 'bosque' | 'mina' | 'ruinas' | 'fundicao' | 'vila' | 'trilha' | 'charco' | 'ninho' | 'coracao' | 'lapides' | 'capela' | 'ossario' | 'mausoleu' | 'veios' | 'fenda' | 'geodo' | 'colosso' | 'brejo' | 'mangue' | 'fossa' | 'covil' | 'passo' | 'fortim' | 'geleira' | 'pico'
+// mapas criados no editor de mundo têm ids próprios (texto); os do jogo continuam na lista acima
+export type MapId = BuiltinMapId | (string & {})
 export type Tile = 'floor' | 'water' | 'bridge' | 'solid' | 'low' | 'pillar'
 
-export interface Prop { kind: string; x: number; y: number; frame?: number; z?: XY }
+// objeto do cenário. Os campos opcionais vêm do editor de mundo: posição livre (x, y fracionários), camada, escala,
+// rotação (graus), opacidade, espelhado, altura acima do chão (dy, px), ajuste de profundidade e âncora
+export interface Prop {
+  kind: string; x: number; y: number; frame?: number; z?: XY
+  id?: string; layer?: string; scale?: number; rot?: number; alpha?: number; flip?: boolean; dy?: number; depth?: number; anchor?: 'center' | 'top'
+}
 // luzes presas nas paredes do fundo (L = parede da esquerda, R = da direita; `at` em casas a partir do canto)
 export interface Light { wall: 'L' | 'R'; at: number; kind: 'torch' | 'lamp' | 'blue' }
 export interface Glow { x: number; y: number; color: number; r: number; dy?: number }
@@ -54,9 +63,18 @@ export interface MapDef {
   props: Prop[] // objetos desenhados por cima do chão (árvores, vagonetes, pilares…)
   lights: Light[]
   glows?: Glow[]
+  // editor de mundo (opcionais: os mapas do código continuam iguais)
+  name?: string
+  kind?: 'arena' | 'explore' // sala de caça (tabuleiro 8×8) ou mapa para andar (como a vila)
+  npcs?: Npc[]
+  spots?: Spot[]
+  portals?: Portal[]
+  entries?: Entry[]
+  spawns?: Spawn[] // encontro montado no editor (substitui os spawns da região)
+  doc?: MapDoc // documento editável de onde este mapa foi compilado (cenário, luzes, efeitos)
 }
 
-const TILE: Record<string, Tile> = {
+export const TILE: Record<string, Tile> = {
   '.': 'floor', ',': 'floor', t: 'floor', r: 'floor', g: 'floor',
   Y: 'pillar', u: 'pillar', k: 'solid', S: 'low', m: 'low', h: 'low', A: 'solid',
   D: 'pillar', G: 'pillar', E: 'pillar', q: 'low', v: 'low', n: 'low', b: 'low', M: 'solid', a: 'solid',
@@ -650,27 +668,41 @@ export function lineCells(m: MapDef, x: number, y: number, dx: number, dy: numbe
 
 // ------------------------------------------------------------ vila: NPCs e pontos de interesse
 export type NpcId = 'mercador' | 'batedora' | 'lia' | 'ivo'
+// função do NPC: loja (Banca), caçadas (quadro), lia (conversa e contratação), oficina (receitas) ou conversa (fala própria)
+export type NpcRole = 'mercador' | 'batedora' | 'lia' | 'ivo' | 'conversa'
 // stand: casa onde o herói para para falar (de frente, sem esconder o NPC); tap: casas extras que contam como tocar nele
-export interface Npc { id: NpcId; name: string; sprite: string; x: number; y: number; facing: 1 | -1; stand: XY; tap?: XY[] }
+// patrol: casas por onde o NPC caminha devagar (só os que não têm função de loja, oficina ou capítulo)
+export interface Npc { id: NpcId | (string & {}); name: string; sprite: string; x: number; y: number; facing: 1 | -1; stand: XY; tap?: XY[]; role?: NpcRole; dialog?: string; patrol?: XY[] }
 export const NPCS: Npc[] = [
   // a Odete fica na frente do balcão (casa 8,2) e é desenhada à frente do toldo (ver o z da banca no mapa)
-  { id: 'mercador', name: 'Odete, a mercadora', sprite: 'merchant', x: 8, y: 2, facing: -1, stand: [7, 2], tap: [[8, 1], [9, 1], [9, 2]] },
-  { id: 'batedora', name: 'Vesna, a batedora', sprite: 'scout', x: 5, y: 1, facing: -1, stand: [4, 1] },
+  { id: 'mercador', name: 'Odete, a mercadora', sprite: 'merchant', x: 8, y: 2, facing: -1, stand: [7, 2], tap: [[8, 1], [9, 1], [9, 2]], role: 'mercador' },
+  { id: 'batedora', name: 'Vesna, a batedora', sprite: 'scout', x: 5, y: 1, facing: -1, stand: [4, 1], role: 'batedora' },
   // Lia espera na praça, ao lado de onde o herói chega
-  { id: 'lia', name: 'Lia', sprite: 'warrior', x: 3, y: 4, facing: 1, stand: [4, 4] },
+  { id: 'lia', name: 'Lia', sprite: 'warrior', x: 3, y: 4, facing: 1, stand: [4, 4], role: 'lia' },
   // Ivo, o sineiro, cuida da forja da oficina
-  { id: 'ivo', name: 'Ivo, o sineiro', sprite: 'smith', x: 2, y: 2, facing: -1, stand: [3, 2], tap: [[1, 2], [0, 3]] },
+  { id: 'ivo', name: 'Ivo, o sineiro', sprite: 'smith', x: 2, y: 2, facing: -1, stand: [3, 2], tap: [[1, 2], [0, 3]], role: 'ivo' },
 ]
 export const VILA_SPAWN: XY = [4, 4] // ao lado do sino da vila
 export const VILA_RETURN: XY = [6, 1] // logo depois do portão, a dois passos da banca
 export const GATE_CELLS: XY[] = [[6, 0], [7, 0]]
-export interface Spot { id: string; name: string; cells: XY[]; text: string }
+// ponto de interesse (área de interação, azul no editor): mostra um texto ou abre a banca, a oficina ou as caçadas
+export interface Spot { id: string; name: string; cells: XY[]; text: string; action?: 'texto' | 'loja' | 'oficina' | 'cacadas' }
+// portal (roxo no editor): leva ao quadro de caçadas ou a outro mapa de andar, numa entrada dele
+export interface Portal { id: string; name: string; cells: XY[]; to: 'cacadas' | 'mapa'; map?: string; entry?: string }
+// ponto de entrada/saída (onde o herói aparece ao chegar): 'spawn' (início) e 'retorno' (volta da caçada) na vila
+export interface Entry { id: string; name: string; x: number; y: number }
 export const SPOTS: Spot[] = [
-  { id: 'oficina', name: 'Oficina de sinos', cells: [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1]], text: 'A forja ainda está quente. Os sinos que protegem a vila saem daqui, fundidos com o bronze resgatado da cripta.' },
+  { id: 'oficina', action: 'oficina', name: 'Oficina de sinos', cells: [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1]], text: 'A forja ainda está quente. Os sinos que protegem a vila saem daqui, fundidos com o bronze resgatado da cripta.' },
   { id: 'sino', name: 'Sino da vila', cells: [[4, 3]], text: 'O sino da praça só toca quando alguém volta da caça. Hoje ele está em silêncio.' },
   { id: 'poco', name: 'Poço', cells: [[2, 6]], text: 'A água é fria e limpa. Alguém deixou um balde pela metade.' },
-  { id: 'banca', name: 'Banca da Odete', cells: [[8, 1], [9, 1], [9, 2]], text: '' },
+  { id: 'banca', action: 'loja', name: 'Banca da Odete', cells: [[8, 1], [9, 1], [9, 2]], text: '' },
 ]
+MAPS.vila.name = 'Vila do Sino'
+MAPS.vila.kind = 'explore'
+MAPS.vila.npcs = NPCS
+MAPS.vila.spots = SPOTS
+MAPS.vila.portals = [{ id: 'portao', name: 'Portão da vila', cells: GATE_CELLS, to: 'cacadas' }]
+MAPS.vila.entries = [{ id: 'spawn', name: 'Ao lado do sino', x: VILA_SPAWN[0], y: VILA_SPAWN[1] }, { id: 'retorno', name: 'Depois do portão', x: VILA_RETURN[0], y: VILA_RETURN[1] }]
 
 // ------------------------------------------------------------ Fundição: pisos que descarregam e alavancas
 // Os pisos 'f' acendem uma rodada antes da descarga, alternando o fundo (onde fica o chefe) e a faixa do meio.

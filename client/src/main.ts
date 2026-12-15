@@ -17,7 +17,9 @@ import {
 } from '../../shared/rules.ts'
 import { N } from '../../shared/layout.ts'
 import { ZONES, ROLES } from '../../shared/catalog.ts'
-import { MAPS, NPCS, SPOTS, GATE_CELLS, VILA_SPAWN, VILA_RETURN, standable, type Npc } from '../../shared/maps.ts'
+import { MAPS, NPCS, VILA_SPAWN, standable, type Npc, type Portal, type MapId } from '../../shared/maps.ts'
+import { applyDoc, dropDoc, compile, type MapDoc } from '../../shared/mapdoc.ts'
+import type { CustomAsset } from './game/scene.ts'
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const ASSET = import.meta.env.BASE_URL + 'assets/'
@@ -47,7 +49,6 @@ const store = {
   get(k: string) { try { return localStorage.getItem(k) } catch { return null } },
   set(k: string, v: string) { try { localStorage.setItem(k, v) } catch { /* sem armazenamento */ } },
 }
-const VILA = MAPS.vila
 
 type Panel = null | 'sheet' | 'chat' | 'result' | 'patrol' | 'name' | 'shop' | 'hunts' | 'talk' | 'company' | 'craft'
 interface Sel { spell: SpellId | null; item: string | null; target: XY | null; showRange: boolean; move: { x: number; y: number; path: XY[] } | null; markMode: boolean }
@@ -90,7 +91,10 @@ const st = {
   reselect: false,
   patrolShown: null as PatrolSummary | null,
 }
-const vil = { pos: VILA_SPAWN as XY, hero: null as Actor | null, token: 0, walking: false, queued: null as XY | null }
+// map: mapa de andar atual (a vila ou um mapa criado no editor); npcPos: onde cada NPC está (os de patrulha andam)
+const vil = { pos: [VILA_SPAWN[0], VILA_SPAWN[1]] as XY, hero: null as Actor | null, token: 0, walking: false, queued: null as XY | null, map: 'vila' as MapId, npcPos: new Map<string, XY>(), patrolIdx: new Map<string, number>() }
+// editor de mundo: administrador, assets importados e teste de mapa (sem recompensas)
+const world = { admin: false, assets: [] as CustomAsset[], testing: null as null | { kind: 'arena' | 'explore'; map: string }, editorOpen: false }
 
 const scene = new Scene()
 let net: Transport
@@ -130,6 +134,11 @@ function onMessage(m: ServerMsg) {
     st.heroes = m.heroes
     st.coop = m.coop
     st.turnLimit = m.turnLimit ?? 0
+    // editor de mundo: mapas publicados pelo editor, assets importados e se esta conta administra (servidor antigo não manda nada disso)
+    world.admin = !!m.admin
+    world.testing = null
+    void applyWorld(m.maps ?? [], m.assets ?? [])
+    renderAdmin()
     // reconexão: volta direto para o herói que estava em jogo
     if (st.heroId && st.heroes.some((h) => h.id === st.heroId)) { st.reselect = true; send({ t: 'select', hero: st.heroId }) }
     else showSelect()
@@ -173,12 +182,26 @@ function onMessage(m: ServerMsg) {
     setParty('lia')
     toast(`Lia contratada. Ela vai junto nas caçadas que você escolher.`)
     if (st.panel === 'company') openCompany()
-    else if (st.panel === 'talk') interact({ kind: 'npc', npc: NPCS.find((n) => n.id === 'lia')! })
+    else if (st.panel === 'talk') interact({ kind: 'npc', npc: npcById('lia')! })
   } else if (m.t === 'crafted') {
     st.crafted = m.item
     st.kept.delete(m.item)
     toast(`${ITEMS[m.item].name} pronta na oficina`)
     openWorkshop()
+  } else if (m.t === 'maps') {
+    void applyWorld(m.docs ?? [], m.assets ?? [])
+  } else if (m.t === 'assets') {
+    void applyWorld([], m.assets ?? [])
+  } else if (m.t === 'mapDropped') {
+    dropDoc(m.id)
+    if (st.mode === 'village' && vil.map === m.id && !world.editorOpen) travel('vila', 'spawn')
+  } else if (m.t === 'testMap' || m.t === 'mapKey') {
+    // mapa com chave própria: rascunho em teste de arena, ou o mapa antigo de uma luta que estava em andamento quando ele foi republicado
+    const def = compile(m.doc as MapDoc)
+    def.id = m.key
+    MAPS[m.key] = def
+  } else if (m.t === 'testing') {
+    renderTestBar()
   } else if (m.t === 'error') {
     toast(m.msg, true)
   } else if (m.t === 'notice') {
@@ -311,7 +334,6 @@ const CLASS_TIP: Record<Classe, { cast: string; move: string; tip: string }> = {
   },
 }
 const TUTORIAL_GOAL: Record<Step, string> = { portao: 'vá até o portão de caçadas', caca: 'vença a primeira caça na Cripta do Sino', odete: 'visite a Banca da Odete' }
-const ODETE_CELLS: XY[] = [[7, 2], [8, 3]] // casas livres em frente à banca
 const tut = { battleTipDone: false, battleId: '', shopIntro: false }
 const npcActors = new Map<string, Actor>()
 const tutStep = (): Tutorial => st.char?.tutorial ?? null
@@ -381,19 +403,41 @@ function renderTutorial() {
 function villageBeacon() {
   const step = tutStep()
   const cp = !step ? st.char?.chapter?.step : null
-  if (step === 'portao' || step === 'caca') scene.setBeacon(GATE_CELLS, [6.5, 0])
-  else if (step === 'odete') scene.setBeacon(ODETE_CELLS, [8, 2]) // seta dourada sobre a Odete
-  else if (cp === 'sino') scene.setBeacon([[4, 4]], [3, 4]) // a Lia, ao lado do sino
-  else if (cp === 'oficina') scene.setBeacon([[3, 2]], [2, 2]) // o Ivo, na forja
+  const odete = npcById('mercador'), lia = npcById('lia'), ivo = npcById('ivo'), gate = gateCells()
+  if (vil.map !== 'vila') scene.setBeacon([])
+  else if ((step === 'portao' || step === 'caca') && gate.length) scene.setBeacon(gate, [gate.reduce((a, c) => a + c[0], 0) / gate.length, gate.reduce((a, c) => a + c[1], 0) / gate.length])
+  else if (step === 'odete' && odete) scene.setBeacon([odete.stand, [odete.x, odete.y + 1]], [odete.x, odete.y]) // seta dourada sobre a Odete
+  else if (cp === 'sino' && lia) scene.setBeacon([lia.stand], [lia.x, lia.y]) // a Lia, ao lado do sino
+  else if (cp === 'oficina' && ivo) scene.setBeacon([ivo.stand], [ivo.x, ivo.y]) // o Ivo, na forja
   else scene.setBeacon([])
   // durante o tutorial só o destino da vez fica marcado; depois, os NPCs de serviço voltam a ter a seta
   for (const [id, a] of npcActors) if (a.marker) a.marker.visible = !step && !(cp === 'sino' && id === 'lia') && !(cp === 'oficina' && id === 'ivo')
 }
 
-// ------------------------------------------------------------------ vila
+// ------------------------------------------------------------------ vila (e os mapas de andar criados no editor de mundo)
+const vmap = () => MAPS[vil.map] ?? MAPS.vila
+const npcsHere = (): Npc[] => vmap().npcs ?? []
+const spotsHere = () => vmap().spots ?? []
+const portalsHere = (): Portal[] => vmap().portals ?? []
+const npcById = (id: string) => (MAPS.vila.npcs ?? NPCS).find((n) => n.id === id)
+const roleOf = (n: Npc) => n.role ?? (['mercador', 'batedora', 'lia', 'ivo'].includes(n.id) ? n.id : 'conversa')
+const gateCells = (): XY[] => portalsHere().find((p) => p.to === 'cacadas')?.cells ?? []
+const npcXY = (n: Npc): XY => vil.npcPos.get(n.id) ?? [n.x, n.y]
+const patrols = (n: Npc) => !!n.patrol?.length && roleOf(n) === 'conversa'
 function enterVillage(at: 'spawn' | 'gate', patrol: PatrolSummary | null) {
+  // fim de um teste de arena no editor: volta ao editor, não à vila
+  if (world.testing?.kind === 'arena') { const back = world.testing.map; st.mode = 'village'; st.room = null; document.body.className = 'mode-village'; world.testing = null; return void openEditor(back) }
   const keepPos = st.reselect && st.mode === 'village'
   st.reselect = false
+  if (!keepPos && !world.testing) vil.map = 'vila'
+  showExplore(keepPos ? null : at === 'gate' ? 'retorno' : 'spawn', at === 'spawn' && !!st.char?.tutorial)
+  if (patrol) { st.patrolShown = patrol; openPatrolSummary(patrol) }
+  // capítulo: o sino da praça toca sozinho depois da primeira caça
+  if (vil.map === 'vila' && st.char?.chapter?.step === 'sino' && !st.char.tutorial) { setTimeout(() => scene.ringVillageBell(0.3), 400); setTimeout(() => toast('O sino da praça tocou sozinho…'), 600) }
+  if (vil.map === 'vila' && st.char?.chapter?.step === 'fim') scene.ringVillageBell(0.08)
+}
+// monta o mapa de andar atual: NPCs, herói na entrada pedida (ou onde estava)
+function showExplore(entry: string | null, faceLeft = false) {
   st.mode = 'village'
   st.room = null
   document.body.className = 'mode-village'
@@ -402,35 +446,48 @@ function enterVillage(at: 'spawn' | 'gate', patrol: PatrolSummary | null) {
   scene.setHighlights({})
   hideTip()
   scene.setBellFixed(st.char?.chapter?.step === 'fim')
-  scene.setMap('vila')
+  scene.setMap(vil.map, true)
   scene.clearUnits()
   npcActors.clear()
-  for (const n of NPCS) npcActors.set(n.id, scene.actor(n.sprite, n.x, n.y, { marker: true, facing: n.facing }))
-  if (!keepPos) vil.pos = at === 'gate' ? VILA_RETURN : VILA_SPAWN
-  vil.hero = scene.actor(heroSprite(st.char), vil.pos[0], vil.pos[1], { base: true, facing: at === 'spawn' && st.char?.tutorial ? -1 : 1 })
+  vil.npcPos.clear()
+  vil.patrolIdx.clear()
+  for (const n of npcsHere()) {
+    npcActors.set(n.id, scene.actor(n.sprite, n.x, n.y, { marker: roleOf(n) !== 'conversa', facing: n.facing }))
+    vil.npcPos.set(n.id, [n.x, n.y])
+  }
+  if (entry) {
+    const m = vmap()
+    const e = m.entries?.find((x) => x.id === entry) ?? m.entries?.[0]
+    if (e) vil.pos = [e.x, e.y]
+  }
+  vil.hero = scene.actor(heroSprite(st.char), vil.pos[0], vil.pos[1], { base: true, facing: faceLeft ? -1 : 1 })
   vil.walking = false
   vil.token++
-  $('title').textContent = 'Vila do Sino'
+  $('title').textContent = vmap().name ?? 'Vila do Sino'
   $('title').classList.remove('long')
   const gc = document.getElementById('goal')
   if (gc) gc.hidden = true
   const badge = $('turn')
-  badge.textContent = 'VILA'
+  badge.textContent = world.testing ? 'TESTE' : vil.map === 'vila' ? 'VILA' : 'MAPA'
   badge.className = 'badge village'
   $('pill').hidden = true
   $('retreat').hidden = true
   renderCard()
   villageHint()
   renderTutorial()
-  if (patrol) { st.patrolShown = patrol; openPatrolSummary(patrol) }
-  // capítulo: o sino da praça toca sozinho depois da primeira caça
-  if (st.char?.chapter?.step === 'sino' && !st.char.tutorial) { setTimeout(() => scene.ringVillageBell(0.3), 400); setTimeout(() => toast('O sino da praça tocou sozinho…'), 600) }
-  if (st.char?.chapter?.step === 'fim') scene.ringVillageBell(0.08)
+  renderTestBar()
 }
-const npcAt = (x: number, y: number) => NPCS.find((n) => n.x === x && n.y === y)
-const npcTap = (x: number, y: number) => npcAt(x, y) ?? NPCS.find((n) => n.tap?.some(([tx, ty]) => tx === x && ty === y))
-const walkable = (x: number, y: number) => standable(VILA, x, y) && !npcAt(x, y)
-function villagePath(from: XY, goals: XY[]): XY[] | null {
+// portal para outro mapa de andar
+function travel(map: string, entry?: string) {
+  if (!MAPS[map]) { toast('Esse caminho ainda não leva a lugar nenhum', true); return }
+  vil.map = map
+  showExplore(entry ?? MAPS[map].entries?.[0]?.id ?? null)
+  toast(MAPS[map].name ?? map)
+}
+const npcAt = (x: number, y: number) => npcsHere().find((n) => { const [nx, ny] = npcXY(n); return nx === x && ny === y })
+const npcTap = (x: number, y: number) => npcAt(x, y) ?? npcsHere().find((n) => !patrols(n) && n.tap?.some(([tx, ty]) => tx === x && ty === y))
+const walkable = (x: number, y: number) => standable(vmap(), x, y) && !npcAt(x, y)
+function villagePath(from: XY, goals: XY[], ok: (x: number, y: number) => boolean = walkable): XY[] | null {
   const want = new Set(goals.map(([x, y]) => key(x, y)))
   if (want.has(key(from[0], from[1]))) return []
   const prev = new Map<string, string | null>([[key(from[0], from[1]), null]])
@@ -439,7 +496,7 @@ function villagePath(from: XY, goals: XY[]): XY[] | null {
     const [x, y] = q.shift()!
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const nx = x + dx, ny = y + dy, k = key(nx, ny)
-      if (prev.has(k) || !walkable(nx, ny)) continue
+      if (prev.has(k) || !ok(nx, ny)) continue
       prev.set(k, key(x, y))
       if (want.has(k)) {
         const out: XY[] = []
@@ -452,12 +509,31 @@ function villagePath(from: XY, goals: XY[]): XY[] | null {
   }
   return null
 }
-type Target = { kind: 'npc'; npc: Npc } | { kind: 'gate' } | { kind: 'spot'; id: string } | null
+// NPCs de conversa com pontos de patrulha andam devagar entre eles (param quando o herói está ao lado)
+setInterval(() => {
+  if (st.mode !== 'village' || world.editorOpen || (st.panel && !sideOpen())) return
+  for (const n of npcsHere()) {
+    if (!patrols(n)) continue
+    const a = npcActors.get(n.id)
+    if (!a || a.walking) continue
+    const [x, y] = npcXY(n)
+    if (Math.abs(x - vil.pos[0]) + Math.abs(y - vil.pos[1]) <= 1) continue
+    const pts = n.patrol!
+    let i = vil.patrolIdx.get(n.id) ?? 0
+    if (pts[i][0] === x && pts[i][1] === y) { i = (i + 1) % pts.length; vil.patrolIdx.set(n.id, i) }
+    const path = villagePath([x, y], [pts[i]], (cx, cy) => standable(vmap(), cx, cy) && !npcAt(cx, cy) && !(cx === vil.pos[0] && cy === vil.pos[1]))
+    if (!path?.length) continue
+    vil.npcPos.set(n.id, path[0])
+    void scene.walkActor(a, [path[0]], 420)
+  }
+}, 1400)
+type Target = { kind: 'npc'; npc: Npc } | { kind: 'gate'; portal: Portal } | { kind: 'spot'; id: string } | null
 function targetAt(x: number, y: number): Target {
   const n = npcTap(x, y)
   if (n) return { kind: 'npc', npc: n }
-  if (GATE_CELLS.some(([gx, gy]) => gx === x && gy === y)) return { kind: 'gate' }
-  const s = SPOTS.find((sp) => sp.cells.some(([sx, sy]) => sx === x && sy === y))
+  const p = portalsHere().find((pp) => pp.cells.some(([gx, gy]) => gx === x && gy === y))
+  if (p) return { kind: 'gate', portal: p }
+  const s = spotsHere().find((sp) => sp.cells.some(([sx, sy]) => sx === x && sy === y))
   if (s) return { kind: 'spot', id: s.id }
   return null
 }
@@ -466,21 +542,21 @@ function villageTap(c: XY) {
   const [x, y] = c
   const t = targetAt(x, y)
   let goals: XY[]
-  if (t?.kind === 'npc') { const n = t.npc; goals = [n.stand, ...(n.facing < 0 ? [[n.x - 1, n.y], [n.x, n.y + 1], [n.x + 1, n.y], [n.x, n.y - 1]] : [[n.x + 1, n.y], [n.x, n.y + 1], [n.x - 1, n.y], [n.x, n.y - 1]]) as XY[]] }
+  if (t?.kind === 'npc') { const n = t.npc, [nx, ny] = npcXY(n); goals = [...(patrols(n) ? [] : [n.stand]), ...(n.facing < 0 ? [[nx - 1, ny], [nx, ny + 1], [nx + 1, ny], [nx, ny - 1]] : [[nx + 1, ny], [nx, ny + 1], [nx - 1, ny], [nx, ny - 1]]) as XY[]] }
   else if (t?.kind === 'spot' && !walkable(x, y)) {
-    const cells = SPOTS.find((s) => s.id === t.id)!.cells
+    const cells = spotsHere().find((s) => s.id === t.id)!.cells
     goals = cells.flatMap(([cx, cy]) => [[cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]] as XY[])
   } else goals = [[x, y]]
   goals = goals.filter(([gx, gy]) => walkable(gx, gy))
   let path = villagePath(vil.pos, goals)
   // com NPC, prefere parar de frente para ele (à esquerda na tela), sem esconder ninguém atrás do herói
-  if (t?.kind === 'npc' && path) {
+  if (t?.kind === 'npc' && path && !patrols(t.npc)) {
     const front = villagePath(vil.pos, goals.slice(0, 1))
     if (front && front.length <= path.length + 2) path = front
   }
   if (!path) { hint('Não dá para chegar ali'); return }
-  if (!t) { const tc = scene.g.top(x, y); void tc; scene.setHighlights({ move: [x, y] }) }
-  void walk(path, t, t?.kind === 'npc' ? [t.npc.x, t.npc.y] : [x, y])
+  if (!t) scene.setHighlights({ move: [x, y] })
+  void walk(path, t, t?.kind === 'npc' ? npcXY(t.npc) : [x, y])
 }
 async function walk(path: XY[], t: Target, look: XY) {
   const my = ++vil.token
@@ -498,7 +574,7 @@ async function walk(path: XY[], t: Target, look: XY) {
   if (lc.x !== a.c.x) a.face(lc.x > a.c.x ? 1 : -1)
   villageHint()
   if (t) interact(t)
-  else if (GATE_CELLS.some(([gx, gy]) => gx === vil.pos[0] && gy === vil.pos[1])) interact({ kind: 'gate' })
+  else { const p = portalsHere().find((pp) => pp.cells.some(([gx, gy]) => gx === vil.pos[0] && gy === vil.pos[1])); if (p) interact({ kind: 'gate', portal: p }) }
 }
 function openHuntsFromVillage(fromScout = false) {
   // tutorial: o portão abre direto na Cripta do Sino, já destacada
@@ -507,24 +583,31 @@ function openHuntsFromVillage(fromScout = false) {
 }
 function advanceToHunt() { if (tutStep() === 'portao') { st.char!.tutorial = 'caca'; send({ t: 'tutorial', step: 'caca' }); renderTutorial() } }
 function interact(t: NonNullable<Target>) {
-  if (t.kind === 'gate') return openHuntsFromVillage()
-  if (t.kind === 'npc' && t.npc.id === 'lia') {
+  if (t.kind === 'gate') return t.portal.to === 'mapa' && t.portal.map ? travel(t.portal.map, t.portal.entry) : openHuntsFromVillage()
+  if (t.kind === 'npc' && roleOf(t.npc) === 'lia') {
     const step = tutStep()
     const cp = st.char?.chapter?.step
     let line = step ? liaLine(step) : 'Quando quiser companhia, é só me chamar no portão. Eu seguro a linha de frente e protejo quem estiver ferido do meu lado.'
     if (!step && cp === 'sino') {
       line = 'Você ouviu? O sino da praça tocou sozinho. Chega perto: essa marca no bronze é a mesma do sino da Cripta. Leva isso ao Ivo, na oficina.'
-      send({ t: 'chapter', step: 'lia' })
+      if (!world.testing) send({ t: 'chapter', step: 'lia' })
     } else if (!step && cp === 'oficina') line = 'O Ivo está na forja, ali na oficina. Ele vai saber de onde vem essa marca.'
-    return showModal(`<div class="sheet talk"><div class="npc-head"><span data-sprite="warrior"></span><div><h2>Lia</h2><p>“${esc(line)}”</p></div></div>${liaOffer()}${sheetFoot()}</div>`, 'talk'), stills()
+    return showModal(`<div class="sheet talk"><div class="npc-head"><span data-sprite="${esc(t.npc.sprite)}"></span><div><h2>${esc(t.npc.name)}</h2><p>“${esc(line)}”</p></div></div>${liaOffer()}${sheetFoot()}</div>`, 'talk'), stills()
   }
-  if (t.kind === 'npc' && t.npc.id === 'ivo') return openWorkshop(true)
-  if (t.kind === 'npc') return t.npc.id === 'mercador' ? openShop() : openHuntsFromVillage(true)
-  if (t.id === 'banca') return openShop()
-  if (t.id === 'oficina') return openWorkshop(true)
-  const s = SPOTS.find((x) => x.id === t.id)!
+  if (t.kind === 'npc') {
+    const role = roleOf(t.npc)
+    if (role === 'ivo') return openWorkshop(true)
+    if (role === 'mercador') return openShop()
+    if (role === 'batedora') return openHuntsFromVillage(true)
+    // NPC de conversa (criado no editor de mundo): a fala dele
+    return showModal(`<div class="sheet talk"><div class="npc-head"><span data-sprite="${esc(t.npc.sprite)}"></span><div><h2>${esc(t.npc.name)}</h2><p>“${esc(t.npc.dialog || '…')}”</p></div></div>${sheetFoot()}</div>`, 'talk'), stills()
+  }
+  const s = spotsHere().find((x) => x.id === t.id)!
+  if (s.action === 'loja' || (!s.action && s.id === 'banca')) return openShop()
+  if (s.action === 'oficina' || (!s.action && s.id === 'oficina')) return openWorkshop(true)
+  if (s.action === 'cacadas') return openHuntsFromVillage()
   const cp = st.char?.chapter?.step
-  const text = t.id !== 'sino' ? s.text
+  const text = t.id !== 'sino' || vil.map !== 'vila' ? s.text
     : cp === 'fim' ? 'Refundido com o bronze do Sino Partido, com fita azul nova. Agora só toca quando alguém volta da caça.'
     : cp && !st.char?.tutorial ? 'O sino tocou sozinho. No bronze há uma marca riscada que não estava aqui antes: um sino rachado ao meio.' : s.text
   showModal(`<div class="sheet talk"><h2>${esc(s.name)}</h2><p>${esc(text)}</p>${sheetFoot()}</div>`, 'talk')
@@ -536,11 +619,92 @@ function nearbyTarget(): Target {
 }
 function villageHint() {
   const t = nearbyTarget()
-  const line = t?.kind === 'npc' ? `${t.npc.name} · toque para ${t.npc.id === 'mercador' ? 'negociar' : t.npc.id === 'lia' ? 'conversar ou contratar' : t.npc.id === 'ivo' ? 'abrir a oficina' : 'ver as caçadas'}`
-    : t?.kind === 'gate' ? 'Portão da vila · toque para escolher uma caçada'
-    : t?.kind === 'spot' ? SPOTS.find((s) => s.id === t.id)!.name
+  const verb = (n: Npc) => { const r = roleOf(n); return r === 'mercador' ? 'negociar' : r === 'lia' ? 'conversar ou contratar' : r === 'ivo' ? 'abrir a oficina' : r === 'batedora' ? 'ver as caçadas' : 'conversar' }
+  const line = t?.kind === 'npc' ? `${t.npc.name} · toque para ${verb(t.npc)}`
+    : t?.kind === 'gate' ? (t.portal.to === 'mapa' ? `${t.portal.name} · toque para atravessar` : `${t.portal.name || 'Portão da vila'} · toque para escolher uma caçada`)
+    : t?.kind === 'spot' ? spotsHere().find((s) => s.id === t.id)!.name
     : 'Toque no chão para andar · teclado: WASD ou setas'
-  setChatLine({ who: 'Vila', text: line, kind: 'system' })
+  setChatLine({ who: vmap().name ?? 'Vila', text: line, kind: 'system' })
+}
+// ------------------------------------------------------------------ editor de mundo (só administradores; o servidor confere cada operação)
+let editorMod: Promise<typeof import('./editor/editor.ts')> | null = null
+let editor: import('./editor/editor.ts').WorldEditor | null = null
+async function applyWorld(docs: MapDoc[], assets: CustomAsset[]) {
+  world.assets = assets
+  await scene.addAssets(assets)
+  let touched = false
+  for (const d of docs) { try { applyDoc(d); if (d.id === vil.map) touched = true } catch { /* documento inválido: fica o mapa anterior */ } }
+  if (touched && st.mode === 'village' && !world.editorOpen && !world.testing) showExplore(null)
+}
+function renderAdmin() {
+  const b = document.getElementById('veditor')
+  if (b) b.hidden = !world.admin
+}
+function openEditor(back?: string) {
+  if (!world.admin) return
+  if (st.mode === 'battle' && !world.testing) return toast('Termine a batalha antes de abrir o Editor de Mundo', true)
+  if (st.mode !== 'village' && st.mode !== 'battle') return toast('Entre no mundo com um herói para abrir o Editor de Mundo', true)
+  if (st.panel) closePanel(false)
+  hideTip()
+  world.editorOpen = true
+  vil.token++ // para a caminhada em andamento (a vila fica pausada)
+  const from = back ?? world.testing?.map
+  if (world.testing?.kind === 'explore') send({ t: 'editor', op: 'testing', on: false })
+  world.testing = null
+  renderTestBar()
+  editorMod ??= import('./editor/editor.ts')
+  void editorMod.then((mod) => {
+    editor ??= new mod.WorldEditor({
+      scene,
+      token: () => store.get(TOKEN_KEY),
+      toast,
+      assets: () => world.assets,
+      setAssets: async (list) => { await applyWorld([], list) },
+      close: closeEditor,
+      testExplore,
+      testArena,
+    })
+    void editor.show(from ?? (vil.map.startsWith('~') ? undefined : vil.map))
+  }).catch(() => { world.editorOpen = false; toast('Não foi possível carregar o editor', true) })
+}
+function closeEditor() {
+  world.editorOpen = false
+  delete MAPS['~editor']
+  if (st.mode === 'battle') return
+  if (!MAPS[vil.map] || vil.map.startsWith('~')) vil.map = 'vila'
+  showExplore(standable(vmap(), vil.pos[0], vil.pos[1]) ? null : 'spawn')
+}
+// teste de mapa de andar: anda pelo rascunho aqui mesmo; o servidor bloqueia loja, oficina e progresso e as caçadas viram teste
+function testExplore(doc: MapDoc) {
+  world.editorOpen = false
+  world.testing = { kind: 'explore', map: doc.id }
+  const def = compile(doc)
+  def.id = '~ed-test'
+  MAPS['~ed-test'] = def
+  vil.map = '~ed-test'
+  send({ t: 'editor', op: 'testing', on: true })
+  showExplore(doc.entries[0]?.id ?? null)
+  toast('Teste do mapa: nada do que acontecer aqui fica salvo')
+}
+function testArena(id: string, region: string, first: boolean) {
+  world.editorOpen = false
+  world.testing = { kind: 'arena', map: id }
+  send({ t: 'editor', op: 'test', map: id, region, first })
+}
+function renderTestBar() {
+  let bar = document.getElementById('testbar')
+  if (!world.testing) { if (bar) bar.hidden = true; return }
+  if (!bar) {
+    bar = document.createElement('div')
+    bar.id = 'testbar'
+    bar.innerHTML = '<b>TESTE DO EDITOR</b><span>sem XP, ouro ou itens · nada é salvo</span><button class="btn small" id="testback">Voltar ao editor</button>'
+    document.body.appendChild(bar)
+    bar.querySelector('#testback')!.addEventListener('click', () => {
+      if (world.testing?.kind === 'arena') { send({ t: 'editor', op: 'endTest' }); return } // a resposta 'village' reabre o editor
+      openEditor()
+    })
+  }
+  bar.hidden = false
 }
 function stepKey(dx: number, dy: number) {
   if (st.panel && !sideOpen()) return
@@ -551,6 +715,8 @@ function stepKey(dx: number, dy: number) {
   void walk([[nx, ny]], null, [nx, ny])
 }
 function onKey(e: KeyboardEvent) {
+  if (e.key === 'F8') { e.preventDefault(); if (world.admin && !world.editorOpen) openEditor(); return }
+  if (world.editorOpen) return
   const typing = (e.target as HTMLElement).tagName === 'INPUT'
   if (e.key === 'Escape' && st.panel) return closePanel()
   if (typing) return
@@ -569,6 +735,7 @@ function onKey(e: KeyboardEvent) {
 function enterBattle() {
   st.mode = 'battle'
   document.body.className = 'mode-battle'
+  renderTestBar()
   $('select').hidden = true
   if (st.panel === 'shop' || st.panel === 'hunts' || st.panel === 'talk' || st.panel === 'craft' || st.panel === 'company') closePanel(false)
   scene.clearUnits()
@@ -1134,14 +1301,17 @@ function bindUI() {
   $('vbag').onclick = () => openSheet('mochila')
   $('vhunt').onclick = () => {
     // vai até o portão e abre o quadro de caças
-    const path = villagePath(vil.pos, GATE_CELLS.filter(([x, y]) => walkable(x, y)))
+    const gate = portalsHere().find((p) => p.to === 'cacadas')
+    const path = gate ? villagePath(vil.pos, gate.cells.filter(([x, y]) => walkable(x, y))) : null
     advanceToHunt() // o atalho conta como chegar ao portão
-    if (path && path.length) void walk(path, { kind: 'gate' }, GATE_CELLS[0])
+    if (gate && path && path.length) void walk(path, { kind: 'gate', portal: gate }, gate.cells[0])
     else openHuntsFromVillage()
   }
-  $('vshop').onclick = () => villageTap([NPCS[0].x, NPCS[0].y])
+  // longe da vila (mapa de andar do editor), Banca e Oficina abrem direto
+  $('vshop').onclick = () => { const o = npcsHere().find((n) => roleOf(n) === 'mercador'); if (o) villageTap(npcXY(o)); else openShop() }
   $('vswitch').onclick = () => send({ t: 'switch' })
-  $('vcraft').onclick = () => villageTap([2, 2]) // anda até o Ivo, na forja
+  $('veditor').onclick = () => openEditor()
+  $('vcraft').onclick = () => { const i = npcsHere().find((n) => roleOf(n) === 'ivo'); if (i) villageTap(npcXY(i)); else openWorkshop(true) } // anda até o Ivo, na forja
   $('modal').addEventListener('click', (e) => {
     const t = e.target as HTMLElement
     if (t === $('modal') && st.panel !== 'name') return closePanel()
@@ -1197,8 +1367,8 @@ function bindUI() {
       case 'patrolAgain': { st.patrolShown = null; closePanel(false); const reg = (arg || regionOf()) as RegionId; send({ t: 'hunt', region: reg, party: partyPref() }); return send({ t: 'patrol', cmd: 'start' }) }
       case 'company': return openCompany()
       case 'party': setParty(arg as Party); toast(arg === 'lia' ? 'A Lia vai junto nesta saída' : 'Você vai solo nesta saída'); return openCompany()
-      case 'hireAsk': st.hireAsk = true; return st.panel === 'company' ? openCompany() : interact({ kind: 'npc', npc: NPCS.find((n) => n.id === 'lia')! })
-      case 'hireNo': st.hireAsk = false; return st.panel === 'company' ? openCompany() : interact({ kind: 'npc', npc: NPCS.find((n) => n.id === 'lia')! })
+      case 'hireAsk': st.hireAsk = true; return st.panel === 'company' ? openCompany() : interact({ kind: 'npc', npc: npcById('lia')! })
+      case 'hireNo': st.hireAsk = false; return st.panel === 'company' ? openCompany() : interact({ kind: 'npc', npc: npcById('lia')! })
       case 'hireYes': return send({ t: 'hire', who: 'lia' })
       case 'coopDesafio': closePanel(false); return send({ t: 'coop', cmd: 'create', variant: 'desafio' })
       case 'coopReady': return send({ t: 'coop', cmd: 'ready', ready: !st.room?.ready[st.me] })

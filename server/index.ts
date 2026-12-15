@@ -2,10 +2,11 @@
 // Desenvolvimento: `npm run dev` (Vite em modo middleware). Produção: `npm run build && npm start`.
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { readFile, stat } from 'node:fs/promises'
-import { join, extname, normalize } from 'node:path'
+import { join, extname, normalize, dirname, basename } from 'node:path'
 import { WebSocketServer, type WebSocket } from 'ws'
 import { Hub, type Conn, type ClientMsg } from '../shared/hub.ts'
 import { openStore } from './db.ts'
+import { createWorld, manifestPaths } from './world.ts'
 
 const ROOT = join(import.meta.dirname, '..')
 const PROD = process.argv.includes('--prod') || process.env.NODE_ENV === 'production'
@@ -13,9 +14,12 @@ const PORT = Number(process.env.PORT ?? 5180)
 const DB_FILE = process.env.MDS_DB ?? join(ROOT, 'data', 'mundo-das-sombras-visual.sqlite')
 
 const store = openStore(DB_FILE)
+// editor de mundo: mapas editáveis, assets importados e API administrativa (cada banco tem a própria pasta de arte)
+const world = createWorld(store.db, store, { root: ROOT, assetsDir: join(dirname(DB_FILE), 'editor-assets', basename(DB_FILE).replace(/\.sqlite$/, '')), manifest: manifestPaths(ROOT) })
 // grupo: quem não joga em MDS_TURN_LIMIT ms (padrão 90 s) passa a vez para a jogada automática
 const TURN_LIMIT = Number(process.env.MDS_TURN_LIMIT ?? 90_000)
-const hub = new Hub(store, { coop: true, turnLimit: TURN_LIMIT, log: (...a) => console.log('[hub]', ...a) })
+const hub = new Hub(store, { coop: true, turnLimit: TURN_LIMIT, log: (...a) => console.log('[hub]', ...a), world: world.hooks })
+world.attach(hub)
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png',
@@ -51,8 +55,11 @@ if (!PROD) {
 
 server.on('request', (req, res) => {
   if (req.url === '/healthz') { res.writeHead(200).end('ok'); return }
-  if (viteHandler) viteHandler(req, res)
-  else void serveStatic(req, res)
+  void world.handle(req, res).then((done) => {
+    if (done) return
+    if (viteHandler) viteHandler(req, res)
+    else void serveStatic(req, res)
+  })
 })
 
 const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 })

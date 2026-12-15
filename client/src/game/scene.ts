@@ -1,7 +1,8 @@
 // Tabuleiro isométrico em PixiJS: cenário de cada região e da vila, peças, destaques e animações.
 import { Application, Assets, Container, Sprite, Texture, Rectangle, Graphics, TextureStyle } from 'pixi.js'
 import { TW, TH, WALL_H, originOf, sceneW, sceneH, depthOf } from '../../../shared/layout.ts'
-import { MAPS, charAt, tileAt, type MapId, type MapDef } from '../../../shared/maps.ts'
+import { MAPS, type MapId, type MapDef } from '../../../shared/maps.ts'
+import { docOf, ANIMATED_TILES, FLAT_LAYERS, type MapObject, type MapLight, type MapEffect, type MapDoc } from '../../../shared/mapdoc.ts'
 import { SPELLS, type Element } from '../../../shared/data.ts'
 import type { Battle, Ev, Unit, XY } from '../../../shared/rules.ts'
 
@@ -21,7 +22,22 @@ type Pose = 'idle0' | 'idle1' | 'walk0' | 'walk1' | 'atk0' | 'atk1' | 'hurt' | '
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 // partícula de ambiente: folha caindo, vaga-lume, esporo ou fagulha do Coração
-interface Mote { s: Container; kind: 'leaf' | 'fly' | 'spore' | 'fog' | 'soul' | 'glint' | 'dust' | 'snow' | 'sand'; vx: number; vy: number; life: number; age: number; ph: number }
+// cfg: efeito ambiental configurado no editor de mundo (cor, velocidade e opacidade próprias)
+interface MoteCfg { color?: number; speed: number; opacity: number }
+interface Mote { s: Container; kind: 'leaf' | 'fly' | 'spore' | 'fog' | 'soul' | 'glint' | 'dust' | 'snow' | 'sand' | 'rain' | 'ember'; vx: number; vy: number; life: number; age: number; ph: number; cfg?: MoteCfg }
+// efeito do editor → partícula da cena
+const EFFECT_MOTE: Record<MapEffect['type'], Mote['kind']> = {
+  neblina: 'fog', chuva: 'rain', neve: 'snow', vagalumes: 'fly', folhas: 'leaf', brasas: 'ember', magia: 'glint', areia: 'sand', poeira: 'dust', esporos: 'spore', almas: 'soul',
+}
+// asset importado no editor (PNG transparente servido pelo servidor)
+export interface CustomAsset { name: string; label: string; file: string; fw: number; fh: number; frames: number; ax: number; ay: number; scale?: number; category: string }
+// editor de mundo: eventos de ponteiro já em coordenadas da cena
+export interface EditorInput {
+  down(p: { x: number; y: number }, e: { button: number; shift: boolean; ctrl: boolean; alt: boolean }): void
+  move(p: { x: number; y: number }, e: { buttons: number; shift: boolean }): void
+  up(p: { x: number; y: number }, e: { button: number; shift: boolean }): void
+  wheel(e: WheelEvent): void
+}
 const easeOut = (t: number) => 1 - (1 - t) * (1 - t)
 // cor de cada elemento (efeitos ficam separados do sprite: trocar a arte não muda a regra)
 export const ELEMENT_COLOR: Record<Element, number> = {
@@ -32,18 +48,35 @@ const CLASS_COLOR: Record<string, number> = { mago: 0xb27cff, paladino: 0xffd774
 const ALLY_SHEETS = new Set(['mage', 'mage_guest', 'mage_verde', 'warrior', 'merchant', 'scout', 'smith',
   ...['paladin', 'ranger', 'cleric'].flatMap((c) => [c, c + '_azul', c + '_verde'])])
 
-// geometria para um tabuleiro n x n
-const geo = (n: number) => {
+// geometria para um tabuleiro n x n. h: altura visual de cada casa (editor de mundo), em degraus de LIFT px
+export const LIFT = 6
+const geo = (n: number, h?: number[][]) => {
   const o = originOf(n)
-  const top = (gx: number, gy: number) => ({ x: o.x + ((gx - gy) * TW) / 2, y: o.y + ((gx + gy) * TH) / 2 })
+  const raised = !!h?.some((r) => r.some((v) => v > 0))
+  const lift = (gx: number, gy: number) => (raised ? (h![Math.round(gy)]?.[Math.round(gx)] ?? 0) * LIFT : 0)
+  const flat = (gx: number, gy: number) => ({ x: o.x + ((gx - gy) * TW) / 2, y: o.y + ((gx + gy) * TH) / 2 })
+  const top = (gx: number, gy: number) => { const t = flat(gx, gy); t.y -= lift(gx, gy); return t }
+  const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < n && y < n
   return {
-    n, o, top,
+    n, o, top, lift, raised, inside,
     center: (gx: number, gy: number) => { const t = top(gx, gy); return { x: t.x, y: t.y + TH / 2 } },
     toCell: (x: number, y: number) => {
+      if (raised) {
+        // casas altas cobrem as de trás: testa da frente para o fundo
+        for (let s = 2 * n - 2; s >= 0; s--)
+          for (let gx = Math.min(n - 1, s); gx >= 0 && s - gx < n; gx--) {
+            const gy = s - gx, t = top(gx, gy)
+            if (Math.abs(x - t.x) / (TW / 2) + Math.abs(y - (t.y + TH / 2)) / (TH / 2) <= 1) return { x: gx, y: gy }
+          }
+      }
       const dx = (x - o.x) / (TW / 2), dy = (y - o.y) / (TH / 2)
       return { x: Math.floor((dx + dy) / 2), y: Math.floor((dy - dx) / 2) }
     },
-    inside: (x: number, y: number) => x >= 0 && y >= 0 && x < n && y < n,
+    // posição livre (fração de casa) sob um ponto da cena, no chão
+    toPos: (x: number, y: number) => {
+      const dx = (x - o.x) / (TW / 2), dy = (y - o.y - TH / 2) / (TH / 2)
+      return { x: (dx + dy) / 2, y: (dy - dx) / 2 }
+    },
   }
 }
 type Geo = ReturnType<typeof geo>
@@ -263,6 +296,14 @@ export class Scene {
   fx = new Container()
   ambient = new Container() // partículas da região (folhas, vaga-lumes, esporos), acima das peças
   front = new Container() // primeiro plano: folhagem e luz da região, na frente de tudo
+  // editor de mundo: grade/colisão sob as peças e marcadores por cima de tudo; câmera própria (zoom e arraste)
+  edUnder = new Container()
+  edOver = new Container()
+  editor: EditorInput | null = null
+  view = { zoom: 1, x: 0, y: 0 }
+  hidden = new Set<string>() // camadas ocultas no editor
+  objViews = new Map<string, Container>() // objeto/luz do mapa → o que foi desenhado (seleção no editor)
+  custom = new Set<string>()
   motes: Mote[] = []
   mudTiles: Sprite[] = []
   lakeTiles: Sprite[] = []
@@ -307,7 +348,7 @@ export class Scene {
       this.images[name] = t.source.resource as HTMLImageElement
     }))
     this.app.stage.addChild(this.root)
-    this.root.addChild(this.floor, this.ground, this.danger, this.beacon, this.hl, this.marks, this.units, this.fx, this.ambient, this.front)
+    this.root.addChild(this.floor, this.edUnder, this.ground, this.danger, this.beacon, this.hl, this.marks, this.units, this.fx, this.ambient, this.front, this.edOver)
     this.lowFx = (() => { try { return localStorage.getItem('mds-lowfx') === '1' } catch { return false } })()
     this.units.sortableChildren = true
     this.setMap('cripta')
@@ -324,7 +365,7 @@ export class Scene {
       for (const v of this.views.values()) v.tick(now)
       for (const a of this.actors) a.tick(now)
       this.fadeOccluders()
-      for (const g of this.glows) g.alpha = 0.75 + Math.sin(now / 90 + g.x) * 0.12 + Math.sin(now / 37 + g.y) * 0.08
+      for (const g of this.glows) { const lf = (g as Graphics & { lf?: [number, number] }).lf ?? [1, 1]; g.alpha = lf[0] * (0.75 + lf[1] * (Math.sin(now / 90 + g.x) * 0.12 + Math.sin(now / 37 + g.y) * 0.08)) }
       this.beacon.alpha = 0.75 + Math.sin(now / 220) * 0.25
       if (this.beaconMarker) this.beaconMarker.y = this.beaconY + Math.round(Math.sin(now / 240) * 3)
       if (this.bell) this.bell.rotation = Math.sin(now / 900) * 0.025 + this.bellSwing * Math.sin(now / 160)
@@ -367,6 +408,8 @@ export class Scene {
 
   sprite(name: string, frame = 0) {
     const m = this.meta[name]
+    // asset ainda carregando (importado no editor) ou removido: nada aparece, mas a cena não quebra
+    if (!m || !this.tex[name]) return new Sprite(Texture.EMPTY)
     const s = new Sprite(this.tex[name][frame])
     s.anchor.set(m.ax / m.fw, m.ay / m.fh)
     if (m.scale) s.scale.set(m.scale)
@@ -437,8 +480,8 @@ export class Scene {
   }
 
   // ------------------------------------------------------------ cenário
-  setMap(id: MapId) {
-    if (this.mapId === id) return
+  setMap(id: MapId, force = false) {
+    if (this.mapId === id && !force) return
     this.mapId = id
     this.setBeacon([])
     for (const c of [this.floor, this.ground, this.danger, this.hl, this.marks, this.fx, this.ambient, this.front]) c.removeChildren().forEach((x) => x.destroy({ children: true }))
@@ -454,12 +497,43 @@ export class Scene {
     this.bell = null
     this.vbell = null
     this.levers.clear()
-    this.g = geo(MAPS[id].n)
-    const built = this.terrain(MAPS[id], this.g, true)
+    this.objViews.clear()
+    const m = MAPS[id]
+    const d = docOf(m)
+    this.g = geo(m.n, d.height)
+    const built = this.terrain(m, this.g, true, this.hidden)
     this.floor.addChild(built.floor)
     for (const p of built.props) { this.units.addChild(p); this.props.push(p) }
-    this.atmosphere(MAPS[id])
+    for (const f of built.front) this.front.addChild(f)
+    if (!this.hidden.has('efeitos')) {
+      if (d.atmosphere) this.atmosphere(m)
+      this.effects(m, d.effects)
+    }
     this.layout()
+  }
+  // efeitos ambientais configurados no editor (somam-se à atmosfera do tema)
+  effects(m: MapDef, list: MapEffect[]) {
+    const W = sceneW(m.n), H = sceneH(m.n)
+    for (const e of list) {
+      const count = this.lowFx ? Math.ceil(e.count / 4) : e.count
+      for (let i = 0; i < count; i++) this.spawnMote(EFFECT_MOTE[e.type], W, H, true, { color: e.color, speed: e.speed, opacity: e.opacity })
+    }
+  }
+  // assets importados no editor: carrega as imagens e passa a desenhar com elas
+  async addAssets(list: CustomAsset[]) {
+    const base = import.meta.env.BASE_URL + 'assets/'
+    const fresh = list.filter((a) => !this.custom.has(a.name + '|' + a.file + '|' + a.ax + '|' + a.ay + '|' + (a.scale ?? 1)))
+    await Promise.all(fresh.map(async (a) => {
+      try {
+        const t = (await Assets.load(base + a.file)) as Texture
+        t.source.scaleMode = 'nearest'
+        this.meta[a.name] = { file: a.file, fw: a.fw, fh: a.fh, frames: a.frames, ax: a.ax, ay: a.ay, ...(a.scale ? { scale: a.scale } : {}), category: a.category }
+        this.tex[a.name] = Array.from({ length: a.frames }, (_, i) => new Texture({ source: t.source, frame: new Rectangle(i * a.fw, 0, a.fw, a.fh) }))
+        this.images[a.name] = t.source.resource as HTMLImageElement
+        this.custom.add(a.name + '|' + a.file + '|' + a.ax + '|' + a.ay + '|' + (a.scale ?? 1))
+      } catch { /* arquivo indisponível: o objeto fica invisível */ }
+    }))
+    return fresh.length > 0
   }
   clearUnits() {
     for (const v of this.views.values()) v.c.destroy({ children: true })
@@ -468,144 +542,143 @@ export class Scene {
     this.actors = []
   }
 
-  // monta o chão, as paredes, a água, as luzes e os objetos de um mapa
-  terrain(m: MapDef, g: Geo, live: boolean): { floor: Container; props: Container[] } {
+  // monta o chão, as paredes, a água, as luzes e os objetos de um mapa, a partir do documento editável dele
+  // (os mapas do código são convertidos sem mudar nada na aparência; ver shared/mapdoc.ts)
+  terrain(m: MapDef, g: Geo, live: boolean, hidden: Set<string> = new Set()): { floor: Container; props: Container[]; front: Container[] } {
     const floor = new Container()
     const props: Container[] = []
-    const theme = m.theme
-    const wallKey = theme === 'cripta' ? 'walls' : theme === 'deserto' && (m.id === 'galeria' || m.id === 'camara') ? 'walls_tumba' : 'walls_' + theme
-    const walls = this.sprite(wallKey)
-    walls.anchor.set(0, 0)
-    walls.position.set(0, this.meta[wallKey].y ?? 0)
-    floor.addChild(walls)
-    const fl = (name: string, gx: number, gy: number, mod = 0) => {
+    const front: Container[] = []
+    const d = docOf(m)
+    const show = (layer: string) => !hidden.has(layer)
+    if (this.meta[d.walls]) {
+      const walls = this.sprite(d.walls)
+      walls.anchor.set(0, 0)
+      walls.position.set(0, this.meta[d.walls].y ?? 0)
+      floor.addChild(walls)
+    }
+    const tile = (spec: string, gx: number, gy: number) => {
+      const at = spec.indexOf('@')
+      const name = at < 0 ? spec : spec.slice(0, at)
+      const mm = this.meta[name]
+      if (!mm) return null
       const t = g.top(gx, gy)
-      const s = this.sprite(name, (gx * 7 + gy * 13 + gx * gy + mod) % this.meta[name].frames)
+      const s = this.sprite(name, at < 0 ? (gx * 7 + gy * 13 + gx * gy) % mm.frames : Number(spec.slice(at + 1)) % mm.frames)
       s.position.set(t.x, t.y)
       floor.addChild(s)
+      if (live && ANIMATED_TILES.has(name) && at < 0 && mm.frames >= 4) this.swampTiles.push([s, name])
       return s
     }
+    const [slabL, slabR] = d.slab
     for (let gy = 0; gy < m.n; gy++)
       for (let gx = 0; gx < m.n; gx++) {
-        const ch = charAt(m, gx, gy)
-        const tile = tileAt(m, gx, gy)
-        let water = false
-        if (theme === 'cripta') {
-          if (tile === 'water' || tile === 'bridge') { const w = fl('water', gx, gy); if (live) this.waterTiles.push(w); water = true }
-          else fl('floor', gx, gy)
-        } else if (theme === 'breu') {
-          if (tile === 'water' || tile === 'bridge') { const w = fl('mud_breu', gx, gy); if (live) this.mudTiles.push(w); water = true; if (tile === 'bridge') fl('plank_breu', gx, gy) }
-          else fl(ch === 't' ? 'path_breu' : 'floor_breu', gx, gy)
-        } else if (theme === 'cemiterio') {
-          // vala do ossário com tábuas; capela toda em lajotas; caminho de pedra no campo
-          if (tile === 'water' || tile === 'bridge') { fl('pit_cem', gx, gy); water = true; if (tile === 'bridge') fl('plank_breu', gx, gy) }
-          else fl(m.id === 'capela' || m.id === 'mausoleu' && gy <= 1 || ch === 't' ? 'stone_cem' : 'floor_cemiterio', gx, gy)
-        } else if (theme === 'cristal') {
-          // fenda (Fenda Prismática) ou lago animado (Lago do Geodo), com tábuas; trilho por cima do chão
-          if (tile === 'water' || tile === 'bridge') {
-            if (m.id === 'geodo') { const w = fl('lake_cri', gx, gy); if (live) this.lakeTiles.push(w) } else fl('chasm_cri', gx, gy)
-            water = true
-            if (tile === 'bridge') fl('plank_breu', gx, gy)
-          } else { fl('floor_cristal', gx, gy); if (ch === 'r' || ch === 'V') fl('rail', gx, gy) }
-        } else if (theme === 'pantano') {
-          // água parada animada (na Fossa, poças tóxicas), passarelas de tábua por cima
-          if (tile === 'water' || tile === 'bridge') {
-            const k = m.id === 'fossa' && tile === 'water' ? 'toxic_pan' : 'swamp_pan'
-            const w = fl(k, gx, gy); if (live) this.swampTiles.push([w, k])
-            water = true
-            if (tile === 'bridge') fl('plank_breu', gx, gy)
-          } else fl('floor_pantano', gx, gy)
-        } else if (theme === 'inverno') {
-          // precipício da geleira com borda de gelo; pontes de corda (tábuas) por cima
-          if (tile === 'water' || tile === 'bridge') { fl('chasm_inv', gx, gy); water = true; if (tile === 'bridge') fl('plank_breu', gx, gy) }
-          else fl('floor_inverno', gx, gy)
-        } else if (theme === 'deserto') {
-          // água do oásis ou areia movediça (Galeria) animadas, com lajes de pedra por cima; areia fora, lajes dentro das tumbas
-          const inside = m.id === 'galeria' || m.id === 'camara'
-          if (tile === 'water' || tile === 'bridge') {
-            const k = inside ? 'qsand_des' : 'oasis_des'
-            const w = fl(k, gx, gy); if (live) this.swampTiles.push([w, k])
-            water = true
-            if (tile === 'bridge') fl('slab_des', gx, gy)
-          } else fl(inside ? 'floor_tumba' : 'floor_deserto', gx, gy)
-        } else if (theme === 'vila') {
-          fl(ch === '.' || ch === 'o' && (gx + gy) % 3 === 0 ? 'floor_vila' : ch === 't' || ch === 'g' ? 'trail_vila' : 'grass_vila', gx, gy)
-        } else {
-          fl('floor_' + theme, gx, gy)
-          if (ch === 'r' || ch === 'C') fl('rail', gx, gy)
-          if (theme === 'fundicao' && ch === 'f') fl('forge_plate', gx, gy)
+        const tkey = d.terrain[gy]?.[gx] ?? ''
+        const lift = g.lift(gx, gy)
+        if (show('terreno')) {
+          // casa elevada: as duas faces de pedra descem até o chão
+          if (lift > 0) {
+            const t = g.top(gx, gy)
+            const side = new Graphics()
+            side.poly([t.x - TW / 2, t.y + TH / 2, t.x, t.y + TH, t.x, t.y + TH + lift, t.x - TW / 2, t.y + TH / 2 + lift]).fill({ color: 0x2e2434 })
+            side.poly([t.x, t.y + TH, t.x + TW / 2, t.y + TH / 2, t.x + TW / 2, t.y + TH / 2 + lift, t.x, t.y + TH + lift]).fill({ color: 0x1e1726 })
+            floor.addChild(side)
+          }
+          if (tkey) tile(tkey, gx, gy)
         }
-        const lastRow = gy === m.n - 1, lastCol = gx === m.n - 1
-        if (theme === 'cripta') {
-          if (lastRow) { const s = this.sprite('slab_l', (gx + gy) % 4); const t = g.top(gx, gy); s.position.set(t.x - 16, t.y + 10); floor.addChild(s) }
-          if (lastCol) { const s = this.sprite('slab_r', water ? 4 : (gx * 3 + gy) % 4); const t = g.top(gx, gy); s.position.set(t.x, t.y + 10); floor.addChild(s) }
-        } else {
-          if (lastRow) { const s = this.sprite('slab_l_' + theme, (gx + gy) % 4); const t = g.top(gx, gy); s.position.set(t.x - 16, t.y + 10); floor.addChild(s) }
-          if (lastCol) { const s = this.sprite('slab_r_' + theme, (gx * 3 + gy) % 4); const t = g.top(gx, gy); s.position.set(t.x, t.y + 10); floor.addChild(s) }
-        }
+        const pkey = d.floor[gy]?.[gx] ?? ''
+        if (pkey && show('piso')) tile(pkey, gx, gy)
+        if (!show('terreno')) continue
+        const water = ANIMATED_TILES.has(tkey.split('@')[0])
+        if (gy === m.n - 1 && this.meta[slabL]) { const s = this.sprite(slabL, (gx + gy) % 4); const t = g.top(gx, gy); s.position.set(t.x - 16, t.y + 10 + lift); floor.addChild(s) }
+        if (gx === m.n - 1 && this.meta[slabR]) { const s = this.sprite(slabR, water && this.meta[slabR].frames >= 5 ? 4 : (gx * 3 + gy) % 4); const t = g.top(gx, gy); s.position.set(t.x, t.y + 10 + lift); floor.addChild(s) }
       }
-    if (theme === 'cripta') {
-      const bt = g.top(4, 4)
-      const bridge = this.sprite('bridge')
-      bridge.position.set(bt.x, bt.y)
-      floor.addChild(bridge)
-      const bc = g.center(0, 0)
-      const frame = this.sprite('bell_frame')
-      frame.position.set(bc.x, bc.y + 4)
-      const bell = this.sprite('bell')
-      bell.position.set(bc.x, bc.y + 4 - 46 + 11)
-      floor.addChild(frame, bell)
-      if (live) this.bell = bell
+    // objetos planos (ponte, armação do sino) ficam no chão, na ordem do documento
+    for (const o of d.objects) {
+      if (!FLAT_LAYERS.includes(o.layer) || !show(o.layer)) continue
+      const s = this.objectSprite(o, g, live)
+      floor.addChild(s)
+      if (live) this.objViews.set(o.id, s)
     }
-    // luzes nas paredes
-    for (const l of m.lights) {
-      const along = l.at * 16
-      const x = l.wall === 'L' ? g.o.x - along : g.o.x + along
-      const y = g.o.y + along * 0.625 - 24
-      const color = l.kind === 'blue' ? 0x5fd6f0 : l.kind === 'lamp' ? 0xffc04a : 0xff9a3c
-      const glow = new Graphics()
-      for (const [r, a] of [[30, 0.05], [21, 0.06], [13, 0.08]]) glow.circle(0, 0, r).fill({ color, alpha: a })
-      glow.position.set(x, y - 14)
-      glow.blendMode = 'add'
-      if (live) this.glows.push(glow)
-      floor.addChild(glow)
-      if (l.kind === 'lamp') { const s = this.sprite('lantern'); s.position.set(x, y - 18); floor.addChild(s) }
-      else {
-        const sc = this.sprite('sconce')
-        sc.position.set(x, y)
-        floor.addChild(sc)
-        floor.addChild(live ? this.anim(l.kind === 'blue' ? 'flame_blue' : 'flame', x, y - 10, 9, Math.floor(Math.random() * 4)) : Object.assign(this.sprite(l.kind === 'blue' ? 'flame_blue' : 'flame', 1), { x, y: y - 10 }))
-      }
+    if (show('iluminacao')) for (const l of d.lights) this.light(l, g, live, floor, props)
+    // objetos com profundidade (ordenados junto com as peças) e o primeiro plano (na frente de tudo)
+    for (const o of d.objects) {
+      if (FLAT_LAYERS.includes(o.layer) || !show(o.layer)) continue
+      const s = this.objectSprite(o, g, live)
+      const zc = g.center(...(o.z ?? [o.x, o.y]))
+      s.zIndex = depthOf(zc.y, 'prop') + (o.depth ?? 0)
+      if (o.layer === 'frente') front.push(s)
+      else props.push(s)
+      if (live) this.objViews.set(o.id, s)
     }
-    for (const gl of m.glows ?? []) {
-      const c = g.center(gl.x, gl.y)
-      const glow = new Graphics()
-      for (const [r, a] of [[gl.r, 0.06], [gl.r * 0.7, 0.07], [gl.r * 0.4, 0.09]]) glow.circle(0, 0, r).fill({ color: gl.color, alpha: a })
-      glow.position.set(c.x, c.y + (gl.dy ?? 0))
+    return { floor, props, front }
+  }
+  private objectSprite(o: MapObject, g: Geo, live: boolean) {
+    const kind = o.kind === 'village_bell' && this.bellFixed ? 'village_bell_new' : o.kind
+    const s = this.sprite(kind, o.frame ?? 0)
+    if (live && o.kind === 'lever') this.levers.set(Math.round(o.x) + ',' + Math.round(o.y), s)
+    if (live && o.kind === 'village_bell') this.vbell = s
+    if (live && o.kind === 'bell' && FLAT_LAYERS.includes(o.layer)) this.bell = s
+    const anchorTop = (o.anchor ?? (o.kind === 'workshop' || o.kind === 'stall' ? 'top' : 'center')) === 'top'
+    const pos = anchorTop ? g.top(o.x, o.y) : g.center(o.x, o.y)
+    s.position.set(pos.x, pos.y + (o.dy ?? 0))
+    if (o.scale) s.scale.set(s.scale.x * o.scale, s.scale.y * o.scale)
+    if (o.flip) s.scale.x *= -1
+    if (o.rot) s.angle = o.rot
+    if (o.alpha !== undefined) s.alpha = o.alpha
+    s.label = 'obj:' + o.id
+    return s
+  }
+  // luz: na parede do fundo (como as tochas da Cripta), solta numa casa (tocha, lampião) ou só o brilho
+  private light(l: MapLight, g: Geo, live: boolean, floor: Container, props: Container[]) {
+    const k = l.radius / 30
+    const ring = (x: number, y: number, rings: [number, number][]) => {
+      const glow = new Graphics() as Graphics & { lf?: [number, number] }
+      for (const [r, a] of rings) glow.circle(0, 0, r).fill({ color: l.color, alpha: Math.min(1, a * l.intensity) })
+      glow.position.set(x, y)
       glow.blendMode = 'add'
+      glow.lf = [l.opacity, l.flicker]
+      glow.alpha = l.opacity
       if (live) this.glows.push(glow)
+      return glow
+    }
+    if (l.kind === 'glow') {
+      const c = g.center(l.x, l.y)
+      const glow = ring(c.x, c.y + (l.dy ?? 0), [[l.radius, 0.06], [l.radius * 0.7, 0.07], [l.radius * 0.4, 0.09]])
+      glow.label = 'obj:' + l.id
       props.push(Object.assign(glow, { zIndex: 999999 }))
+      if (live) this.objViews.set(l.id, glow)
+      return
     }
-    // objetos com profundidade (ordenados junto com as peças)
-    for (const p of m.props) {
-      const kind = p.kind === 'village_bell' && this.bellFixed ? 'village_bell_new' : p.kind
-      const s = this.sprite(kind, p.frame ?? 0)
-      if (live && p.kind === 'lever') this.levers.set(p.x + ',' + p.y, s)
-      if (live && p.kind === 'village_bell') this.vbell = s
-      const anchorTop = p.kind === 'workshop' || p.kind === 'stall'
-      const pos = anchorTop ? g.top(p.x, p.y) : g.center(p.x, p.y)
-      s.position.set(pos.x, pos.y)
-      const zc = g.center(...(p.z ?? [p.x, p.y]))
-      s.zIndex = depthOf(zc.y, 'prop')
-      props.push(s)
+    const flame = (x: number, y: number) => (live ? this.anim(l.kind === 'blue' ? 'flame_blue' : 'flame', x, y, 9, Math.floor(Math.random() * 4)) : Object.assign(this.sprite(l.kind === 'blue' ? 'flame_blue' : 'flame', 1), { x, y }))
+    if (l.wall) {
+      const along = (l.at ?? 0) * 16
+      const x = l.wall === 'L' ? g.o.x - along : g.o.x + along
+      const y = g.o.y + along * 0.625 - 24 + (l.dy ?? 0)
+      const box = new Container()
+      box.addChild(ring(x, y - 14, [[30 * k, 0.05], [21 * k, 0.06], [13 * k, 0.08]]))
+      if (l.kind === 'lamp') { const s = this.sprite('lantern'); s.position.set(x, y - 18); box.addChild(s) }
+      else { const sc = this.sprite('sconce'); sc.position.set(x, y); box.addChild(sc, flame(x, y - 10)) }
+      box.label = 'obj:' + l.id
+      floor.addChild(box)
+      if (live) this.objViews.set(l.id, box)
+      return
     }
-    return { floor, props }
+    // solta numa casa: o fogo fica no meio da casa, um pouco acima do chão
+    const c = g.center(l.x, l.y)
+    const y = c.y + (l.dy ?? 0)
+    const box = new Container()
+    box.addChild(ring(c.x, y - 16, [[30 * k, 0.05], [21 * k, 0.06], [13 * k, 0.08]]))
+    if (l.kind === 'lamp') { const s = this.sprite('lantern'); s.position.set(c.x, y - 4); box.addChild(s) }
+    else box.addChild(flame(c.x, y - 4))
+    box.zIndex = depthOf(c.y, 'prop')
+    box.label = 'obj:' + l.id
+    props.push(box)
+    if (live) this.objViews.set(l.id, box)
   }
 
   // imagem do cenário de uma região (com as criaturas nas posições de entrada) para o quadro de caças
   snapshot(id: MapId, units: { sprite: string; x: number; y: number; ally?: boolean }[] = []): HTMLCanvasElement {
     const m = MAPS[id]
-    const g = geo(m.n)
+    const g = geo(m.n, docOf(m).height)
     const box = new Container()
     const built = this.terrain(m, g, false)
     box.addChild(built.floor)
@@ -613,6 +686,7 @@ export class Scene {
     top.sortableChildren = true
     box.addChild(top)
     for (const p of built.props) top.addChild(p)
+    for (const f of built.front) box.addChild(f)
     for (const u of units) {
       const c = g.center(u.x, u.y)
       const b = this.sprite(u.ally ? 'base_blue' : 'base_red')
@@ -648,6 +722,14 @@ export class Scene {
     } else if (int >= 1 && int / dev >= 0.92) s = int
     else if (half >= 1 && half / dev >= 0.94) s = half
     s = Math.max(0.5, s)
+    if (this.editor) {
+      // editor: escala livre com zoom e arraste da câmera
+      const k = (dev / dpr) * 0.92 * this.view.zoom
+      this.scale = k
+      this.root.scale.set(k)
+      this.root.position.set(Math.round(w / 2 - (SW * k) / 2 + this.view.x), Math.round(h / 2 - (SH * k) / 2 + this.view.y))
+      return
+    }
     this.scale = s / dpr
     this.root.scale.set(this.scale)
     this.root.position.set(Math.round((w * dpr - SW * s) / 2) / dpr, Math.round((h * dpr - SH * s) / 2) / dpr)
@@ -678,7 +760,16 @@ export class Scene {
       const c = this.g.toCell(p.x, p.y)
       return this.g.inside(c.x, c.y) ? [c.x, c.y] : null
     }
+    // editor de mundo: o ponteiro vai inteiro para as ferramentas (sem toque longo, sem andar)
+    const ed = (e: { global: { x: number; y: number } }) => this.root.toLocal({ x: e.global.x, y: e.global.y })
+    st.on('pointerdown', (e) => { if (this.editor) this.editor.down(ed(e), { button: e.button, shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey, alt: e.altKey }) })
+    st.on('pointermove', (e) => { if (this.editor) this.editor.move(ed(e), { buttons: e.buttons, shift: e.shiftKey }) })
+    st.on('pointerup', (e) => { if (this.editor) this.editor.up(ed(e), { button: e.button, shift: e.shiftKey }) })
+    st.on('pointerupoutside', (e) => { if (this.editor) this.editor.up(ed(e), { button: e.button, shift: e.shiftKey }) })
+    this.app.canvas.addEventListener('wheel', (e) => { if (this.editor) { e.preventDefault(); this.editor.wheel(e) } }, { passive: false })
+    this.app.canvas.addEventListener('contextmenu', (e) => { if (this.editor) e.preventDefault() })
     st.on('pointerdown', (e) => {
+      if (this.editor) return
       const g = { x: e.global.x, y: e.global.y }
       down = { ...g, t: performance.now(), long: false, timer: setTimeout(() => {
         if (!down) return
@@ -689,7 +780,7 @@ export class Scene {
     })
     st.on('pointermove', (e) => { if (down && Math.hypot(e.global.x - down.x, e.global.y - down.y) > 10 && down.timer) { clearTimeout(down.timer); down.timer = null } })
     st.on('pointerup', (e) => {
-      if (!down) return
+      if (this.editor || !down) return
       if (down.timer) clearTimeout(down.timer)
       const wasLong = down.long
       down = null
@@ -1637,9 +1728,29 @@ export class Scene {
       : [['glint', n(9)], ['dust', n(9)]]
     for (const [kind, count] of plan) for (let i = 0; i < count; i++) this.spawnMote(kind, W, H, true)
   }
-  spawnMote(kind: Mote['kind'], W: number, H: number, anywhere: boolean) {
+  spawnMote(kind: Mote['kind'], W: number, H: number, anywhere: boolean, cfg?: MoteCfg) {
     let s: Container
-    if (kind === 'sand') {
+    if (kind === 'rain') {
+      // gota de chuva: risco fino caindo em diagonal
+      const g = new Graphics()
+      g.rect(-0.5, -3, 1, 6).fill({ color: cfg?.color ?? 0x9ab8e0, alpha: 0.55 })
+      g.rotation = 0.18
+      s = g
+    } else if (kind === 'ember') {
+      const g = new Graphics()
+      const color = cfg?.color ?? 0xff8a3a
+      g.circle(0, 0, 2.2).fill({ color, alpha: 0.18 }).rect(-0.5, -0.5, 1, 1).fill({ color: 0xffe0a0, alpha: 0.95 })
+      g.blendMode = 'add'
+      s = g
+    } else if (cfg?.color !== undefined && kind !== 'leaf') {
+      // efeito do editor com cor própria (neve, areia, poeira, névoa, vaga-lumes, esporos, almas, brilhos)
+      const g = new Graphics()
+      const color = cfg.color
+      if (kind === 'fog') { const rx = 34 + Math.random() * 30; for (const [k, a] of [[1, 0.035], [0.7, 0.04], [0.4, 0.045]] as const) g.ellipse(0, 0, rx * k, 7 * k + 2).fill({ color, alpha: a }) }
+      else if (kind === 'snow' || kind === 'sand' || kind === 'dust') g.rect(-0.5, -0.5, Math.random() < 0.3 ? 2 : 1, 1).fill({ color, alpha: 0.85 })
+      else { g.circle(0, 0, 3).fill({ color, alpha: 0.12 }).circle(0, 0, 1.6).fill({ color, alpha: 0.35 }).rect(-0.5, -0.5, 1, 1).fill({ color: 0xffffff, alpha: 0.9 }); g.blendMode = 'add' }
+      s = g
+    } else if (kind === 'sand') {
       // grão de areia soprado de lado, às vezes um risco comprido
       const g = new Graphics()
       const streak = Math.random() < 0.25
@@ -1671,13 +1782,18 @@ export class Scene {
       s = g
     }
     const m: Mote = {
-      s, kind, age: 0, ph: Math.random() * 6.28,
+      s, kind, age: 0, ph: Math.random() * 6.28, cfg,
       vx: kind === 'sand' ? 30 + Math.random() * 30 : kind === 'snow' ? 8 + Math.random() * 10 : kind === 'leaf' ? 6 + Math.random() * 8 : kind === 'fog' ? 3 + Math.random() * 4 : kind === 'glint' ? (Math.random() - 0.5) * 1.5 : kind === 'dust' ? (Math.random() - 0.5) * 2 : (Math.random() - 0.5) * 6,
       vy: kind === 'sand' ? 1 + Math.random() * 3 : kind === 'snow' ? 9 + Math.random() * 9 : kind === 'leaf' ? 10 + Math.random() * 8 : kind === 'dust' ? 6 + Math.random() * 6 : kind === 'glint' ? (Math.random() - 0.5) * 1.5 : kind === 'spore' ? -4 - Math.random() * 5 : kind === 'soul' ? -6 - Math.random() * 6 : kind === 'fog' ? 0 : (Math.random() - 0.5) * 4,
       life: kind === 'leaf' ? 9000 + Math.random() * 6000 : kind === 'fog' ? 14000 + Math.random() * 8000 : 6000 + Math.random() * 7000,
     }
+    if (kind === 'rain') { m.vx = -22 - Math.random() * 6; m.vy = 150 + Math.random() * 40; m.life = 2500 }
+    if (kind === 'ember') { m.vx = (Math.random() - 0.5) * 6; m.vy = -10 - Math.random() * 10; m.life = 4000 + Math.random() * 4000 }
+    if (cfg) { m.vx *= cfg.speed; m.vy *= cfg.speed }
     // névoa nasce à esquerda e se arrasta rente ao chão (metade de baixo da cena)
     if (kind === 'fog') s.position.set(anywhere ? Math.random() * W : -50, H * 0.4 + Math.random() * H * 0.55)
+    else if (kind === 'rain') s.position.set(Math.random() * (W + 40), anywhere ? Math.random() * H : -8)
+    else if (kind === 'ember') s.position.set(Math.random() * W, anywhere ? 30 + Math.random() * (H - 30) : H - Math.random() * 20)
     else s.position.set(anywhere || kind !== 'sand' ? Math.random() * W - (kind === 'snow' && !anywhere ? 40 : 0) : -8, kind === 'sand' ? H * 0.25 + Math.random() * H * 0.75 : kind === 'leaf' || kind === 'dust' || kind === 'snow' ? (anywhere ? Math.random() * H : -6) : (anywhere ? 40 + Math.random() * (H - 50) : H - 10 - Math.random() * 30))
     if (anywhere) m.age = Math.random() * m.life * 0.6
     this.ambient.addChild(s)
@@ -1699,12 +1815,13 @@ export class Scene {
         s.x += (m.vx + Math.sin(now / 900 + m.ph) * 5) * step
         s.y += (m.vy + Math.cos(now / 1100 + m.ph) * 3) * step
         // vaga-lume pisca; névoa entra e sai devagar; esporo e alma somem devagar
-        s.alpha = m.kind === 'fog' ? Math.min(1, m.age / 3000, (m.life - m.age) / 3000) : m.kind === 'glint' ? Math.max(0, Math.sin(now / 260 + m.ph)) ** 6 : m.kind === 'dust' ? 0.6 : m.kind === 'snow' ? 0.85 : m.kind === 'sand' ? 0.8 : m.kind === 'fly' ? 0.35 + 0.65 * Math.max(0, Math.sin(now / 380 + m.ph)) : Math.min(1, (m.life - m.age) / 1500, m.age / 800)
+        s.alpha = m.kind === 'rain' ? 0.8 : m.kind === 'ember' ? Math.min(1, (m.life - m.age) / 1200) * (0.6 + 0.4 * Math.sin(now / 120 + m.ph)) : m.kind === 'fog' ? Math.min(1, m.age / 3000, (m.life - m.age) / 3000) : m.kind === 'glint' ? Math.max(0, Math.sin(now / 260 + m.ph)) ** 6 : m.kind === 'dust' ? 0.6 : m.kind === 'snow' ? 0.85 : m.kind === 'sand' ? 0.8 : m.kind === 'fly' ? 0.35 + 0.65 * Math.max(0, Math.sin(now / 380 + m.ph)) : Math.min(1, (m.life - m.age) / 1500, m.age / 800)
       }
+      if (m.cfg) s.alpha *= m.cfg.opacity
       if (m.age > m.life || s.y > H + 8 || s.y < -10 || s.x > W + 60 || s.x < (m.kind === 'fog' ? -80 : -10)) {
         s.destroy()
         this.motes.splice(i, 1)
-        this.spawnMote(m.kind, W, H, false)
+        this.spawnMote(m.kind, W, H, false, m.cfg)
       }
     }
   }
