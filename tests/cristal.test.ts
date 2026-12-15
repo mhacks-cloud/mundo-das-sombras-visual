@@ -157,7 +157,7 @@ test('desbloqueio: o Mausoléu revela as Minas; save antigo que já venceu o Gua
   assert.deepEqual(unlocksOf('mausoleu'), ['veios'])
   assert.deepEqual(unlocksOf('veios'), ['fenda'])
   assert.deepEqual(unlocksOf('geodo'), ['colosso'])
-  assert.deepEqual(unlocksOf('colosso'), [])
+  assert.deepEqual(unlocksOf('colosso'), ['brejo'], 'o Colosso revela o Pântano')
   const vet = hero('mago', 24)
   vet.regions = ['cripta', patrolKey('cripta'), 'trilha', 'charco', 'ninho', 'coracao', 'bosque', 'lapides', 'capela', 'ossario', 'mausoleu', patrolKey('mausoleu')]
   normalizeCharacter(vet)

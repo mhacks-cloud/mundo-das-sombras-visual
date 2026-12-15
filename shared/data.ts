@@ -19,6 +19,8 @@ export type SpellId =
   | 'mordida_putrida' | 'lamina_osso' | 'dilacerar' | 'sangria' | 'toque_frio' | 'lanca_osso' | 'chama_funebre' | 'prece_sombria' | 'lamento' | 'garra_pedra' | 'estocada' | 'punho_lapide'
   | 'picareta' | 'guincho' | 'ferrao_cristal' | 'rolada' | 'estilhacos' | 'funda' | 'mordida_cristal' | 'raio_prisma' | 'faisca_veu' | 'lapidar'
   | 'punho_safira' | 'picareta_pesada' | 'toque_geodo' | 'pulso_cristal' | 'punho_quartzo'
+  | 'adaga_lodo' | 'bicada' | 'cuspe_acido' | 'casco' | 'espinhos_podres' | 'lamento_afogado' | 'mordida_brejo' | 'grito_raiz' | 'seiva'
+  | 'praga' | 'galhada' | 'clava_podre' | 'toque_lodo' | 'pulso_corrupto' | 'mordida_hidra'
 export type Effect = 'damage' | 'shield' | 'freeze' | 'web' | 'heal' | 'taunt' | 'dash' | 'seal' | 'lever' | 'shadowstep' | 'mark' | 'summon' | 'curse'
 // elemento de cada golpe: decide a cor do efeito, as resistências e as fraquezas das criaturas
 export type Element = 'fisico' | 'arcano' | 'fogo' | 'gelo' | 'raio' | 'luz' | 'sombra' | 'veneno' | 'espectral'
@@ -134,6 +136,22 @@ export const SPELLS: Record<SpellId, SpellDef> = {
   toque_geodo: { id: 'toque_geodo', name: 'Toque de Geodo', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.8, melee: true, element: 'fisico' },
   pulso_cristal: { id: 'pulso_cristal', name: 'Pulso de Cristal', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 3, power: 0.85, element: 'arcano' },
   punho_quartzo: { id: 'punho_quartzo', name: 'Punho de Quartzo', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.95, melee: true, element: 'fisico' },
+  // Pântano da Corrupção
+  adaga_lodo: { id: 'adaga_lodo', name: 'Adaga de Lodo', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.85, melee: true, poison: 2, element: 'veneno' },
+  bicada: { id: 'bicada', name: 'Bicada', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.85, melee: true, element: 'fisico' },
+  cuspe_acido: { id: 'cuspe_acido', name: 'Cuspe Ácido', icon: 'icon_dardo', cost: 0, range: 2, area: 0, target: 'enemy', effect: 'web', web: 1, power: 0.7, flat: 0, basic: true, verb: 'Atacar', desc: '', element: 'veneno' },
+  casco: { id: 'casco', name: 'Cascada', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.85, melee: true, element: 'fisico' },
+  espinhos_podres: { id: 'espinhos_podres', name: 'Espinhos Podres', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 2, power: 0.8, poison: 1, element: 'veneno' },
+  lamento_afogado: { id: 'lamento_afogado', name: 'Lamento do Afogado', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 3, power: 0.85, element: 'espectral' },
+  mordida_brejo: { id: 'mordida_brejo', name: 'Mordida do Brejo', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.8, melee: true, element: 'fisico' },
+  grito_raiz: { id: 'grito_raiz', name: 'Grito da Raiz', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 3, power: 0.75, element: 'arcano' },
+  praga: { id: 'praga', name: 'Praga', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 4, power: 0.75, poison: 1, element: 'veneno' },
+  galhada: { id: 'galhada', name: 'Galhada', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 1.0, melee: true, element: 'fisico' },
+  clava_podre: { id: 'clava_podre', name: 'Clava Podre', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.95, melee: true, element: 'fisico' },
+  toque_lodo: { id: 'toque_lodo', name: 'Toque de Lodo', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.8, melee: true, element: 'veneno' },
+  pulso_corrupto: { id: 'pulso_corrupto', name: 'Pulso Corrupto', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 3, power: 0.85, element: 'sombra' },
+  mordida_hidra: { id: 'mordida_hidra', name: 'Mordida da Hidra', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.95, melee: true, element: 'fisico' },
+  seiva: { id: 'seiva', name: 'Seiva', icon: 'icon_cura', cost: 0, range: 3, area: 0, target: 'ally', effect: 'heal', power: 0.3, flat: 2, element: 'veneno', verb: 'Curar', desc: '' },
   lapidar: { id: 'lapidar', name: 'Lapidar', icon: 'icon_cura', cost: 0, range: 3, area: 0, target: 'ally', effect: 'heal', power: 0.45, flat: 3, element: 'arcano', verb: 'Curar', desc: '' },
   prece_sombria: { id: 'prece_sombria', name: 'Prece Sombria', icon: 'icon_cura', cost: 0, range: 3, area: 0, target: 'ally', effect: 'heal', power: 0.45, flat: 3, element: 'sombra', verb: 'Curar', desc: '' },
   esporos: { id: 'esporos', name: 'Esporos', icon: 'icon_cura', cost: 0, range: 3, area: 0, target: 'ally', effect: 'heal', power: 0.6, flat: 4, element: 'veneno', verb: 'Curar', desc: '' },
@@ -357,6 +375,17 @@ export const ITEMS: Record<string, ItemDef> = {
   botas_coveiro: { id: 'botas_coveiro', name: 'Botas do Coveiro', slot: 'botas', kind: 'equip', def: 3, hp: 8, price: 320, rarity: 'raro', desc: '+3 Defesa, +8 Vida. Sola de ferro para terra de cova.' },
   anel_ectoplasma: { id: 'anel_ectoplasma', name: 'Anel de Ectoplasma', slot: 'acessorio', kind: 'equip', atk: 2, mp: 6, price: 380, rarity: 'raro', desc: '+2 Ataque, +6 de recurso. Frio ao toque.' },
   amuleto_lapides: { id: 'amuleto_lapides', name: 'Amuleto das Lápides', slot: 'acessorio', kind: 'equip', atk: 2, hp: 12, def: 1, price: 520, rarity: 'epico', desc: '+2 Ataque, +12 Vida, +1 Defesa. Runas que esquentam perto dos mortos.' },
+  // Pântano da Corrupção
+  lodo_corrompido: { id: 'lodo_corrompido', name: 'Lodo Corrompido', slot: null, kind: 'material', price: 34, rarity: 'comum', desc: 'Material do Pântano da Corrupção. Vende por 17 de ouro.' },
+  seiva_podre: { id: 'seiva_podre', name: 'Seiva Podre', slot: null, kind: 'material', price: 38, rarity: 'comum', desc: 'Material do Pântano. Gruda nos dedos. Vende por 19 de ouro.' },
+  escama_brejo: { id: 'escama_brejo', name: 'Escama do Brejo', slot: null, kind: 'material', price: 40, rarity: 'comum', desc: 'Material do Pântano. Vende por 20 de ouro.' },
+  raiz_mandragora: { id: 'raiz_mandragora', name: 'Raiz de Mandrágora', slot: null, kind: 'material', price: 76, rarity: 'raro', desc: 'Material raro do Pântano: ainda resmunga. Vende por 38 de ouro.' },
+  glandula_hidra: { id: 'glandula_hidra', name: 'Glândula da Hidra', slot: null, kind: 'material', price: 170, rarity: 'raro', desc: 'O veneno da Hidra Podre. Material raro. Vende por 85 de ouro.' },
+  gibao_escamas: { id: 'gibao_escamas', name: 'Gibão de Escamas', slot: 'armadura', kind: 'equip', def: 5, hp: 12, price: 560, rarity: 'comum', desc: '+5 Defesa, +12 Vida. Escamas do brejo costuradas em couro.' },
+  manto_brejo: { id: 'manto_brejo', name: 'Manto do Brejo', slot: 'armadura', kind: 'equip', def: 4, mp: 16, price: 680, rarity: 'raro', desc: '+4 Defesa, +16 de recurso. Tecido que a água não molha.' },
+  botas_palafita: { id: 'botas_palafita', name: 'Botas de Palafita', slot: 'botas', kind: 'equip', def: 5, hp: 12, price: 620, rarity: 'raro', desc: '+5 Defesa, +12 Vida. Cano alto e sola de cortiça.' },
+  anel_peconha: { id: 'anel_peconha', name: 'Anel da Peçonha', slot: 'acessorio', kind: 'equip', atk: 4, mp: 10, price: 720, rarity: 'raro', desc: '+4 Ataque, +10 de recurso. Uma gota verde presa na pedra.' },
+  amuleto_hidra: { id: 'amuleto_hidra', name: 'Amuleto da Hidra', slot: 'acessorio', kind: 'equip', atk: 4, hp: 20, def: 3, price: 980, rarity: 'epico', desc: '+4 Ataque, +20 Vida, +3 Defesa. Um dente da Hidra num cordão.' },
   // Minas de Cristal
   cristal_bruto: { id: 'cristal_bruto', name: 'Cristal Bruto', slot: null, kind: 'material', price: 26, rarity: 'comum', desc: 'Material das Minas de Cristal. Vende por 13 de ouro.' },
   poeira_prismatica: { id: 'poeira_prismatica', name: 'Poeira Prismática', slot: null, kind: 'material', price: 30, rarity: 'comum', desc: 'Material das Minas. Brilha em sete cores no escuro. Vende por 15 de ouro.' },
@@ -377,7 +406,7 @@ export const canEquip = (classe: Classe, id: string) => { const it = ITEMS[id]; 
 
 // ------------------------------------------------------------------ criaturas
 export type Behavior = 'melee' | 'flank' | 'web' | 'brood' | 'flyer' | 'charger' | 'guard' | 'archer' | 'warden' | 'slag' | 'spark' | 'bell'
-  | 'ranged' | 'caster' | 'support' | 'defensive' | 'rooted' | 'summoner' | 'ancient' | 'tomb' | 'prism'
+  | 'ranged' | 'caster' | 'support' | 'defensive' | 'rooted' | 'summoner' | 'ancient' | 'tomb' | 'prism' | 'bile'
 export interface Drop { item: string; chance: number; qty?: number }
 export interface EnemyDef {
   id: string
@@ -539,6 +568,73 @@ export const REGIONS: Record<RegionId, RegionDef> = {
       { id: 'raiz_viva', at: [[2, 1], [5, 1]], party: 4 },
     ],
   },
+  // ---------------------------------------------------------------- Pântano da Corrupção (zona 4, níveis 31–40)
+  brejo: {
+    id: 'brejo', name: 'Brejo das Febres', levels: [31, 34], map: 'brejo', next: 'mangue', zone: 'pantano', arena: 'Arena 1 de 3',
+    discover: 'Revelado pela vitória sobre o Colosso, na Câmara do Colosso.',
+    blurb: 'A saída das minas desce para um brejo de água parada e árvores mortas. Duendes saem da lama pelos lados e a larva cospe ácido.',
+    creatures: ['duende_lodo', 'larva_brejo', 'abutre_carniceiro', 'tartaruga_musgosa'],
+    firstClear: { items: { pocao_vida: 2, pocao_mana: 1 }, gold: 180 },
+    goal: 'Atravesse o brejo das febres',
+    spawns: [
+      { id: 'duende_lodo', at: [[1, 1], [0, 1], [1, 0]] },
+      { id: 'duende_lodo', at: [[6, 1], [7, 1], [5, 1]] },
+      { id: 'larva_brejo', at: [[5, 0], [2, 0], [6, 2]] },
+      { id: 'abutre_carniceiro', at: [[2, 2], [3, 2]], party: 2 },
+      { id: 'tartaruga_musgosa', at: [[5, 2], [6, 2]], repeat: true, chance: 0.4, elite: 0.1 },
+      { id: 'duende_lodo', at: [[6, 2], [0, 2]], party: 3 },
+      { id: 'larva_brejo', at: [[1, 0], [2, 0]], party: 4 },
+    ],
+  },
+  mangue: {
+    id: 'mangue', name: 'Mangue Afogado', levels: [34, 37], map: 'mangue', next: 'fossa', zone: 'pantano', arena: 'Arena 2 de 3',
+    discover: 'Revelado ao atravessar o Brejo das Febres.',
+    blurb: 'Um canal largo de água preta corta o mangue; só as passarelas atravessam. A flor-cadáver vigia a margem e a alma afogada atira de trás das árvores.',
+    creatures: ['flor_cadaver', 'alma_afogada', 'lagarto_brejo', 'tartaruga_musgosa', 'abutre_carniceiro', 'tronco_afogado'],
+    firstClear: { items: { pocao_vida: 2 }, gold: 220 },
+    goal: 'Cruze o mangue afogado',
+    spawns: [
+      { id: 'flor_cadaver', at: [[4, 1], [4, 2]] },
+      { id: 'alma_afogada', at: [[4, 0], [3, 0]] },
+      { id: 'lagarto_brejo', at: [[6, 1], [7, 1]] },
+      { id: 'tartaruga_musgosa', at: [[2, 1], [0, 2]], repeat: true, chance: 0.3, elite: 0.1, alt: 'tronco_afogado', altChance: 0.25 },
+      { id: 'duende_lodo', at: [[0, 1], [7, 0]], party: 3 },
+      { id: 'larva_brejo', at: [[6, 2], [0, 0]], party: 4 },
+      { id: 'abutre_carniceiro', at: [[1, 0], [6, 0]], party: 4 },
+    ],
+  },
+  fossa: {
+    id: 'fossa', name: 'Fossa Pestilenta', levels: [37, 39], map: 'fossa', next: 'covil', zone: 'pantano', arena: 'Arena 3 de 3',
+    discover: 'Revelada ao cruzar o Mangue Afogado.',
+    blurb: 'Poças que borbulham veneno entre totens de crânios. A mandrágora cura quem apodrece e o xamã lança pragas de longe.',
+    creatures: ['bruto_charco', 'xama_podridao', 'mandragora', 'flor_cadaver', 'duende_lodo', 'sacerdote_corrupcao'],
+    firstClear: { items: { pocao_vida: 2, pocao_mana: 1 }, gold: 260 },
+    goal: 'Atravesse a fossa pestilenta',
+    spawns: [
+      { id: 'bruto_charco', at: [[3, 2], [5, 2]] },
+      { id: 'xama_podridao', at: [[4, 0], [5, 0]], elite: 0.1, alt: 'sacerdote_corrupcao', altChance: 0.25 },
+      { id: 'mandragora', at: [[5, 1], [4, 1]] },
+      { id: 'flor_cadaver', at: [[6, 2], [7, 2]], repeat: true, chance: 0.5 },
+      { id: 'duende_lodo', at: [[1, 1], [3, 1]], party: 2 },
+      { id: 'duende_lodo', at: [[0, 1], [2, 0]], party: 3 },
+      { id: 'xama_podridao', at: [[1, 0], [5, 0]], party: 4 },
+    ],
+  },
+  covil: {
+    id: 'covil', name: 'Covil da Hidra', levels: [40, 40], map: 'covil', next: null, zone: 'pantano', arena: 'Arena do chefe',
+    discover: 'Revelado ao atravessar a Fossa Pestilenta.',
+    blurb: 'A Hidra Podre dorme embaixo da palafita em ruínas. Quando acorda, golfa uma faixa de veneno à frente: as árvores mortas são o único abrigo.',
+    creatures: ['hidra_podre', 'bolha_lodo', 'duende_lodo', 'tartaruga_musgosa', 'mandragora'],
+    firstClear: { items: { amuleto_hidra: 1 }, gold: 400 },
+    goal: 'Derrote a Hidra Podre',
+    spawns: [
+      { id: 'hidra_podre', at: [[3, 1], [4, 1], [4, 2]] },
+      { id: 'duende_lodo', at: [[1, 1], [0, 1]] },
+      { id: 'duende_lodo', at: [[6, 1], [7, 1]], party: 2 },
+      { id: 'tartaruga_musgosa', at: [[2, 2], [5, 2]], party: 3 },
+      { id: 'mandragora', at: [[0, 2], [7, 2]], party: 4 },
+    ],
+  },
   // ---------------------------------------------------------------- Minas de Cristal (zona 3, níveis 21–30)
   veios: {
     id: 'veios', name: 'Galeria dos Veios', levels: [21, 24], map: 'veios', next: 'fenda', zone: 'cristal', arena: 'Arena 1 de 3',
@@ -592,7 +688,7 @@ export const REGIONS: Record<RegionId, RegionDef> = {
     ],
   },
   colosso: {
-    id: 'colosso', name: 'Câmara do Colosso', levels: [30, 30], map: 'colosso', next: null, zone: 'cristal', arena: 'Arena do chefe',
+    id: 'colosso', name: 'Câmara do Colosso', levels: [30, 30], map: 'colosso', next: null, reveals: ['brejo'], zone: 'cristal', arena: 'Arena do chefe',
     discover: 'Revelada ao atravessar o Lago do Geodo.',
     blurb: 'O Colosso dorme ao lado do geodo gigante. Quando acorda, risca uma cruz de luz pelo chão: os cristais altos são o único abrigo.',
     creatures: ['colosso_quartzo', 'gosma_quartzo', 'kobold_mineiro', 'tatu_quartzo', 'lapidador'],
@@ -698,10 +794,11 @@ export const REGIONS: Record<RegionId, RegionDef> = {
     goal: 'Derrote o Sino Partido',
   },
 }
-export const REGION_ORDER: RegionId[] = ['cripta', 'trilha', 'charco', 'ninho', 'coracao', 'lapides', 'capela', 'ossario', 'mausoleu', 'veios', 'fenda', 'geodo', 'colosso', 'bosque', 'mina', 'ruinas', 'fundicao']
+export const REGION_ORDER: RegionId[] = ['cripta', 'trilha', 'charco', 'ninho', 'coracao', 'lapides', 'capela', 'ossario', 'mausoleu', 'veios', 'fenda', 'geodo', 'colosso', 'brejo', 'mangue', 'fossa', 'covil', 'bosque', 'mina', 'ruinas', 'fundicao']
 export const BREU_ARENAS: RegionId[] = ['trilha', 'charco', 'ninho', 'coracao']
 export const CEMITERIO_ARENAS: RegionId[] = ['lapides', 'capela', 'ossario', 'mausoleu']
 export const CRISTAL_ARENAS: RegionId[] = ['veios', 'fenda', 'geodo', 'colosso']
+export const PANTANO_ARENAS: RegionId[] = ['brejo', 'mangue', 'fossa', 'covil']
 // tudo o que a primeira vitória numa região revela
 export const unlocksOf = (r: RegionId): RegionId[] => [...(REGIONS[r].next ? [REGIONS[r].next!] : []), ...(REGIONS[r].reveals ?? [])]
 export const levelsLabel = (l: [number, number]) => (l[0] === l[1] ? 'Nível ' + l[0] : 'Níveis ' + l.join('–'))

@@ -18,21 +18,25 @@
 //   X  cristal alto (bloqueia a visão e o Feixe Prismático)   W  escora de madeira (idem)   O  rocha de minério (sólido)
 //   x  cristal baixo (baixo)   V  vagonete (baixo)   l  lampião (baixo)   r  trilho (chão)   QQ geodo gigante (sólido, duas casas)
 //   ~  fenda (na Fenda Prismática) ou lago subterrâneo (no Lago do Geodo): bloqueia; voadores passam   =  tábuas
+// Pântano da Corrupção (fase 5, zona 4):
+//   J  árvore morta (bloqueia a visão e a Golfada)   I  totem de crânios (idem)   N  pedra musgosa (sólido)
+//   c  juncos (baixo)   p  cogumelos tóxicos (baixo)   d  tronco caído (baixo)   HH palafita em ruínas (sólido, duas casas)
+//   ~  água parada ou poça tóxica: bloqueia; voadores passam   =  passarela de tábuas
 import type { XY } from './rules.ts'
 
-export type MapId = 'cripta' | 'bosque' | 'mina' | 'ruinas' | 'fundicao' | 'vila' | 'trilha' | 'charco' | 'ninho' | 'coracao' | 'lapides' | 'capela' | 'ossario' | 'mausoleu' | 'veios' | 'fenda' | 'geodo' | 'colosso'
+export type MapId = 'cripta' | 'bosque' | 'mina' | 'ruinas' | 'fundicao' | 'vila' | 'trilha' | 'charco' | 'ninho' | 'coracao' | 'lapides' | 'capela' | 'ossario' | 'mausoleu' | 'veios' | 'fenda' | 'geodo' | 'colosso' | 'brejo' | 'mangue' | 'fossa' | 'covil'
 export type Tile = 'floor' | 'water' | 'bridge' | 'solid' | 'low' | 'pillar'
 
 export interface Prop { kind: string; x: number; y: number; frame?: number; z?: XY }
 // luzes presas nas paredes do fundo (L = parede da esquerda, R = da direita; `at` em casas a partir do canto)
 export interface Light { wall: 'L' | 'R'; at: number; kind: 'torch' | 'lamp' | 'blue' }
 export interface Glow { x: number; y: number; color: number; r: number; dy?: number }
-export type Ambient = 'breu' | 'charco' | 'ninho' | 'coracao' | 'lapides' | 'capela' | 'ossario' | 'mausoleu' | 'veios' | 'fenda' | 'geodo' | 'colosso'
+export type Ambient = 'breu' | 'charco' | 'ninho' | 'coracao' | 'lapides' | 'capela' | 'ossario' | 'mausoleu' | 'veios' | 'fenda' | 'geodo' | 'colosso' | 'brejo' | 'mangue' | 'fossa' | 'covil'
 export interface MapDef {
   id: MapId
   n: number
   rows: string[]
-  theme: 'cripta' | 'bosque' | 'mina' | 'ruinas' | 'fundicao' | 'vila' | 'breu' | 'cemiterio' | 'cristal'
+  theme: 'cripta' | 'bosque' | 'mina' | 'ruinas' | 'fundicao' | 'vila' | 'breu' | 'cemiterio' | 'cristal' | 'pantano'
   ambient?: Ambient // partículas e luz da região (folhas, vaga-lumes, névoa…)
   hero: XY // onde o herói do anfitrião começa
   ally: XY // vaga da companheira (ou do primeiro convidado)
@@ -49,6 +53,7 @@ const TILE: Record<string, Tile> = {
   Y: 'pillar', u: 'pillar', k: 'solid', S: 'low', m: 'low', h: 'low', A: 'solid',
   D: 'pillar', G: 'pillar', E: 'pillar', q: 'low', v: 'low', n: 'low', b: 'low', M: 'solid', a: 'solid',
   X: 'pillar', W: 'pillar', O: 'solid', x: 'low', V: 'low', l: 'low', Q: 'solid',
+  J: 'pillar', I: 'pillar', N: 'solid', c: 'low', p: 'low', d: 'low', H: 'solid',
   '~': 'water', '=': 'bridge', B: 'solid', T: 'solid', o: 'solid', P: 'pillar', L: 'low', C: 'low', R: 'low', f: 'floor', K: 'solid', F: 'solid',
 }
 
@@ -192,6 +197,69 @@ const criGlows = (rows: string[]): Glow[] => {
 const cristal = (id: MapId, rows: string[], ambient: Ambient, enemyRows: number[], hero: XY = [3, 7]): MapDef => ({
   id, n: 8, rows, theme: 'cristal', ambient, hero, ally: [4, 6], allies: [hero, [4, 6], [2, 6], [5, 7]],
   enemyZone: zone(rows, enemyRows), props: criProps(rows), lights: [], glows: criGlows(rows),
+})
+
+// Pântano da Corrupção: Brejo das Febres (31–34), Mangue Afogado (34–37), Fossa Pestilenta (37–39), Covil da Hidra (40)
+const BREJO_ROWS = [
+  'J..~~.cJ',
+  '..c~~...',
+  '.N..=..p',
+  '....~~..',
+  'c..d....',
+  '.J....c.',
+  '.p....J.',
+  '.......d',
+]
+const MANGUE_ROWS = [
+  '..J..c..',
+  '...c.J..',
+  '.N.....p',
+  '~~=~~~=~',
+  '.~=~~~=~',
+  '...c...J',
+  '.J......',
+  'p......c',
+]
+const FOSSA_ROWS = [
+  'I..p..~~',
+  '..~...~~',
+  '.~~.J...',
+  '....~..N',
+  '.p.....I',
+  '..J.c...',
+  '.....p..',
+  'c......d',
+]
+const COVIL_ROWS = [
+  'J.~HH~.J',
+  '..~..~..',
+  '........',
+  '.J..c..I',
+  '....~...',
+  '.c....J.',
+  '.J......',
+  'p......c',
+]
+const PAN_PROPS = { J: 'pan_tree', I: 'pan_totem', N: 'pan_rock', c: 'pan_reeds', p: 'pan_shrooms', d: 'pan_log' }
+function panProps(rows: string[]): Prop[] {
+  const out = propsOf(rows, PAN_PROPS).map((p) => ({ ...p, frame: (p.x * 5 + p.y * 3) % (p.kind === 'pan_tree' ? 3 : 2) }))
+  rows.forEach((row, y) => { const q = row.indexOf('HH'); if (q >= 0) out.push({ kind: 'pan_hut', x: q + 1, y, z: [q + 1, y], frame: 0 }) })
+  return out
+}
+// poças e cogumelos acendem em verde doente; os totens em roxo; a palafita do covil tem uma lanterna
+const panGlows = (rows: string[], toxic: boolean): Glow[] => {
+  const out: Glow[] = []
+  rows.forEach((row, y) => [...row].forEach((ch, x) => {
+    if (ch === '~') out.push({ x, y, color: toxic ? 0x8aff3a : 0x5aa83a, r: toxic ? 16 : 11, dy: 2 })
+    if (ch === 'p') out.push({ x, y, color: 0xa8ff5a, r: 14, dy: -4 })
+    if (ch === 'I') out.push({ x, y, color: 0xb06aff, r: 22, dy: -24 })
+  }))
+  rows.forEach((row, y) => { const q = row.indexOf('HH'); if (q >= 0) out.push({ x: q + 0.5, y, color: 0xffb04a, r: 30, dy: -30 }) })
+  return out
+}
+const pantano = (id: MapId, rows: string[], ambient: Ambient, enemyRows: number[], toxic = false, hero: XY = [3, 7]): MapDef => ({
+  id, n: 8, rows, theme: 'pantano', ambient, hero, ally: [4, 6], allies: [hero, [4, 6], [2, 6], [5, 7]],
+  enemyZone: zone(rows, enemyRows), props: panProps(rows), lights: [], glows: panGlows(rows, toxic),
 })
 
 const CRIPTA_ROWS = [
@@ -361,6 +429,10 @@ export const MAPS: Record<MapId, MapDef> = {
   fenda: cristal('fenda', FENDA_ROWS, 'fenda', [0, 1, 2]),
   geodo: cristal('geodo', GEODO_ROWS, 'geodo', [0, 1, 2]),
   colosso: cristal('colosso', COLOSSO_ROWS, 'colosso', [1, 2]),
+  brejo: pantano('brejo', BREJO_ROWS, 'brejo', [0, 1, 2]),
+  mangue: pantano('mangue', MANGUE_ROWS, 'mangue', [0, 1, 2]),
+  fossa: pantano('fossa', FOSSA_ROWS, 'fossa', [0, 1, 2], true),
+  covil: pantano('covil', COVIL_ROWS, 'covil', [1, 2]),
   vila: {
     id: 'vila', n: 10, rows: VILA_ROWS, theme: 'vila', hero: [4, 4], ally: [4, 4], allies: [[4, 4]],
     enemyZone: [],

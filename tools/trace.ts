@@ -1,15 +1,15 @@
 // depuração: mostra o plano de cada turno de uma batalha simulada (node tools/trace.ts <região> <classe> <nível> [seed] [lia])
 import { REGIONS, SPELLS, type RegionId, type Classe } from '../shared/data.ts'
 import { MAPS } from '../shared/maps.ts'
-import { createBattle, current, heroUnit, liaUnit, encounterFor, applyMove, applyCast, applyItem, applyTelegraph, applyCharge, applyRingMark, applyTombMark, applyPrismMark, applyRing, applyCall, advance, checkEnd, type Battle } from '../shared/rules.ts'
+import { createBattle, current, heroUnit, liaUnit, encounterFor, applyMove, applyCast, applyItem, applyTelegraph, applyCharge, applyRingMark, applyTombMark, applyPrismMark, applyBileMark, applyRing, applyCall, advance, checkEnd, type Battle } from '../shared/rules.ts'
 import { planFor } from '../shared/ai.ts'
 import { testHero, seeded } from './sim.ts'
-const [reg, cls, lvl, seed, lia] = process.argv.slice(2)
+const [reg, cls, lvl, seed, lia, first] = process.argv.slice(2)
 const h = testHero(cls as Classe, Number(lvl))
 const m = MAPS[REGIONS[reg as RegionId].map]
 const allies = [heroUnit('p0', h, m.hero[0], m.hero[1]), ...(lia ? [liaUnit(m.ally[0], m.ally[1], h.level)] : [])]
 const rand = seeded(Number(seed ?? 1000))
-const enc = encounterFor(reg as RegionId, rand, { first: false, level: h.level, party: allies.length })
+const enc = encounterFor(reg as RegionId, rand, { first: first === 'first', level: h.level, party: allies.length })
 const b: Battle = createBattle('t', enc.kind, allies, enc.enemies, reg as RegionId)
 console.log(b.units.map((u) => `${u.name} hp${u.hp} atk${u.atk} def${u.def} @${u.x},${u.y}`).join('\n'))
 for (let g = 0; g < 400 && b.status === 'active'; g++) {
@@ -27,6 +27,7 @@ for (let g = 0; g < 400 && b.status === 'active'; g++) {
       else if (s.type === 'ringMark') { applyRingMark(b, u); advance(b) }
       else if (s.type === 'tombMark') { applyTombMark(b, u, s.x, s.y); advance(b) }
       else if (s.type === 'prismMark') { applyPrismMark(b, u, s.x, s.y); advance(b) }
+      else if (s.type === 'bileMark') { applyBileMark(b, u, s.dx, s.dy); advance(b) }
       else if (s.type === 'ring') { applyRing(b, u); advance(b) }
       else if (s.type === 'call') { applyCall(b, u); advance(b) }
       else advance(b)

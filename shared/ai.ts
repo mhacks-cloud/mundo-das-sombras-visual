@@ -5,7 +5,7 @@ import { CANAL_ROW, HOLD_CELL, N } from './layout.ts'
 import { lineOfSight, lineCells, standable, charAt } from './maps.ts'
 import {
   type Battle, type Unit, type XY, reachable, destinations, foesOf, friendsOf, dist, areaCells, unitAt, distanceField, key, DIRS, alive,
-  mapOf, needsSight, previewDamage, guarded, evaluate, spellRange, spellCost, healOf, sealAt, lineFrom, ringCells, shadowLanding, rangeCells, canCall, tombTarget, prismTarget,
+  mapOf, needsSight, previewDamage, guarded, evaluate, spellRange, spellCost, healOf, sealAt, lineFrom, ringCells, shadowLanding, rangeCells, canCall, tombTarget, prismTarget, bileTarget,
 } from './rules.ts'
 
 export type Intent =
@@ -17,6 +17,7 @@ export type Intent =
   | { type: 'ringMark' }
   | { type: 'tombMark'; x: number; y: number }
   | { type: 'prismMark'; x: number; y: number }
+  | { type: 'bileMark'; dx: number; dy: number }
   | { type: 'ring' }
   | { type: 'call' }
   | { type: 'end' }
@@ -613,6 +614,14 @@ export function planEnemy(b: Battle, u: Unit): Plan {
       const t = !u.chargeCd ? prismTarget(b, u) : null
       if (t) return { steps: [{ type: 'prismMark', x: t[0], y: t[1] }], reason: 'acende o feixe' }
       if (canCall(b, u)) return { steps: [{ type: 'call' }], reason: 'faz brotar gosmas' }
+      return approach(b, u, null, 'avança')
+    }
+    case 'bile': {
+      // Hidra Podre: golfada marcada → golfa; sem recarga e com herói numa das 4 faixas, marca; faz subir bolhas
+      if (u.charge?.length) return { steps: [{ type: 'ring' }], reason: 'Golfada Corrosiva!' }
+      const d = !u.chargeCd ? bileTarget(b, u) : null
+      if (d) return { steps: [{ type: 'bileMark', dx: d[0], dy: d[1] }], reason: 'abre a bocarra' }
+      if (canCall(b, u)) return { steps: [{ type: 'call' }], reason: 'faz subir bolhas' }
       return approach(b, u, null, 'avança')
     }
     case 'guard':

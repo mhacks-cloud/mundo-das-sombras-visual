@@ -666,7 +666,7 @@ export function applyCharge(b: Battle, u: Unit): Ev[] {
   // avança pela linha marcada e para antes da primeira unidade; se for inimiga, ela leva a pancada
   const cells = u.charge ?? []
   u.charge = null
-  u.chargeCd = u.behavior === 'tomb' || u.behavior === 'prism' ? 3 : 2
+  u.chargeCd = u.behavior === 'tomb' || u.behavior === 'prism' || u.behavior === 'bile' ? 3 : 2
   const hits: Hit[] = []
   const path: XY[] = []
   for (const [x, y] of cells) {
@@ -703,11 +703,15 @@ export function applyRingMark(b: Battle, u: Unit): Ev[] {
 export function applyRing(b: Battle, u: Unit): Ev[] {
   const cells = u.charge ?? []
   u.charge = null
-  u.chargeCd = u.behavior === 'tomb' || u.behavior === 'prism' ? 3 : 2
+  u.chargeCd = u.behavior === 'tomb' || u.behavior === 'prism' || u.behavior === 'bile' ? 3 : 2
   const hits: Hit[] = []
   for (const [x, y] of cells) {
     const t = unitAt(b, x, y)
-    if (t && t.team !== u.team) hits.push(strike(b, t, Math.max(1, Math.round(damageOf(Math.round(u.atk * RING_POWER), 'badalo', t.def) * takenFactor(b, t)))))
+    if (t && t.team !== u.team) {
+      const h = strike(b, t, Math.max(1, Math.round(damageOf(Math.round(u.atk * RING_POWER), 'badalo', t.def) * takenFactor(b, t))))
+      if (u.behavior === 'bile' && t.hp > 0) { t.poison = { dmg: Math.max(3, Math.round(u.atk * 0.2)), turns: 3 }; h.poison = 3 }
+      hits.push(h)
+    }
   }
   b.acted = true
   b.moved = true
@@ -749,6 +753,43 @@ function markTarget(b: Battle, u: Unit, range: number, cellsOf: (b: Battle, x: n
   }
   return best?.p ?? null
 }
+// Hidra Podre: Golfada Corrosiva marca uma faixa de 3 casas de largura e BILE_LEN de comprimento saindo da Hidra numa
+// das 4 direções; cada uma das 3 pistas para na primeira árvore, totem ou pedra (pilar ou sólido); água não barra.
+// Quem fica na faixa leva o golpe e veneno por 3 turnos
+export const BILE_LEN = 5
+const CARDINAL: XY[] = [[1, 0], [-1, 0], [0, 1], [0, -1]]
+export function bileCells(b: Battle, u: Unit, dx: number, dy: number): XY[] {
+  const m = mapOf(b)
+  const out: XY[] = []
+  for (const off of [-1, 0, 1]) {
+    for (let k = 1; k <= BILE_LEN; k++) {
+      const x = u.x + dx * k - dy * off, y = u.y + dy * k + dx * off
+      if (x < 0 || y < 0 || x >= m.n || y >= m.n) break
+      const t = tileAt(m, x, y)
+      if (t === 'pillar' || t === 'solid') break
+      if (standable(m, x, y)) out.push([x, y])
+    }
+  }
+  return out
+}
+// melhor direção: a que pega mais heróis; no empate, os mais feridos; nenhuma pega ninguém → null
+export function bileTarget(b: Battle, u: Unit): XY | null {
+  let best: { v: number; d: XY } | null = null
+  for (const d of CARDINAL) {
+    const caught = bileCells(b, u, d[0], d[1]).map(([x, y]) => unitAt(b, x, y)).filter((o): o is Unit => !!o && o.team !== u.team)
+    if (!caught.length) continue
+    const v = caught.length * 10 + caught.reduce((a, o) => a + (1 - o.hp / o.hpMax), 0)
+    if (!best || v > best.v) best = { v, d }
+  }
+  return best?.d ?? null
+}
+export function applyBileMark(b: Battle, u: Unit, dx: number, dy: number): Ev[] {
+  if (!CARDINAL.some(([x, y]) => x === dx && y === dy)) throw new Error('Direção inválida')
+  u.charge = bileCells(b, u, dx, dy)
+  u.taunt = null
+  b.acted = true
+  return [{ k: 'telegraph', u: u.id, cells: u.charge, ring: true }]
+}
 export const tombTarget = (b: Battle, u: Unit) => markTarget(b, u, TOMB_RANGE, tombCells)
 export const prismTarget = (b: Battle, u: Unit) => markTarget(b, u, PRISM_RANGE, prismCells)
 export function applyPrismMark(b: Battle, u: Unit, x: number, y: number): Ev[] {
@@ -767,7 +808,7 @@ export function applyTombMark(b: Battle, u: Unit, x: number, y: number): Ev[] {
 }
 
 // chefes que chamam reforços em dobro (dois quando há mais de um herói, até 4 chamados, a cada 4 turnos)
-const bigCaller = (u: Unit) => u.behavior === 'ancient' || u.behavior === 'tomb' || u.behavior === 'prism'
+const bigCaller = (u: Unit) => u.behavior === 'ancient' || u.behavior === 'tomb' || u.behavior === 'prism' || u.behavior === 'bile'
 // Goblin Chefe e Ancião do Breu: chamam reforços nas casas livres em volta (no máximo 2 vivos por invocador)
 export function callCells(b: Battle, u: Unit): XY[] {
   const m = mapOf(b)
@@ -780,7 +821,7 @@ export function callCells(b: Battle, u: Unit): XY[] {
     }
   return out
 }
-export const maxCalls = (u: Unit) => (u.behavior === 'tomb' || u.behavior === 'prism' ? 3 : bigCaller(u) ? 4 : 2)
+export const maxCalls = (u: Unit) => (u.behavior === 'tomb' || u.behavior === 'prism' || u.behavior === 'bile' ? 3 : bigCaller(u) ? 4 : 2)
 export const callers = (b: Battle, u: Unit) => b.units.filter((o) => alive(o) && o.master === u.id).length
 export function canCall(b: Battle, u: Unit) {
   const d = u.enemy ? ENEMIES[u.enemy] : null
@@ -975,7 +1016,7 @@ export function enemyUnit(id: string, d: EnemyDef, x: number, y: number, scale =
       id, team: 'enemy', kind: 'enemy', name: o.elite && !cat.elite ? cat.name + ' Elite' : cat.name, sprite: d.sprite, x, y,
       hp, hpMax: hp, mp: 0, mpMax: 0, atk: st.atk, def: st.def, mov: st.mov,
       spells: [...(cat.spells ?? [])], basic: cat.attack, shield: 0, shieldTurns: 0, frozen: false, owner: null, level: lv, facing: -1,
-      enemy: d.id, behavior: cat.behavior, fly: cat.fly, boss: cat.boss, charge: null, chargeCd: 0, summonCd: cat.behavior === 'ancient' || cat.behavior === 'tomb' || cat.behavior === 'prism' ? 1 : 2,
+      enemy: d.id, behavior: cat.behavior, fly: cat.fly, boss: cat.boss, charge: null, chargeCd: 0, summonCd: cat.behavior === 'ancient' || cat.behavior === 'tomb' || cat.behavior === 'prism' || cat.behavior === 'bile' ? 1 : 2,
       res: cat.res ? { ...cat.res } : undefined, elite: !!o.elite || !!cat.elite, xp: st.xp, gold: st.gold,
     }
   }
