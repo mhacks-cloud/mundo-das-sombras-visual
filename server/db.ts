@@ -15,6 +15,8 @@ function pickExtra(c: Partial<Character>): Partial<Character> {
   if (c.hired) out.hired = c.hired
   if (c.recipes) out.recipes = c.recipes
   if (c.chapter !== undefined) out.chapter = c.chapter
+  if (c.tactics) out.tactics = c.tactics
+  if (c.bestiary) out.bestiary = c.bestiary
   return out
 }
 

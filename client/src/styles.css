@@ -450,3 +450,34 @@ body.tema-imagem .btn { border-style: solid; border-width: var(--tema-botao-bord
 canvas.px.fit { object-fit: contain; max-width: 100%; max-height: 100%; }
 .row.class-pick .class-art canvas.fit, .class-art canvas.fit { width: 100% !important; height: 100% !important; }
 .zone-head { margin: 12px 2px 4px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--gold, #e0a83e); }
+
+/* ficha: tática do modo ocioso e bestiário */
+.sheet .tabs { flex-wrap: wrap; }
+.sheet .tabs button { flex: 1 1 30%; }
+.seg { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0 6px; }
+.seg button { flex: 1 1 auto; min-width: 64px; background: #1d1530; border: 1px solid var(--line); border-radius: 9px; padding: 8px 8px; color: var(--muted); font-weight: 800; font-size: 13px; }
+.seg button.on { background: #3b2766; border-color: #8b62d6; color: #fff; }
+.row .seg { flex: 0 1 auto; margin: 0; }
+.row .seg button { min-width: 0; padding: 6px 7px; font-size: 12px; }
+.beasts { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.beast { display: flex; flex-direction: column; align-items: center; gap: 2px; background: #1b1429; border: 1px solid var(--line); border-radius: 12px; padding: 8px 6px; text-align: center; color: var(--text); }
+.beast > span { height: 64px; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; }
+.beast > span canvas { image-rendering: pixelated; max-height: 64px; width: auto; }
+.beast b { font-size: 13px; line-height: 1.15; }
+.beast small { color: var(--muted); font-size: 11px; }
+.beast.elite { border-color: #b98b2e; }
+.beast.boss { border-color: #b04ad6; background: #24142f; }
+.beast.locked .sil canvas { filter: brightness(0) drop-shadow(0 0 2px #5b4a7a); opacity: .65; }
+.beast.on { grid-column: 1 / -1; align-items: stretch; text-align: left; }
+.beast.on > span, .beast.on > b, .beast.on > small { align-self: center; text-align: center; }
+.beast-more { margin-top: 6px; font-size: 13px; }
+.beast-more p { margin: 4px 0; }
+/* quadro de caças: mapa do mundo (10 zonas) */
+.worldmap { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 8px; margin-bottom: 4px; scrollbar-width: thin; }
+.worldmap .zone { flex: 0 0 118px; display: flex; flex-direction: column; gap: 1px; padding: 7px 8px; border-radius: 10px; border: 1px solid var(--line); background: #17111f; }
+.worldmap .zone em { font-style: normal; font-size: 11px; font-weight: 900; color: var(--muted); }
+.worldmap .zone b { font-size: 12.5px; line-height: 1.15; }
+.worldmap .zone small { font-size: 11px; color: var(--muted); }
+.worldmap .zone.open { border-color: #5fa05a; background: #172517; }
+.worldmap .zone.done { border-color: var(--gold); }
+.worldmap .zone.soon { opacity: .55; }

@@ -3,7 +3,7 @@
 // navegador (prévia offline, só solo e solo com a Lia).
 import {
   SPELLS, ITEMS, PREPARED_SLOTS, CLASSES, CLASS_ORDER, LOOKS, REGIONS, ENEMIES, SLOTS, ATTRS, LIA_PRICE, RECIPE_BY_ID, TALENT_BY_ID, PISTA_REGIONS,
-  addXp, demoCharacter, newCharacter, effectiveStats, normalizeCharacter, patrolKey, sellPrice, canEquip, firstClearItems, firstClearLearn,
+  addXp, demoCharacter, sanitizeTactics, type Tactics, newCharacter, effectiveStats, normalizeCharacter, patrolKey, sellPrice, canEquip, firstClearItems, firstClearLearn,
   attrPointsAt, talentPointsAt, spriteOf,
   type Character, type SpellId, type Slot, type RegionId, type Classe, type Look, type Tutorial, type Attrs, type ChapterStep,
 } from './data.ts'
@@ -46,6 +46,7 @@ export interface RoomState {
   result: { status: 'victory' | 'defeat'; rewards: Record<string, Reward>; story: boolean; retreat?: boolean; stage?: number; stages?: number } | null
   patrol: { on: boolean; takeover: 'none' | 'pending' | 'manual'; stopAfter: boolean; summary: PatrolSummary | null; reason: string }
   patrolDone: PatrolSummary | null
+  autoFight?: boolean // modo semiautomático: a IA luta só esta caçada pelo anfitrião
   chat: ChatMsg[]
   marks: Mark[]
   msgSeq: number
@@ -84,7 +85,8 @@ export type ClientMsg =
   | { t: 'retreat' }
   | { t: 'act'; a: Intent }
   | { t: 'next' }
-  | { t: 'patrol'; cmd: 'start' | 'takeover' | 'resume' | 'stopAfter' | 'cancelStop' | 'dismiss' }
+  | { t: 'patrol'; cmd: 'start' | 'semi' | 'takeover' | 'resume' | 'stopAfter' | 'cancelStop' | 'dismiss' }
+  | { t: 'tactics'; tactics: Partial<Tactics> }
   | { t: 'equip'; item: string }
   | { t: 'unequip'; slot: Slot }
   | { t: 'buy'; item: string; qty: number }
@@ -189,6 +191,7 @@ export class Hub {
         case 'coop': return this.coop(c, r, msg.cmd, msg)
         case 'story': return this.story(c, need(), msg.choice)
         case 'rename': return this.rename(c, r, msg.name)
+        case 'tactics': return this.setTactics(c, r, msg.tactics)
         case 'report': return this.report(c)
         case 'tutorial': return this.tutorial(c, msg.step)
         case 'hire': return this.hire(c, msg.who)
@@ -579,13 +582,15 @@ export class Hub {
         const inTutorial = !!pre.tutorial
         const rw: Reward = { name: pre.name, xp, gold, items, learned: [], regions: [], levelUps: 0, level: pre.level, first: false, recipes: [] }
         const ok = this.store.grantOnce(pid, 'enc:' + b.id, (ch) => {
+          ch.bestiary ??= {}
+          for (const u of dead) if (u.enemy) ch.bestiary[u.enemy] = (ch.bestiary[u.enemy] ?? 0) + 1
           rw.levelUps = addXp(ch, xp)
           ch.gold += gold
           for (const [id, q] of Object.entries(items)) ch.inventory[id] = (ch.inventory[id] ?? 0) + q
           rw.level = ch.level
         })
         if (!ok) rw.already = true
-        const manual = !(r.patrol.on && pid === r.hostId)
+        const manual = !((r.patrol.on || r.autoFight) && pid === r.hostId)
         // primeira vitória manual na região: recompensa garantida, patrulha liberada e próxima região revelada.
         // Na Fundição, só quando o chefe (último encontro) cai.
         const classe = pre.classe
@@ -659,6 +664,7 @@ export class Hub {
       if (r.patrol.summary) r.patrol.summary.reason = 'O herói caiu em combate'
     }
     r.result = { status: b.status as 'victory' | 'defeat', rewards, story, retreat: !!b.retreated, stage, stages }
+    r.autoFight = false // o semiautomático vale só para a caçada em que foi ligado
     // Fundição: a vitória segue a sequência; a derrota deixa "Tentar de novo" repetir o mesmo encontro com a vida cheia
     // (voltar à vila recomeça do primeiro)
     r.stage = b.status === 'victory' ? (finalStage ? 1 : stage + 1) : b.status === 'defeat' && region === 'fundicao' && r.variant !== 'desafio' && !b.retreated ? stage : 1
@@ -723,14 +729,22 @@ export class Hub {
       if (r.result?.story) throw new Error('Escolha o destino do sino antes de patrulhar')
       p.on = true
       p.takeover = 'none'
-      p.stopAfter = false
+      // "repetir caçadas" desligado: a patrulha luta esta incursão e volta
+      p.stopAfter = !sanitizeTactics(this.char(c.pid).tactics).repeat
       p.summary = { incursions: r.battle.status === 'active' ? 1 : 0, wins: 0, xp: 0, gold: 0, items: {}, levelUps: 0, region: r.region }
       r.patrolDone = null
       const evs: Ev[] = [this.say(r, 'Patrulha', `Patrulha iniciada. ${CLASSES[this.char(c.pid).classe].patrol}`, 'patrol')]
       if (r.battle.status !== 'active') evs.push(...this.newEncounter(r))
       return this.after(r, evs)
     }
-    if (!p.on) throw new Error('A patrulha não está ativa')
+    if (cmd === 'semi') {
+      if (r.battle.status !== 'active') throw new Error('Comece uma caçada para a IA lutar por você')
+      if (r.result?.story) throw new Error('Escolha o destino do sino antes')
+      r.autoFight = true
+      p.takeover = 'none'
+      return this.after(r, [this.say(r, 'Patrulha', 'Semiautomático: a IA luta esta caçada pela sua tática e para no fim.', 'patrol')])
+    }
+    if (!p.on && !r.autoFight) throw new Error('A patrulha não está ativa')
     if (cmd === 'takeover') {
       const cur = current(r.battle)
       p.takeover = r.battle.status === 'active' && cur?.owner === c.pid && !this.timers.has(r.id) ? 'manual' : 'pending'
@@ -763,7 +777,7 @@ export class Hub {
 
   private autoControlled(r: RoomState, u: Unit) {
     if (!u.owner) return true
-    if (r.kind === 'solo' && r.patrol.on && r.patrol.takeover !== 'manual' && u.owner === r.hostId) return true
+    if (r.kind === 'solo' && (r.patrol.on || r.autoFight) && r.patrol.takeover !== 'manual' && u.owner === r.hostId) return true
     return false
   }
 
@@ -843,6 +857,16 @@ export class Hub {
     if (!u) return
     const evs: Ev[] = []
     const away = u.kind === 'hero' && !this.autoControlled(r, u)
+    // tática: recuar com vida baixa e sem poção (só quando a IA joga pelo herói)
+    const tr = u.tactics?.retreat ?? 0
+    if (u.kind === 'hero' && !away && tr > 0 && u.hp < u.hpMax * tr && !(u.potions?.pocao_vida ?? 0) && r.kind === 'solo') {
+      this.clearTimer(r.id)
+      b.status = 'defeat'
+      b.retreated = true
+      if (r.patrol.summary) r.patrol.summary.reason = 'Recuou com vida baixa (tática)'
+      if (r.patrol.on) r.patrol.stopAfter = true
+      return this.after(r, [this.say(r, 'Patrulha', `${u.name} recuou com vida baixa, como manda a tática.`, 'patrol'), { k: 'end', status: 'defeat' }])
+    }
     // depois de uma ação livre (Passo Ágil) o herói replaneja do lugar novo, no mesmo turno
     for (let k = 0; k < 3 && b.status === 'active' && current(b)?.id === u.id; k++) {
       const plan = planFor(b, u)
@@ -1060,6 +1084,16 @@ export class Hub {
       this.save(r)
       this.broadcast(r, [])
     }
+  }
+
+  // tática do modo ocioso: salva no herói e vale já na batalha em andamento
+  private setTactics(c: Conn, r: RoomState | null, t: Partial<Tactics>) {
+    const ch = this.char(c.pid!)
+    ch.tactics = sanitizeTactics(t)
+    this.store.saveCharacter(c.pid!, ch)
+    this.pushChar(c.pid!)
+    const u = r?.battle.units.find((x) => x.owner === c.pid && x.kind === 'hero')
+    if (r && u) { u.tactics = ch.tactics; this.save(r) }
   }
 
   private rename(c: Conn, r: RoomState | null, name: string) {

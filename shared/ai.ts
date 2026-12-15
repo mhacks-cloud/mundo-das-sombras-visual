@@ -1,6 +1,6 @@
 // Decisões automáticas: patrulha de cada classe, Lia como auxiliar e o comportamento de cada criatura.
 // Só produzem intenções; quem aplica são as mesmas funções de regra usadas pelo jogador.
-import { SPELLS, type SpellId } from './data.ts'
+import { SPELLS, DEFAULT_TACTICS, type SpellId, type Tactics } from './data.ts'
 import { CANAL_ROW, HOLD_CELL, N } from './layout.ts'
 import { lineOfSight, lineCells, standable, charAt } from './maps.ts'
 import {
@@ -60,7 +60,17 @@ function bestArea(b: Battle, u: Unit, spell: SpellId, pos: XY[], score: (p: XY, 
 }
 
 // ------------------------------------------------------------------ heróis (patrulha e jogador ausente)
-interface Ctx { foes: Unit[]; pos: XY[]; danger: Set<string>; inDanger: boolean; posScore: (p: XY) => number }
+interface Ctx { foes: Unit[]; pos: XY[]; danger: Set<string>; inDanger: boolean; posScore: (p: XY) => number; prio: (f: Unit) => number }
+const tac = (u: Unit): Tactics => u.tactics ?? DEFAULT_TACTICS
+// preferência de alvo da tática (somada à pontuação de cada alvo)
+const DANGEROUS = new Set(['ranged', 'caster', 'support', 'archer', 'web', 'spark', 'summoner'])
+function prioOf(u: Unit): (f: Unit) => number {
+  const t = tac(u).target
+  if (t === 'fraco') return (f) => (1 - f.hp / f.hpMax) * 10
+  if (t === 'perigoso') return (f) => (DANGEROUS.has(f.behavior ?? '') ? 12 : 0)
+  if (t === 'elite') return (f) => (f.boss ? 14 : f.elite ? 12 : 0)
+  return () => 0
+}
 function context(b: Battle, u: Unit, keep = 4): Ctx {
   const foes = foesOf(b, u)
   const danger = dangerCells(b, u)
@@ -68,15 +78,20 @@ function context(b: Battle, u: Unit, keep = 4): Ctx {
   const safe = all.filter(([x, y]) => !danger.has(key(x, y)))
   const pos = safe.length ? safe : all
   const posScore = (p: XY) => Math.min(keep, nearest(b, u, p[0], p[1])) * 3 - (p[0] !== u.x || p[1] !== u.y ? 3 : 0)
-  return { foes, pos, danger, inDanger: danger.has(key(u.x, u.y)), posScore }
+  return { foes, pos, danger, inDanger: danger.has(key(u.x, u.y)), posScore, prio: prioOf(u) }
 }
 
 // regras comuns a todas as classes: poção com vida baixa e alavanca da Fundição
 function common(b: Battle, u: Unit, c: Ctx): Plan | null {
-  if (u.hp < u.hpMax * 0.35 && (u.potions?.pocao_vida ?? 0) > 0 && !b.acted && !(u.cls === 'clerigo' && u.mp >= spellCost(u, 'cura'))) {
+  const t = tac(u)
+  if (t.potion > 0 && u.hp < u.hpMax * t.potion && (u.potions?.pocao_vida ?? 0) > 0 && !b.acted && !(u.cls === 'clerigo' && u.spells.includes('cura') && u.mp >= spellCost(u, 'cura'))) {
     const p = c.pos.reduce((a, q) => (c.posScore(q) > c.posScore(a) ? q : a), c.pos[0])
     return { steps: withMove(u, p, { type: 'item', item: 'pocao_vida' }), reason: 'Vida baixa → Poção de Vida' }
   }
+  // recurso no fim e alguma habilidade preparada que ele pagaria: poção de recurso
+  const costs = u.spells.map((sp) => spellCost(u, sp)).filter((v) => v > 0)
+  if (t.manaPotion && costs.length && u.mp < Math.min(...costs) && u.mpMax >= Math.min(...costs) && (u.potions?.pocao_mana ?? 0) > 0 && !b.acted && c.foes.length >= 2)
+    return { steps: [{ type: 'item', item: 'pocao_mana' }], reason: 'Sem recurso → Poção de Recurso' }
   const f = b.forge
   if (f && f.warn.length && !b.acted) {
     // alavanca: abre a faixa segura de quem está no piso aceso e expõe o chefe
@@ -100,7 +115,7 @@ function basicAttack(b: Battle, u: Unit, c: Ctx, why: string): Plan | null {
     for (const f of c.foes) {
       if (!canHitFrom(b, u.basic, p[0], p[1], f.x, f.y, u)) continue
       const dmg = previewDamage(b, at(u, p), u.basic, f)
-      const score = (dmg >= f.hp ? 60 : 0) + dmg * 2 - f.hp * 0.5 + c.posScore(p) + (f.boss ? 2 : 0) + (f.exposed ? 8 : 0)
+      const score = (dmg >= f.hp ? 60 : 0) + dmg * 2 - f.hp * 0.5 + c.posScore(p) + (f.boss ? 2 : 0) + (f.exposed ? 8 : 0) + c.prio(f)
       if (!best || score > best.score) best = { score, pos: p, t: f }
     }
   if (!best) return null
@@ -277,7 +292,7 @@ export function planSummon(b: Battle, u: Unit): Plan {
 function planCleric(b: Battle, u: Unit, c: Ctx): Plan {
   const friends = friendsOf(b, u)
   if (u.spells.includes('cura') && u.mp >= spellCost(u, 'cura')) {
-    const hurt = friends.filter((f) => f.hp < f.hpMax * 0.6).sort((a, q) => a.hp / a.hpMax - q.hp / q.hpMax)[0]
+    const hurt = friends.filter((f) => f.hp < f.hpMax * tac(u).heal).sort((a, q) => a.hp / a.hpMax - q.hp / q.hpMax)[0]
     if (hurt) {
       const p = c.pos.filter((q) => hurt.id === u.id || dist(q[0], q[1], hurt.x, hurt.y) <= spellRange(u, 'cura')).sort((a, q) => c.posScore(q) - c.posScore(a))[0]
       if (p) { const tx = hurt.id === u.id ? p : ([hurt.x, hurt.y] as XY); return { steps: withMove(u, p, { type: 'cast', spell: 'cura', x: tx[0], y: tx[1] }), reason: `${hurt.id === u.id ? 'Vida baixa' : hurt.name + ' ferido'} → Cura` } }
@@ -296,7 +311,50 @@ function planCleric(b: Battle, u: Unit, c: Ctx): Plan {
   return basicAttack(b, u, { ...c, posScore: (p) => c.posScore(p) + inSeal(p) }, 'Alvo ao alcance → Raio de Luz') ?? advanceTo(b, u, c)
 }
 
+// a tática filtra as habilidades que a IA pode usar: as marcadas "nunca" e as que furariam a reserva de recurso
+// (curas não respeitam a reserva); as marcadas "prioridade" são tentadas antes do plano da classe
 export function planHero(b: Battle, u: Unit): Plan {
+  if (!u.tactics || !u.owner) return planHeroRaw(b, u)
+  const t = u.tactics
+  const all = u.spells
+  const heal = (sp: SpellId) => SPELLS[sp].effect === 'heal' || SPELLS[sp].effect === 'shield'
+  u.spells = all.filter((sp) => t.skills[sp] !== 'nunca' && (heal(sp) || u.mp - spellCost(u, sp) >= u.mpMax * t.reserve))
+  try {
+    const pr = u.spells.filter((sp) => t.skills[sp] === 'prioridade')
+    if (pr.length && foesOf(b, u).length) {
+      const c = context(b, u)
+      const first = common(b, u, c)
+      if (first) return first
+      for (const sp of pr) { const p = tryPriority(b, u, c, sp); if (p) return p }
+    }
+    return planHeroRaw(b, u)
+  } finally { u.spells = all }
+}
+// habilidade prioritária: o melhor uso dela a partir de alguma casa alcançável (mais inimigos atingidos, sem acertar aliados)
+function tryPriority(b: Battle, u: Unit, c: Ctx, sp: SpellId): Plan | null {
+  const s = SPELLS[sp]
+  if (u.mp < spellCost(u, sp) || s.free || ['dash', 'shadowstep', 'lever', 'summon'].includes(s.effect)) return null
+  if (s.effect === 'summon') return null
+  let best: { v: number; p: XY; x: number; y: number } | null = null
+  const ally = s.target === 'ally' || s.effect === 'heal' || s.effect === 'shield'
+  for (const p of c.pos) {
+    const me = at(u, p)
+    const cells: XY[] = s.target === 'self' ? [p] : ally ? friendsOf(b, u).map((f) => (f.id === u.id ? p : [f.x, f.y] as XY)) : c.foes.flatMap((f) => [[f.x, f.y] as XY, ...DIRS.map(([dx, dy]) => [f.x + dx, f.y + dy] as XY)])
+    for (const [x, y] of cells) {
+      const ev = evaluate(b, me, sp, x, y)
+      if (!ev.ok) continue
+      const hitFoes = ev.targets.filter((t) => t.team !== u.team)
+      const hitFriends = ev.targets.filter((t) => t.team === u.team)
+      const v = ally ? hitFriends.reduce((a, f) => a + (f.hpMax - f.hp), 0) - (hitFriends.every((f) => f.hp >= f.hpMax) ? 99 : 0)
+        : hitFoes.length * 10 + hitFoes.reduce((a, f) => a + c.prio(f), 0) - hitFriends.length * 30 + c.posScore(p) * 0.3
+      if (v > 0 && (!best || v > best.v)) best = { v, p, x, y }
+    }
+  }
+  if (!best) return null
+  return { steps: withMove(u, best.p, { type: 'cast', spell: sp, x: best.x, y: best.y }), reason: `Tática: ${s.name} primeiro` }
+}
+
+function planHeroRaw(b: Battle, u: Unit): Plan {
   if (!foesOf(b, u).length) return { steps: [{ type: 'end' }], reason: 'Sem inimigos' }
   const c = context(b, u, u.cls === 'paladino' || u.cls === 'assassino' ? 1 : 4)
   const common0 = common(b, u, c)

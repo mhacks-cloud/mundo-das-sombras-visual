@@ -591,8 +591,10 @@ export class Scene {
     const int = Math.floor(dev), half = Math.floor(dev * 2) / 2
     let s = dev
     if (dpr < 2) {
-      // tela de baixa densidade: só múltiplos inteiros de pixel físico, senão as linhas ficam desiguais
-      if (int >= 1) s = int
+      // tela de baixa densidade: prefere múltiplos inteiros de pixel físico (linhas iguais), mas não a ponto de
+      // encolher a cena: perdendo mais de 20% da área útil, aceita meio pixel e, por fim, a escala livre
+      if (int >= 1 && int / dev >= 0.8) s = int
+      else if (half >= 1 && half / dev >= 0.8) s = half
     } else if (int >= 1 && int / dev >= 0.92) s = int
     else if (half >= 1 && half / dev >= 0.94) s = half
     s = Math.max(0.5, s)

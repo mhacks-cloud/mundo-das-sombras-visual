@@ -4,7 +4,7 @@ import { N, inBounds } from './layout.ts'
 import { MAPS, standable, passable, lineOfSight, lineCells, forgeSet, leversOf, leverCovers, tileAt, type MapId, type MapDef, type Lever } from './maps.ts'
 import {
   SPELLS, ENEMIES, LIA, REGIONS, CLASSES, WEB_PENALTY, GUARD_FACTOR, CHARGE_POWER, RING_POWER, SEAL_FACTOR, SERVANT, effectiveStats, liaStats, spriteOf, servantStats,
-  type SpellId, type Character, type EnemyDef, type Behavior, type RegionId, type Classe, type Element,
+  type SpellId, type Character, type Tactics, sanitizeTactics, type EnemyDef, type Behavior, type RegionId, type Classe, type Element,
 } from './data.ts'
 import { statsAt, MONSTER_BY_ID } from './catalog.ts'
 
@@ -64,6 +64,7 @@ export interface Unit {
   res?: Partial<Record<Element, number>> // multiplicador por elemento (<1 resiste, >1 fraqueza)
   elite?: boolean
   summonCd?: number // criaturas que chamam reforços (Goblin Chefe, Ancião do Breu)
+  tactics?: Tactics // herói: como a IA joga por ele (semiautomático e patrulha)
   calls?: number // quantas vezes já chamou (o total é limitado: a luta sempre acaba)
   xp?: number // recompensa já escalada pelo nível da arena (criaturas do catálogo)
   gold?: number
@@ -896,6 +897,7 @@ export function heroUnit(owner: string, c: Character, x: number, y: number): Uni
     cls, talents: [...(c.talents ?? [])], pot: s.pot,
     webResist: s.webResist, ringMana: s.ringMana, ringUsed: false, allyGuard: s.allyGuard,
     potions: { pocao_vida: c.inventory.pocao_vida ?? 0, pocao_mana: c.inventory.pocao_mana ?? 0 },
+    tactics: sanitizeTactics(c.tactics),
     ...((c.talents ?? []).includes('ass_evasao') ? { evade: 1 } : {}),
   }
 }

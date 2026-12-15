@@ -634,6 +634,70 @@ export interface Character {
   hired?: string[] // auxiliares contratados (por enquanto, a Lia)
   recipes?: string[] // receitas descobertas além das conhecidas
   chapter?: Chapter | null
+  tactics?: Tactics // como a IA joga pelo herói (modo semiautomático e patrulha)
+  bestiary?: Record<string, number> // criaturas derrotadas por id (o bestiário abre aos poucos)
+}
+
+// ------------------------------------------------------------------ modo ocioso: tática da patrulha
+// manual: você joga; semi: a IA luta esta caçada por você e para no fim; auto: patrulha (luta e repete)
+export type IdleMode = 'manual' | 'semi' | 'auto'
+export type TargetPref = 'perto' | 'fraco' | 'perigoso' | 'elite'
+export type SkillUse = 'prioridade' | 'normal' | 'nunca'
+export interface Tactics {
+  mode: IdleMode
+  potion: number // usar poção de vida abaixo desta fração da vida (0 = nunca)
+  manaPotion: boolean // usar poção de recurso quando faltar para as habilidades
+  heal: number // curar aliados abaixo desta fração da vida (Healer)
+  reserve: number // guardar esta fração do recurso (habilidades só acima dela; curas não contam)
+  target: TargetPref
+  retreat: number // recuar da caçada abaixo desta fração da vida, sem poções (0 = nunca)
+  repeat: boolean // patrulha repete as caçadas (desligado: para depois desta)
+  skills: Partial<Record<SpellId, SkillUse>>
+}
+export const DEFAULT_TACTICS: Tactics = { mode: 'auto', potion: 0.35, manaPotion: true, heal: 0.6, reserve: 0, target: 'perto', retreat: 0, repeat: true, skills: {} }
+export const TARGET_NAMES: Record<TargetPref, string> = { perto: 'O mais perto', fraco: 'O mais ferido', perigoso: 'Quem ataca de longe ou cura', elite: 'Elites e chefes primeiro' }
+export const MODE_NAMES: Record<IdleMode, string> = { manual: 'Manual', semi: 'Semiautomática', auto: 'Automática' }
+const clamp01 = (v: unknown, lo = 0, hi = 0.9) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v * 20) / 20)) : null)
+// aceita só valores conhecidos (a tática vem do cliente)
+export function sanitizeTactics(t: Partial<Tactics> | undefined): Tactics {
+  const d = DEFAULT_TACTICS
+  const o = t ?? {}
+  const skills: Tactics['skills'] = {}
+  for (const [k, v] of Object.entries(o.skills ?? {})) if (SPELLS[k as SpellId] && (v === 'prioridade' || v === 'normal' || v === 'nunca')) skills[k as SpellId] = v
+  return {
+    mode: o.mode === 'manual' || o.mode === 'semi' || o.mode === 'auto' ? o.mode : d.mode,
+    potion: clamp01(o.potion) ?? d.potion,
+    manaPotion: typeof o.manaPotion === 'boolean' ? o.manaPotion : d.manaPotion,
+    heal: clamp01(o.heal, 0.2, 0.9) ?? d.heal,
+    reserve: clamp01(o.reserve, 0, 0.8) ?? d.reserve,
+    target: o.target && o.target in TARGET_NAMES ? o.target : d.target,
+    retreat: clamp01(o.retreat, 0, 0.5) ?? d.retreat,
+    repeat: typeof o.repeat === 'boolean' ? o.repeat : d.repeat,
+    skills,
+  }
+}
+// bestiário: 1 derrota revela a criatura; 5 mostram atributos e resistências; 10 mostram os drops
+export const BESTIARY_STEPS = [1, 5, 10]
+// criaturas de uma região: as fixas, as do encontro montado por dados, as elites que as substituem e as invocadas
+export function regionCreatures(r: RegionId): string[] {
+  const d = REGIONS[r]
+  const ids = new Set<string>([...d.creatures, ...(d.spawns ?? []).flatMap((s) => [s.id, ...(s.alt ? [s.alt] : [])])])
+  for (const id of [...ids]) { const sm = ENEMIES[id]?.summon; if (sm) ids.add(sm) }
+  return [...ids].filter((id) => ENEMIES[id])
+}
+// bestiário em grupos (os mesmos do quadro de caças); o que não aparece em região nenhuma fica em "Outras"
+export function bestiaryGroups(): { name: string; ids: string[] }[] {
+  const out: { name: string; ids: string[] }[] = []
+  const seen = new Set<string>()
+  for (const r of REGION_ORDER) {
+    const name = regionGroup(r)
+    let g = out.find((x) => x.name === name)
+    if (!g) out.push((g = { name, ids: [] }))
+    for (const id of regionCreatures(r)) if (!seen.has(id)) { seen.add(id); g.ids.push(id) }
+  }
+  const rest = Object.keys(ENEMIES).filter((id) => !seen.has(id))
+  if (rest.length) out.push({ name: 'Outras criaturas', ids: rest })
+  return out.filter((g) => g.ids.length)
 }
 
 // atributos base por nível (o nível 10 reproduz o Zarathos aprovado: 52 vida, 36 mana, 14 ataque)
@@ -674,6 +738,12 @@ export function normalizeCharacter(c: Character): boolean {
   if (!c.look) { c.look = 'violeta'; changed = true }
   if (!c.classe || !CLASSES[c.classe]) { c.classe = 'mago'; changed = true }
   if (!c.regions.includes('cripta')) { c.regions.unshift('cripta'); changed = true }
+  // bestiário (fase 5): saves antigos já registram as criaturas das regiões que venceram
+  if (!c.bestiary) {
+    c.bestiary = {}
+    for (const r of REGION_ORDER) if (c.regions.includes(patrolKey(r))) for (const id of REGIONS[r].creatures.concat((REGIONS[r].spawns ?? []).map((x) => x.id))) c.bestiary[id] ??= 1
+    changed = true
+  }
   // save de antes da fase 5 (a Cripta levava direto ao antigo Bosque): mantém a Clareira revelada
   if (c.regions.includes(patrolKey('cripta')) && !c.regions.includes('trilha') && !c.regions.includes('bosque')) { c.regions.push('bosque'); changed = true }
   for (const r of REGION_ORDER) {

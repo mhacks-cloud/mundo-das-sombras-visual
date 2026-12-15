@@ -6,6 +6,7 @@ import {
   xpToNext, effectiveStats, statsWith, regionDrops, patrolKey, regionName, sellPrice, spriteOf, portraitOf as portraitName,
   LIA_PRICE, liaStats, ATTRS, ATTR_INFO, attrPointsAt, talentPointsAt, TALENTS, TALENT_TIERS, TALENT_BY_ID, RECIPES, sourcesOf,
   firstClearItems, firstClearLearn, PISTA_REGIONS, canEquip, levelsLabel, regionGroup,
+  sanitizeTactics, bestiaryGroups, MODE_NAMES, TARGET_NAMES, BESTIARY_STEPS, ELEMENT_NAMES, type Tactics, type IdleMode,
   type Character, type SpellId, type RegionId, type Slot, type Look, type Classe, type Tutorial, type Attrs, type Stats,
 } from '../../shared/data.ts'
 import { MAX_PARTY, type RoomState, type ChatMsg, type Reward, type PatrolSummary, type ClientMsg, type HeroCard, type Party } from '../../shared/hub.ts'
@@ -15,6 +16,7 @@ import {
   type Battle, type Unit, type XY, type Ev,
 } from '../../shared/rules.ts'
 import { N } from '../../shared/layout.ts'
+import { ZONES, ROLES } from '../../shared/catalog.ts'
 import { MAPS, NPCS, SPOTS, GATE_CELLS, VILA_SPAWN, VILA_RETURN, standable, type Npc } from '../../shared/maps.ts'
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
@@ -66,7 +68,8 @@ const st = {
   turnKey: '',
   dismissed: '',
   panel: null as Panel,
-  tab: 'ficha' as 'ficha' | 'mochila' | 'grimorio' | 'pontos',
+  tab: 'ficha' as 'ficha' | 'mochila' | 'grimorio' | 'pontos' | 'tatica' | 'bestiario',
+  beastSel: null as string | null,
   attrDraft: null as Attrs | null, // pontos ainda não confirmados
   talentDraft: null as string[] | null,
   hireAsk: false,
@@ -602,8 +605,9 @@ const mine = (): Unit | undefined => battle()?.units.find((u) => u.owner === st.
 const regionOf = (): RegionId => st.room?.region ?? 'cripta'
 function patrolControls() {
   const r = st.room
-  return !!r && r.kind === 'solo' && r.patrol.on && r.patrol.takeover !== 'manual'
+  return !!r && r.kind === 'solo' && (r.patrol.on || !!r.autoFight) && r.patrol.takeover !== 'manual'
 }
+const tactics = (): Tactics => sanitizeTactics(st.char?.tactics)
 function isMyTurn() {
   const b = battle()
   if (st.mode !== 'battle' || !b || b.status !== 'active' || backlog > 0) return false
@@ -798,7 +802,7 @@ function render() {
   if (b.status === 'lobby') { bt = r.code ? 'SALA ' + r.code : 'SALA'; bc = 'wait' }
   else if (b.status === 'victory') { bt = 'VITÓRIA'; bc = r.patrol.on ? 'patrol' : '' }
   else if (b.status === 'defeat') { bt = r.result?.retreat ? 'RECUO' : 'DERROTA'; bc = 'enemy' }
-  else if (patrolControls()) { bt = 'PATRULHANDO'; bc = 'patrol' }
+  else if (patrolControls()) { bt = r.patrol.on ? 'PATRULHANDO' : 'AUTOMÁTICO'; bc = 'patrol' }
   else if (cur?.owner === st.me) { bt = 'SEU TURNO' }
   else if (cur?.team === 'enemy') { bt = 'TURNO INIMIGO'; bc = 'enemy' }
   else if (cur) { bt = 'TURNO DE ' + cur.name.toUpperCase(); bc = 'wait' }
@@ -808,9 +812,16 @@ function render() {
   pill.hidden = true
   pill.className = 'pill'
   if (r.kind === 'solo' && r.hostId === st.me && unlockedPatrol() && !st.char?.tutorial) { // no tutorial a patrulha fica para depois
-    if (!r.patrol.on) { pill.hidden = false; pill.textContent = '▶ Patrulhar'; pill.dataset.act = 'patrol' }
-    else if (r.patrol.takeover === 'manual') { pill.hidden = false; pill.textContent = '↩ Devolver à patrulha'; pill.className = 'pill on'; pill.dataset.act = 'resume' }
-  }
+    if (!r.patrol.on && !r.autoFight) {
+      // modo da tática: Automática patrulha (luta e repete); Semiautomática luta só esta caçada; Manual não oferece
+      const mode = tactics().mode
+      if (mode === 'auto') { pill.hidden = false; pill.textContent = '▶ Patrulhar'; pill.dataset.act = 'patrol' }
+      else if (mode === 'semi' && b.status === 'active') { pill.hidden = false; pill.textContent = '▶ Lutar por mim'; pill.dataset.act = 'semi' }
+    } else if (r.patrol.takeover === 'manual') { pill.hidden = false; pill.textContent = r.patrol.on ? '↩ Devolver à patrulha' : '↩ Devolver à IA'; pill.className = 'pill on'; pill.dataset.act = 'resume' }
+  } else if (r.kind === 'solo' && r.hostId === st.me && !st.char?.tutorial && !r.autoFight && tactics().mode === 'semi' && b.status === 'active') {
+    // o semiautomático não precisa da região vencida
+    pill.hidden = false; pill.textContent = '▶ Lutar por mim'; pill.dataset.act = 'semi'
+  } else if (r.autoFight && r.patrol.takeover === 'manual' && r.hostId === st.me) { pill.hidden = false; pill.textContent = '↩ Devolver à IA'; pill.className = 'pill on'; pill.dataset.act = 'resume' }
   $('retreat').hidden = !(b.status === 'active' && r.hostId === st.me && !r.patrol.on)
 
   const last = r.chat.at(-1)
@@ -1013,7 +1024,10 @@ function renderLobby(r: RoomState, name: HTMLElement, meta: HTMLElement, btn: HT
 
 function renderPatrol(r: RoomState) {
   const s = r.patrol.summary
-  $('pcount').textContent = s ? `Incursão ${Math.max(1, s.incursions)} · ${s.wins} vitória${s.wins === 1 ? '' : 's'} · +${s.xp} XP` : ''
+  $('pbar-title').textContent = r.patrol.on ? 'Patrulhando' : 'Semiautomático'
+  $('pstop').hidden = !r.patrol.on
+  if (!r.patrol.on) $('pcount').textContent = '· esta caçada'
+  else $('pcount').textContent = s ? `Incursão ${Math.max(1, s.incursions)} · ${s.wins} vitória${s.wins === 1 ? '' : 's'} · +${s.xp} XP` : ''
   $('preason').textContent = r.patrol.reason ? 'Decisão: ' + r.patrol.reason : 'Analisando o tabuleiro…'
   const take = $<HTMLButtonElement>('ptake')
   take.disabled = r.patrol.takeover === 'pending'
@@ -1100,7 +1114,7 @@ function bindUI() {
   $('confirm').onclick = onConfirm
   $('portrait').onclick = () => openSheet('ficha')
   $('chat').onclick = () => (st.mode === 'village' ? (nearbyTarget() ? interact(nearbyTarget()!) : openChat()) : openChat())
-  $('pill').onclick = () => send({ t: 'patrol', cmd: $('pill').dataset.act === 'resume' ? 'resume' : 'start' })
+  $('pill').onclick = () => { const a = $('pill').dataset.act; send({ t: 'patrol', cmd: a === 'resume' ? 'resume' : a === 'semi' ? 'semi' : 'start' }) }
   $('retreat').onclick = () => {
     showModal(`<div class="sheet"><h2>Recuar para a vila?</h2><p>A caçada termina sem recompensa. Poções já usadas não voltam. Seu progresso fica salvo.</p>
       <div class="btns"><button class="btn alt" data-act="close">Continuar lutando</button><button class="btn" data-act="retreat">Recuar</button></div></div>`, 'talk')
@@ -1137,6 +1151,17 @@ function bindUI() {
     const arg = a.dataset.arg ?? ''
     switch (act) {
       case 'close': return closePanel()
+      case 'tac': { const [k, v] = arg.split(':'); const t: Tactics = { ...tactics(), skills: { ...tactics().skills } }
+        if (k === 'skill') { const [sp, use] = v.split('='); t.skills[sp as SpellId] = use as 'prioridade' | 'normal' | 'nunca' }
+        else if (k === 'mode') t.mode = v as IdleMode
+        else if (k === 'target') t.target = v as Tactics['target']
+        else if (k === 'manaPotion' || k === 'repeat') t[k] = v === '1'
+        else if (k === 'potion' || k === 'heal' || k === 'reserve' || k === 'retreat') t[k] = Number(v)
+        st.char = { ...st.char!, tactics: t } // resposta imediata; o servidor confirma com a ficha
+        openSheet('tatica')
+        return send({ t: 'tactics', tactics: t }) }
+      case 'beast': st.beastSel = st.beastSel === arg ? null : arg; return openSheet('bestiario')
+      case 'lowfx': scene.setLowFx(arg === '1'); return openSheet('tatica')
       case 'tab': st.bagSel = null; st.slotSel = null; st.attrDraft = null; st.talentDraft = null; return openSheet(arg as typeof st.tab)
       case 'bagSel': st.bagSel = st.bagSel === arg ? null : arg; st.slotSel = null; return openSheet('mochila')
       case 'slotSel': st.slotSel = st.slotSel === arg ? null : (arg as Slot); st.bagSel = null; return openSheet('mochila')
@@ -1276,7 +1301,7 @@ function openSheet(tab: typeof st.tab) {
   const es = effectiveStats(c)
   const inBattle = st.mode === 'battle' && st.room?.battle.status === 'active'
   const free = attrPointsAt(c.level) - ATTRS.reduce((a, k) => a + (c.attrs?.[k] ?? 0), 0) + talentPointsAt(c.level) - (c.talents?.length ?? 0)
-  const tabs = `<div class="tabs">${(['ficha', 'mochila', 'grimorio', 'pontos'] as const).map((t) => `<button data-act="tab" data-arg="${t}" class="${t === tab ? 'on' : ''}">${{ ficha: 'Ficha', mochila: 'Mochila', grimorio: c.classe === 'mago' ? 'Grimório' : 'Habilidades', pontos: 'Pontos' + (free > 0 ? ` <em class="dot">${free}</em>` : '') }[t]}</button>`).join('')}</div>`
+  const tabs = `<div class="tabs">${(['ficha', 'mochila', 'grimorio', 'pontos', 'tatica', 'bestiario'] as const).map((t) => `<button data-act="tab" data-arg="${t}" class="${t === tab ? 'on' : ''}">${{ ficha: 'Ficha', mochila: 'Mochila', grimorio: c.classe === 'mago' ? 'Grimório' : 'Habilidades', pontos: 'Pontos' + (free > 0 ? ` <em class="dot">${free}</em>` : ''), tatica: 'Tática', bestiario: 'Bestiário' }[t]}</button>`).join('')}</div>`
   let body = ''
   if (tab === 'ficha') {
     const camp = st.room?.hostId === st.me ? st.room?.campaign.choices.sino : undefined
@@ -1318,6 +1343,10 @@ function openSheet(tab: typeof st.tab) {
       ${inBattle ? '<p>Em combate: equipamentos só trocam fora da batalha.</p>' : ''}`
   } else if (tab === 'pontos') {
     body = pointsHtml(c, inBattle)
+  } else if (tab === 'tatica') {
+    body = tacticsHtml(c)
+  } else if (tab === 'bestiario') {
+    body = bestiaryHtml(c)
   } else {
     const basic = SPELLS[CLASSES[c.classe].basic]
     body = `<p>Escolha até ${PREPARED_SLOTS} habilidades. As preparadas entram na próxima caçada; ${esc(basic.name)} (${esc(basic.verb)}) está sempre disponível.</p>
@@ -1330,6 +1359,65 @@ function openSheet(tab: typeof st.tab) {
       ${inBattle ? '<p>Você está em combate: a troca vale na próxima caçada.</p>' : ''}`
   }
   showModal(`<div class="sheet">${closeX}<h2>${esc(c.name)}</h2>${tabs}${body}${sheetFoot()}</div>`, 'sheet')
+  if (tab === 'bestiario') stills(2)
+}
+
+// ------------------------------------------------------------------ tática do modo ocioso
+const pct = (v: number) => (v ? Math.round(v * 100) + '%' : 'nunca')
+function seg(key: string, cur: string | number | boolean, opts: [string | number | boolean, string][]) {
+  return `<div class="seg">${opts.map(([v, label]) => { const val = typeof v === 'boolean' ? (v ? '1' : '0') : String(v); return `<button data-act="tac" data-arg="${key}:${val}" class="${v === cur ? 'on' : ''}">${esc(label)}</button>` }).join('')}</div>`
+}
+function tacticsHtml(c: Character) {
+  const t = sanitizeTactics(c.tactics)
+  const desc: Record<IdleMode, string> = {
+    manual: 'Você joga todos os turnos. A IA só age se você ficar ausente.',
+    semi: 'Durante uma caçada, “Lutar por mim” entrega os turnos à IA até o fim dela. Você assume quando quiser.',
+    auto: 'Patrulha: depois de vencer a região uma vez, o herói luta sozinho e pode repetir as caçadas.',
+  }
+  const healer = c.classe === 'clerigo'
+  const pool = [...c.prepared]
+  const lowFx = localStorage.getItem('mds-lowfx') === '1'
+  return `<p class="muted">A tática vale para o semiautomático, para a patrulha e para quando você fica ausente.</p>
+    <h3>Modo</h3>${seg('mode', t.mode, (['manual', 'semi', 'auto'] as const).map((m) => [m, MODE_NAMES[m]]))}<p class="muted">${esc(desc[t.mode])}</p>
+    <h3>Alvo preferido</h3>${seg('target', t.target, (Object.keys(TARGET_NAMES) as Tactics['target'][]).map((k) => [k, TARGET_NAMES[k]]))}
+    <h3>Poção de Vida abaixo de</h3>${seg('potion', t.potion, [[0, 'nunca'], [0.25, '25%'], [0.35, '35%'], [0.5, '50%'], [0.65, '65%']])}
+    <h3>Poção de ${esc(CLASSES[c.classe].res)} quando faltar</h3>${seg('manaPotion', t.manaPotion, [[true, 'usar'], [false, 'guardar']])}
+    ${healer ? `<h3>Curar aliados abaixo de</h3>${seg('heal', t.heal, [[0.4, '40%'], [0.6, '60%'], [0.8, '80%']])}` : ''}
+    <h3>Reservar ${esc(CLASSES[c.classe].res.toLowerCase())}</h3>${seg('reserve', t.reserve, [[0, 'não'], [0.2, '20%'], [0.4, '40%']])}<p class="muted">Habilidades só gastam acima da reserva${healer ? '; curas e escudos ignoram a reserva' : ''}.</p>
+    <h3>Recuar com vida abaixo de</h3>${seg('retreat', t.retreat, [[0, 'nunca'], [0.15, '15%'], [0.25, '25%'], [0.35, '35%']])}<p class="muted">Só recua quando não tem mais Poção de Vida. Vale no modo solo.</p>
+    <h3>Patrulha repete as caçadas</h3>${seg('repeat', t.repeat, [[true, 'repetir'], [false, 'só uma']])}
+    <h3>Habilidades preparadas</h3>
+    ${pool.length ? pool.map((sp) => `<div class="row">${icon(SPELLS[sp].icon)}<div class="grow"><b>${esc(SPELLS[sp].name)}</b><small>${SPELLS[sp].cost} de ${esc(CLASSES[c.classe].res.toLowerCase())}</small></div>${seg('skill', `${sp}=${t.skills[sp] ?? 'normal'}`, [[`${sp}=prioridade`, 'Prioridade'], [`${sp}=normal`, 'Normal'], [`${sp}=nunca`, 'Nunca']])}</div>`).join('') : '<p>Nenhuma habilidade preparada.</p>'}
+    <h3>Efeitos visuais</h3><div class="seg"><button data-act="lowfx" data-arg="0" class="${lowFx ? '' : 'on'}">Completos</button><button data-act="lowfx" data-arg="1" class="${lowFx ? 'on' : ''}">Reduzidos</button></div><p class="muted">Reduzidos: sem raios de luz e com menos partículas (aparelhos mais fracos).</p>`
+}
+
+// ------------------------------------------------------------------ bestiário: abre conforme as derrotas
+function bestiaryHtml(c: Character) {
+  const kills = c.bestiary ?? {}
+  const groups = bestiaryGroups()
+  const total = groups.reduce((a, g) => a + g.ids.length, 0)
+  const seen = groups.reduce((a, g) => a + g.ids.filter((id) => (kills[id] ?? 0) > 0).length, 0)
+  const later = ZONES.filter((z) => !z.ready)
+  return `<p class="muted">${seen} de ${total} criaturas registradas. Derrote ${BESTIARY_STEPS[0]}× para revelar, ${BESTIARY_STEPS[1]}× para ver atributos e resistências e ${BESTIARY_STEPS[2]}× para ver o que deixam cair.</p>
+    ${groups.map((g) => `<h3>${esc(g.name)}</h3><div class="beasts">${g.ids.map((id) => beastCard(id, kills[id] ?? 0)).join('')}</div>`).join('')}
+    ${later.length ? `<h3>Em preparação</h3><p class="muted">${later.map((z) => esc(z.name) + ' (' + levelsLabel(z.levels) + ')').join(' · ')}</p>` : ''}`
+}
+function beastCard(id: string, n: number) {
+  const m = ENEMIES[id]
+  const kind = m.boss ? 'Chefe' : m.elite ? 'Elite' : 'Criatura'
+  if (!n) return `<div class="beast locked"><span class="sil" data-sprite="${m.sprite}"></span><b>???</b><small>${kind}${m.level ? ' · nível ' + m.level : ''}</small></div>`
+  const open = st.beastSel === id
+  const res = Object.entries(m.res ?? {}) as [keyof typeof ELEMENT_NAMES, number][]
+  const weak = res.filter(([, v]) => v > 1).map(([k]) => ELEMENT_NAMES[k])
+  const strong = res.filter(([, v]) => v < 1).map(([k]) => ELEMENT_NAMES[k])
+  const stats = m.role ? (() => { const r = ROLES[m.role]; return `papel ${esc(m.role)} · vida ×${r.hp} · ataque ×${r.atk} (escala com o nível da arena)` })() : `vida ${m.hp} · ataque ${m.atk} · defesa ${m.def} · movimento ${m.mov}`
+  const more = open ? `<div class="beast-more">
+      <p>${esc(m.hint)}</p>
+      ${m.abilities?.length ? `<p><b>Habilidades:</b> ${m.abilities.map(esc).join(' · ')}</p>` : `<p><b>Golpe:</b> ${esc(SPELLS[m.attack].name)}</p>`}
+      ${n >= BESTIARY_STEPS[1] ? `<p><b>Atributos:</b> ${stats}</p><p><b>Fraco a:</b> ${weak.join(', ') || '—'} · <b>Resiste:</b> ${strong.join(', ') || '—'}</p>` : `<p class="muted">Derrote mais ${BESTIARY_STEPS[1] - n}× para ver atributos e resistências.</p>`}
+      ${n >= BESTIARY_STEPS[2] ? `<p><b>Deixa cair:</b> ${m.drops.map((d) => esc(ITEMS[d.item]?.name ?? d.item) + ' ' + Math.round(d.chance * 100) + '%').join(' · ') || '—'}</p>` : `<p class="muted">Derrote mais ${BESTIARY_STEPS[2] - n}× para ver o que deixa cair.</p>`}
+    </div>` : ''
+  return `<div class="beast tap ${m.boss ? 'boss' : m.elite ? 'elite' : ''} ${open ? 'on' : ''}" data-act="beast" data-arg="${id}"><span data-sprite="${m.sprite}"></span><b>${esc(m.name)}</b><small>${kind}${m.level ? ' · nível ' + m.level : ''} · ${n}×</small>${more}</div>`
 }
 
 function togglePrepared(id: SpellId) {
@@ -1574,12 +1662,22 @@ function regionPreview(r: RegionId) {
   }
   return c
 }
+// mapa do mundo: as 10 zonas do catálogo (níveis 1–100); só as prontas têm arenas jogáveis
+function worldMapHtml(c: Character) {
+  return `<div class="worldmap" role="list" aria-label="Mapa do mundo">${ZONES.map((z, i) => {
+    const open = z.ready && z.arenas.some((r) => c.regions.includes(r))
+    const done = z.ready && z.arenas.every((r) => c.regions.includes(patrolKey(r as RegionId)))
+    return `<div role="listitem" class="zone ${z.ready ? (open ? 'open' : 'ready') : 'soon'}${done ? ' done' : ''}" title="${esc(z.identity)}"><em>${i + 1}</em><b>${esc(z.name)}</b><small>${levelsLabel(z.levels)} · ${z.ready ? (done ? 'concluída' : open ? 'aberta' : 'bloqueada') : 'em preparação'}</small></div>`
+  }).join('')}</div>`
+}
+
 function openHunts(fromScout = false) {
   const c = st.char
   if (!c) return
   let html = ''
   if (!st.hunt) {
     html = `<h2>Quadro de caçadas</h2><p>${fromScout ? '“Escolha para onde ir. Eu marco o caminho no portão.” — Vesna' : 'O portão leva às trilhas da região. Escolha um destino.'}</p>
+      ${worldMapHtml(c)}
       ${REGION_ORDER.map((r, i) => {
         const d = REGIONS[r]
         const head = i === 0 || regionGroup(REGION_ORDER[i - 1]) !== regionGroup(r) ? `<h3 class="zone-head">${esc(regionGroup(r))}</h3>` : ''
@@ -1588,7 +1686,7 @@ function openHunts(fromScout = false) {
         const warn = open && r !== 'cripta' && c.level < d.levels[0] - 1 ? ' · <span class="warn">acima do seu nível</span>' : ''
         return head + `<button class="row region ${open ? 'tap' : 'locked'}${r === 'cripta' && tutStep() ? ' pulse' : ''}" ${open ? `data-act="huntSel" data-arg="${r}"` : 'disabled'}>
           <div class="grow"><b>${esc(d.name)} ${won ? '<span class="tag eq">vencida</span>' : open ? '<span class="tag">nova</span>' : '<span class="tag lock">bloqueada</span>'}</b>
-          <small>${d.arena ? esc(d.arena) + ' · ' : ''}${levelsLabel(d.levels)}${warn} ·${open ? esc(d.blurb) : esc(d.discover)}</small></div>${open ? '<span class="chev">›</span>' : ''}</button>`
+          <small>${d.arena ? esc(d.arena) + ' · ' : ''}${levelsLabel(d.levels)}${warn} · ${open ? esc(d.blurb) : esc(d.discover)}</small></div>${open ? '<span class="chev">›</span>' : ''}</button>`
       }).join('')}
       ${st.coop ? `<h3>Com amigos</h3><div class="inrow"><input id="joinCode" maxlength="6" placeholder="Código da sala" autocapitalize="characters"><button class="btn alt" data-act="coopJoin">Entrar</button></div>` : '<p class="muted">Grupo com amigos: <span class="tag lock">só no servidor</span></p>'}`
   } else {
