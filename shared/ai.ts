@@ -5,7 +5,7 @@ import { CANAL_ROW, HOLD_CELL, N } from './layout.ts'
 import { lineOfSight, lineCells, standable, charAt } from './maps.ts'
 import {
   type Battle, type Unit, type XY, reachable, destinations, foesOf, friendsOf, dist, areaCells, unitAt, distanceField, key, DIRS, alive,
-  mapOf, needsSight, previewDamage, guarded, evaluate, spellRange, spellCost, healOf, sealAt, lineFrom, ringCells, shadowLanding, rangeCells, canCall, tombTarget,
+  mapOf, needsSight, previewDamage, guarded, evaluate, spellRange, spellCost, healOf, sealAt, lineFrom, ringCells, shadowLanding, rangeCells, canCall, tombTarget, prismTarget,
 } from './rules.ts'
 
 export type Intent =
@@ -16,6 +16,7 @@ export type Intent =
   | { type: 'charge' }
   | { type: 'ringMark' }
   | { type: 'tombMark'; x: number; y: number }
+  | { type: 'prismMark'; x: number; y: number }
   | { type: 'ring' }
   | { type: 'call' }
   | { type: 'end' }
@@ -308,6 +309,13 @@ function planCleric(b: Battle, u: Unit, c: Ctx): Plan {
   const friends = friendsOf(b, u)
   if (u.spells.includes('cura') && u.mp >= spellCost(u, 'cura')) {
     const hurt = friends.filter((f) => f.hp < f.hpMax * tac(u).heal).sort((a, q) => a.hp / a.hpMax - q.hp / q.hpMax)[0]
+    // ferido mas não por um fio, e um Raio de Luz derruba alguém agora: derruba (curar sem parar enquanto
+    // três batem não acaba nunca; um inimigo a menos corta o dano que entra)
+    if (hurt?.id === u.id && u.hp >= u.hpMax * 0.3) {
+      const kill = c.pos.flatMap((p) => c.foes.filter((f) => canHitFrom(b, u.basic, p[0], p[1], f.x, f.y, u) && previewDamage(b, at(u, p), u.basic, f) >= f.hp).map((f) => ({ p, f })))
+        .sort((a, q) => c.posScore(q.p) - c.posScore(a.p))[0]
+      if (kill) return { steps: withMove(u, kill.p, { type: 'cast', spell: u.basic, x: kill.f.x, y: kill.f.y }), reason: 'Ferido, mas um Raio de Luz derruba ' + kill.f.name }
+    }
     if (hurt) {
       const p = c.pos.filter((q) => hurt.id === u.id || dist(q[0], q[1], hurt.x, hurt.y) <= spellRange(u, 'cura')).sort((a, q) => c.posScore(q) - c.posScore(a))[0]
       if (p) { const tx = hurt.id === u.id ? p : ([hurt.x, hurt.y] as XY); return { steps: withMove(u, p, { type: 'cast', spell: 'cura', x: tx[0], y: tx[1] }), reason: `${hurt.id === u.id ? 'Vida baixa' : hurt.name + ' ferido'} → Cura` } }
@@ -597,6 +605,14 @@ export function planEnemy(b: Battle, u: Unit): Plan {
       const t = !u.chargeCd ? tombTarget(b, u) : null
       if (t) return { steps: [{ type: 'tombMark', x: t[0], y: t[1] }], reason: 'marca as lápides' }
       if (canCall(b, u)) return { steps: [{ type: 'call' }], reason: 'ergue os mortos' }
+      return approach(b, u, null, 'avança')
+    }
+    case 'prism': {
+      // Colosso de Quartzo: feixe marcado → dispara; sem recarga, marca a cruz no melhor alvo; faz brotar gosmas
+      if (u.charge?.length) return { steps: [{ type: 'ring' }], reason: 'Feixe Prismático!' }
+      const t = !u.chargeCd ? prismTarget(b, u) : null
+      if (t) return { steps: [{ type: 'prismMark', x: t[0], y: t[1] }], reason: 'acende o feixe' }
+      if (canCall(b, u)) return { steps: [{ type: 'call' }], reason: 'faz brotar gosmas' }
       return approach(b, u, null, 'avança')
     }
     case 'guard':

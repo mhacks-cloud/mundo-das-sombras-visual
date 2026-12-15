@@ -1,7 +1,7 @@
 // depuração: mostra o plano de cada turno de uma batalha simulada (node tools/trace.ts <região> <classe> <nível> [seed] [lia])
 import { REGIONS, SPELLS, type RegionId, type Classe } from '../shared/data.ts'
 import { MAPS } from '../shared/maps.ts'
-import { createBattle, current, heroUnit, liaUnit, encounterFor, applyMove, applyCast, applyItem, applyTelegraph, applyCharge, applyRingMark, applyTombMark, applyRing, applyCall, advance, checkEnd, type Battle } from '../shared/rules.ts'
+import { createBattle, current, heroUnit, liaUnit, encounterFor, applyMove, applyCast, applyItem, applyTelegraph, applyCharge, applyRingMark, applyTombMark, applyPrismMark, applyRing, applyCall, advance, checkEnd, type Battle } from '../shared/rules.ts'
 import { planFor } from '../shared/ai.ts'
 import { testHero, seeded } from './sim.ts'
 const [reg, cls, lvl, seed, lia] = process.argv.slice(2)
@@ -26,6 +26,7 @@ for (let g = 0; g < 400 && b.status === 'active'; g++) {
       else if (s.type === 'charge') { applyCharge(b, u); advance(b) }
       else if (s.type === 'ringMark') { applyRingMark(b, u); advance(b) }
       else if (s.type === 'tombMark') { applyTombMark(b, u, s.x, s.y); advance(b) }
+      else if (s.type === 'prismMark') { applyPrismMark(b, u, s.x, s.y); advance(b) }
       else if (s.type === 'ring') { applyRing(b, u); advance(b) }
       else if (s.type === 'call') { applyCall(b, u); advance(b) }
       else advance(b)

@@ -1202,7 +1202,7 @@ function bindUI() {
       case 'hireYes': return send({ t: 'hire', who: 'lia' })
       case 'coopDesafio': closePanel(false); return send({ t: 'coop', cmd: 'create', variant: 'desafio' })
       case 'coopReady': return send({ t: 'coop', cmd: 'ready', ready: !st.room?.ready[st.me] })
-      case 'keep': st.kept.add(arg); if (st.crafted === arg) st.crafted = ''; toast(ITEMS[arg].name + ' guardada na mochila'); return st.panel === 'craft' ? openWorkshop() : st.panel === 'result' && st.room?.result ? openResult(st.room.result, st.room.region) : openSheet('mochila')
+      case 'keep': st.kept.add(arg); if (st.crafted === arg) st.crafted = ''; toast('Na mochila: ' + ITEMS[arg].name); return st.panel === 'craft' ? openWorkshop() : st.panel === 'result' && st.room?.result ? openResult(st.room.result, st.room.region) : openSheet('mochila')
       case 'attr': { const [k, d] = arg.split(':'); return changeAttr(k, Number(d)) }
       case 'attrSave': { const a = st.attrDraft; if (a) send({ t: 'attrs', attrs: a }); return }
       case 'attrUndo': st.attrDraft = null; return openSheet('pontos')

@@ -10,7 +10,7 @@ import {
 import { inBounds } from './layout.ts'
 import { MAPS } from './maps.ts'
 import {
-  type Battle, type Ev, type Unit, type XY, applyCast, applyMove, applyItem, applyTelegraph, applyCharge, applyRingMark, applyTombMark, applyCall, canCall, applyRing, advance, alive, animMs, checkEnd,
+  type Battle, type Ev, type Unit, type XY, applyCast, applyMove, applyItem, applyTelegraph, applyCharge, applyRingMark, applyTombMark, applyPrismMark, applyCall, canCall, applyRing, advance, alive, animMs, checkEnd,
   createBattle, current, encounterFor, heroUnit, liaUnit, reachable, pathTo, key,
 } from './rules.ts'
 import { planFor, type Intent } from './ai.ts'
@@ -123,6 +123,10 @@ const LIA_START: Record<RegionId, string[]> = {
   capela: ['a cultista cura os mortos: derruba ela primeiro!', 'o escudeiro protege quem está colado nele.', 'a alma atravessa os bancos. Não deixa ela chegar perto.'],
   ossario: ['a gárgula não sai do pedestal: fica longe dela.', 'só as tábuas atravessam a vala.', 'se o carniçal marcar uma linha, sai dela!'],
   mausoleu: ['é o Guardião. Quando o chão marcar em volta de alguém, sai do quadrado!', 'ele ergue mortos das covas. Fica perto de mim.', 'luz racha esses ossos. Usa o que tiver!'],
+  veios: ['kobolds! Eles cercam pelos lados.', 'o fundibulário atira de trás dos cristais. Contorna!', 'cuidado com a cabeça, essas escoras são velhas.'],
+  fenda: ['só as tábuas atravessam a fenda.', 'a drusa não sai do lugar: fica a três casas dela.', 'se o lagarto marcar uma linha, sai dela!'],
+  geodo: ['derruba o lapidador primeiro, ele conserta os outros.', 'o elemental foge de quem chega perto.', 'que lago… parece que tem luz lá no fundo.'],
+  colosso: ['é o Colosso. Quando a cruz de luz marcar o chão, sai da linha ou se esconde atrás de um cristal!', 'gosmas brotam dos cristais. Fica perto de mim.', 'raios racham o quartzo. Usa o que tiver!'],
   bosque: ['cuidado com as teias. Eu fico do seu lado.', 'os lobos vão tentar te cercar pelos dois lados do tronco!', 'o Breu está quieto demais…'],
   mina: ['se o golem marcar uma linha, sai dela!', 'os morcegos passam por cima dos vagonetes. Atenção!', 'cheiro de escória… ele está perto.'],
   ruinas: ['os pilares cortam a mira, deles e a sua.', 'a sentinela protege o arqueiro: contorna pelo outro lado!', 'a Vigília nunca dorme.'],
@@ -138,6 +142,10 @@ const LIA_WIN: Record<RegionId, string[]> = {
   capela: ['a capela é nossa de novo.', 'as velas apagaram… melhor assim.', 'o altar parou de sangrar.'],
   ossario: ['a vala ficou para trás.', 'aquela gárgula não vigia mais nada.', 'o mausoléu está aberto. Ele espera.'],
   mausoleu: ['o Guardião caiu. Os mortos voltaram a dormir.', 'acabou. As lápides ficaram em silêncio.', 'conseguimos! O cemitério respira.'],
+  veios: ['galeria limpa.', 'nenhum kobold de pé.', 'a fenda é logo ali, depois dos trilhos.'],
+  fenda: ['atravessamos a fenda.', 'aquela drusa não brilha mais.', 'não olha para baixo…'],
+  geodo: ['o lago ficou quieto.', 'os cristais pararam de rachar.', 'a câmara do Colosso está aberta.'],
+  colosso: ['o Colosso caiu. A mina ficou escura de novo.', 'acabou. Nunca vi tanto cristal partido.', 'conseguimos! Que brilho…'],
   bosque: ['saímos da teia. Bom trabalho!', 'o Breu ficou para trás.', 'nenhum lobo de pé.'],
   mina: ['a mina esfriou.', 'aquele golem não levanta mais.', 'bom trabalho. Vamos sair antes do próximo desmoronamento.'],
   ruinas: ['a Vigília terminou.', 'pilares e paciência. Funcionou!', 'acabou. Que silêncio…'],
@@ -479,7 +487,7 @@ export class Hub {
     const u = current(b)
     if (!u || u.owner !== c.pid) throw new Error('Não é o seu turno')
     if (this.autoControlled(r, u)) throw new Error('A patrulha está no controle. Use “Assumir no próximo turno”.')
-    if (a.type === 'telegraph' || a.type === 'charge' || a.type === 'ring' || a.type === 'ringMark' || a.type === 'tombMark' || a.type === 'call') throw new Error('Ação inválida')
+    if (a.type === 'telegraph' || a.type === 'charge' || a.type === 'ring' || a.type === 'ringMark' || a.type === 'tombMark' || a.type === 'prismMark' || a.type === 'call') throw new Error('Ação inválida')
     const evs = this.apply(r, u, a)
     // o jogador agiu: cancela a jogada automática pendente (ausência ou tempo do turno)
     this.clearTimer(r.id)
@@ -520,6 +528,7 @@ export class Hub {
     if (a.type === 'charge') return [...applyCharge(b, u), ...advance(b)]
     if (a.type === 'ringMark') { const evs = applyRingMark(b, u); return [...evs, ...this.reactions(r, evs), ...advance(b)] }
     if (a.type === 'tombMark') { const evs = applyTombMark(b, u, a.x, a.y); return [...evs, ...this.reactions(r, evs), ...advance(b)] }
+    if (a.type === 'prismMark') { const evs = applyPrismMark(b, u, a.x, a.y); return [...evs, ...this.reactions(r, evs), ...advance(b)] }
     if (a.type === 'ring') return [...applyRing(b, u), ...advance(b)]
     if (a.type === 'call') { if (!canCall(b, u)) return advance(b); return [...applyCall(b, u), ...advance(b)] }
     return advance(b)

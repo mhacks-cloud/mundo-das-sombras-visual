@@ -666,7 +666,7 @@ export function applyCharge(b: Battle, u: Unit): Ev[] {
   // avança pela linha marcada e para antes da primeira unidade; se for inimiga, ela leva a pancada
   const cells = u.charge ?? []
   u.charge = null
-  u.chargeCd = u.behavior === 'tomb' ? 3 : 2
+  u.chargeCd = u.behavior === 'tomb' || u.behavior === 'prism' ? 3 : 2
   const hits: Hit[] = []
   const path: XY[] = []
   for (const [x, y] of cells) {
@@ -703,7 +703,7 @@ export function applyRingMark(b: Battle, u: Unit): Ev[] {
 export function applyRing(b: Battle, u: Unit): Ev[] {
   const cells = u.charge ?? []
   u.charge = null
-  u.chargeCd = u.behavior === 'tomb' ? 3 : 2
+  u.chargeCd = u.behavior === 'tomb' || u.behavior === 'prism' ? 3 : 2
   const hits: Hit[] = []
   for (const [x, y] of cells) {
     const t = unitAt(b, x, y)
@@ -723,16 +723,40 @@ export function tombCells(b: Battle, cx: number, cy: number): XY[] {
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (standable(m, cx + dx, cy + dy)) out.push([cx + dx, cy + dy])
   return out
 }
-// melhor centro: o que pega mais heróis; no empate, o herói mais ferido; só heróis a até TOMB_RANGE do chefe
-export function tombTarget(b: Battle, u: Unit): XY | null {
+// Colosso de Quartzo: Feixe Prismático marca a linha e a coluna inteiras de um herói a até PRISM_RANGE casas;
+// cristais altos, escoras e rochas (pilar ou sólido) barram o feixe; fenda e lago não barram
+export const PRISM_RANGE = 6
+export function prismCells(b: Battle, cx: number, cy: number): XY[] {
+  const m = mapOf(b)
+  const out: XY[] = standable(m, cx, cy) ? [[cx, cy]] : []
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    for (let x = cx + dx, y = cy + dy; x >= 0 && y >= 0 && x < m.n && y < m.n; x += dx, y += dy) {
+      const t = tileAt(m, x, y)
+      if (t === 'pillar' || t === 'solid') break
+      if (standable(m, x, y)) out.push([x, y])
+    }
+  }
+  return out
+}
+// melhor centro: o que pega mais heróis; no empate, o herói mais ferido; só heróis ao alcance do chefe
+function markTarget(b: Battle, u: Unit, range: number, cellsOf: (b: Battle, x: number, y: number) => XY[]): XY | null {
   let best: { v: number; p: XY } | null = null
   for (const t of b.units) {
-    if (!alive(t) || t.team === u.team || dist(u.x, u.y, t.x, t.y) > TOMB_RANGE) continue
-    const caught = tombCells(b, t.x, t.y).filter(([x, y]) => { const o = unitAt(b, x, y); return o && o.team !== u.team }).length
+    if (!alive(t) || t.team === u.team || dist(u.x, u.y, t.x, t.y) > range) continue
+    const caught = cellsOf(b, t.x, t.y).filter(([x, y]) => { const o = unitAt(b, x, y); return o && o.team !== u.team }).length
     const v = caught * 10 + (1 - t.hp / t.hpMax)
     if (!best || v > best.v) best = { v, p: [t.x, t.y] }
   }
   return best?.p ?? null
+}
+export const tombTarget = (b: Battle, u: Unit) => markTarget(b, u, TOMB_RANGE, tombCells)
+export const prismTarget = (b: Battle, u: Unit) => markTarget(b, u, PRISM_RANGE, prismCells)
+export function applyPrismMark(b: Battle, u: Unit, x: number, y: number): Ev[] {
+  if (dist(u.x, u.y, x, y) > PRISM_RANGE) throw new Error('Longe demais')
+  u.charge = prismCells(b, x, y)
+  u.taunt = null
+  b.acted = true
+  return [{ k: 'telegraph', u: u.id, cells: u.charge, ring: true }]
 }
 export function applyTombMark(b: Battle, u: Unit, x: number, y: number): Ev[] {
   if (dist(u.x, u.y, x, y) > TOMB_RANGE) throw new Error('Longe demais')
@@ -743,7 +767,7 @@ export function applyTombMark(b: Battle, u: Unit, x: number, y: number): Ev[] {
 }
 
 // chefes que chamam reforços em dobro (dois quando há mais de um herói, até 4 chamados, a cada 4 turnos)
-const bigCaller = (u: Unit) => u.behavior === 'ancient' || u.behavior === 'tomb'
+const bigCaller = (u: Unit) => u.behavior === 'ancient' || u.behavior === 'tomb' || u.behavior === 'prism'
 // Goblin Chefe e Ancião do Breu: chamam reforços nas casas livres em volta (no máximo 2 vivos por invocador)
 export function callCells(b: Battle, u: Unit): XY[] {
   const m = mapOf(b)
@@ -756,7 +780,7 @@ export function callCells(b: Battle, u: Unit): XY[] {
     }
   return out
 }
-export const maxCalls = (u: Unit) => (u.behavior === 'tomb' ? 3 : bigCaller(u) ? 4 : 2)
+export const maxCalls = (u: Unit) => (u.behavior === 'tomb' || u.behavior === 'prism' ? 3 : bigCaller(u) ? 4 : 2)
 export const callers = (b: Battle, u: Unit) => b.units.filter((o) => alive(o) && o.master === u.id).length
 export function canCall(b: Battle, u: Unit) {
   const d = u.enemy ? ENEMIES[u.enemy] : null
@@ -951,7 +975,7 @@ export function enemyUnit(id: string, d: EnemyDef, x: number, y: number, scale =
       id, team: 'enemy', kind: 'enemy', name: o.elite && !cat.elite ? cat.name + ' Elite' : cat.name, sprite: d.sprite, x, y,
       hp, hpMax: hp, mp: 0, mpMax: 0, atk: st.atk, def: st.def, mov: st.mov,
       spells: [...(cat.spells ?? [])], basic: cat.attack, shield: 0, shieldTurns: 0, frozen: false, owner: null, level: lv, facing: -1,
-      enemy: d.id, behavior: cat.behavior, fly: cat.fly, boss: cat.boss, charge: null, chargeCd: 0, summonCd: cat.behavior === 'ancient' || cat.behavior === 'tomb' ? 1 : 2,
+      enemy: d.id, behavior: cat.behavior, fly: cat.fly, boss: cat.boss, charge: null, chargeCd: 0, summonCd: cat.behavior === 'ancient' || cat.behavior === 'tomb' || cat.behavior === 'prism' ? 1 : 2,
       res: cat.res ? { ...cat.res } : undefined, elite: !!o.elite || !!cat.elite, xp: st.xp, gold: st.gold,
     }
   }

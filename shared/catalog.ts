@@ -59,7 +59,7 @@ export interface ZoneDef {
 export const ZONES: ZoneDef[] = [
   { id: 'breu', name: 'Bosque do Breu', levels: [1, 10], identity: 'Mata fechada, raízes vivas, cogumelos que brilham e um coração apodrecido no centro.', ambient: 'folhas caindo, vaga-lumes, névoa baixa', arenas: ['trilha', 'charco', 'ninho', 'coracao'], boss: 'anciao_breu', materials: ['raiz_breu', 'esporo_luminoso', 'ferrao_vespa', 'presa_javali', 'nucleo_breu'], ready: true },
   { id: 'cemiterio', name: 'Cemitério dos Esquecidos', levels: [11, 20], identity: 'Lápides tortas, cercas de ferro, capela profanada e névoa fria sob a lua.', ambient: 'névoa rasteira, almas flutuando, luar azulado', arenas: ['lapides', 'capela', 'ossario', 'mausoleu'], boss: 'guardiao_lapides', materials: ['po_osso', 'vela_funebre', 'ectoplasma', 'garra_carnical', 'lapide_runica'], ready: true },
-  { id: 'cristal', name: 'Minas de Cristal', levels: [21, 30], identity: 'Galerias com veios de cristal que acendem.', ambient: 'brilho de cristal, poeira', arenas: [], boss: 'Colosso de Quartzo', materials: ['cristal_bruto'], ready: false },
+  { id: 'cristal', name: 'Minas de Cristal', levels: [21, 30], identity: 'Galerias escoradas com madeira, veios de cristal que acendem, trilhos de vagonete e um lago subterrâneo.', ambient: 'cintilar de cristal, poeira caindo, brilho azul', arenas: ['veios', 'fenda', 'geodo', 'colosso'], boss: 'colosso_quartzo', materials: ['cristal_bruto', 'poeira_prismatica', 'carapaca_quartzo', 'nucleo_geodo', 'coracao_quartzo'], ready: true },
   { id: 'pantano', name: 'Pântano da Corrupção', levels: [31, 40], identity: 'Água parada, árvores mortas e gases tóxicos.', ambient: 'bolhas, gás verde', arenas: [], boss: 'Hidra Podre', materials: ['lodo_corrompido'], ready: false },
   { id: 'inverno', name: 'Montanhas do Inverno Eterno', levels: [41, 50], identity: 'Picos gelados e ruínas cobertas de neve.', ambient: 'neve, vento', arenas: [], boss: 'Wyrm de Gelo', materials: ['gelo_eterno'], ready: false },
   { id: 'deserto', name: 'Deserto dos Reis Perdidos', levels: [51, 60], identity: 'Dunas, tumbas reais e sol que queima.', ambient: 'areia, ondas de calor', arenas: [], boss: 'Faraó Sem Nome', materials: ['areia_real'], ready: false },
@@ -258,6 +258,91 @@ export const MONSTERS: MonsterEntry[] = [
     res: { fisico: 0.85, luz: 1.35, fogo: 1.2, sombra: 0.5, veneno: 0.3 }, abilities: ['Sentença das Lápides: marca 9 casas em volta de um herói a até 5 casas e esmaga no turno seguinte', 'Ergue mortos das covas a cada 4 turnos (dois quando há mais de um herói)'],
     hint: 'Marca o chão em volta de um herói, mesmo longe dele: saia do quadrado marcado. Ergue mortos — mantenha o grupo junto. Luz racha os ossos.',
     drops: [{ item: 'lapide_runica', chance: 1 }, { item: 'amuleto_lapides', chance: 0.3 }, { item: 'po_osso', chance: 1, qty: 3 }],
+  },
+  // ---------------------------------------------------------------- Minas de Cristal (21–30)
+  {
+    id: 'kobold_mineiro', name: 'Kobold Mineiro', level: 21, zone: 'cristal', sprite: 'm_kobold_mineiro', role: 'agil', behavior: 'flank', attack: 'picareta',
+    res: { fogo: 1.25 }, abilities: ['Cerca pelos lados junto com os outros kobolds'],
+    hint: 'Pequeno e rápido, ataca pelas costas com a picareta. Fogo espanta os kobolds.',
+    drops: [{ item: 'cristal_bruto', chance: 0.35 }],
+  },
+  {
+    id: 'morcego_prisma', name: 'Morcego Prismático', level: 21, zone: 'cristal', sprite: 'm_morcego_prisma', role: 'agil', behavior: 'flyer', attack: 'guincho', fly: true,
+    res: { raio: 1.3, luz: 1.2 }, abilities: ['Voa por cima de cristais, trilhos e do lago', 'Guincho Ressonante: o eco nos cristais fere'],
+    hint: 'Mergulha em quem conjura. Voa por cima de tudo, então não conte com os cristais para segurá-lo.',
+    drops: [{ item: 'poeira_prismatica', chance: 0.2 }],
+  },
+  {
+    id: 'escorpiao_galeria', name: 'Escorpião das Galerias', level: 22, zone: 'cristal', sprite: 'm_escorpiao_galeria', role: 'bruto', behavior: 'web', attack: 'ferrao_cristal',
+    res: { veneno: 0, fogo: 1.2, fisico: 0.9 }, abilities: ['Ferrão de Cristal a até 2 casas: tira 2 de movimento por 1 turno'],
+    hint: 'O ferrão alcança 2 casas e trava as pernas. Não deixe que ele te prenda no meio da galeria.',
+    drops: [{ item: 'carapaca_quartzo', chance: 0.3 }, { item: 'botas_galeria', chance: 0.04 }],
+  },
+  {
+    id: 'tatu_quartzo', name: 'Couraçado de Quartzo', level: 23, zone: 'cristal', sprite: 'm_tatu_quartzo', role: 'tanque', behavior: 'defensive', attack: 'rolada',
+    res: { fisico: 0.7, raio: 1.35, gelo: 0.6 }, abilities: ['Protege: aliado colado nele sofre metade do dano'],
+    hint: 'Casca de quartzo: gruda em quem atira ou conjura e segura o golpe. Raios racham a casca.',
+    drops: [{ item: 'carapaca_quartzo', chance: 0.45 }, { item: 'couraca_quartzo', chance: 0.05 }],
+  },
+  {
+    id: 'drusa_viva', name: 'Drusa Viva', level: 24, zone: 'cristal', sprite: 'm_drusa_viva', role: 'estatico', behavior: 'rooted', attack: 'estilhacos',
+    res: { fisico: 0.8, raio: 1.35, gelo: 0.6, veneno: 0, fogo: 0.8 }, abilities: ['Cristal: não sai do lugar', 'Estilhaços a até 2 casas'],
+    hint: 'Um aglomerado de cristal que dispara lascas em quem chega a 2 casas. Fique a 3 e quebre com raios.',
+    drops: [{ item: 'cristal_bruto', chance: 0.6 }, { item: 'poeira_prismatica', chance: 0.2 }],
+  },
+  {
+    id: 'kobold_atirador', name: 'Kobold Fundibulário', level: 24, zone: 'cristal', sprite: 'm_kobold_atirador', role: 'atirador', behavior: 'ranged', attack: 'funda',
+    res: { fogo: 1.25 }, abilities: ['Funda de pedra a até 3 casas'],
+    hint: 'Atira pedras de longe e precisa enxergar o alvo. Os cristais altos e as escoras cortam a mira.',
+    drops: [{ item: 'cristal_bruto', chance: 0.3 }, { item: 'anel_safira', chance: 0.03 }],
+  },
+  {
+    id: 'lagarto_cristal', name: 'Lagarto de Cristal', level: 25, zone: 'cristal', sprite: 'm_lagarto_cristal', role: 'investida', behavior: 'charger', attack: 'mordida_cristal',
+    res: { fisico: 0.8, raio: 1.35, gelo: 0.6 }, abilities: ['Investida: marca uma linha e corre por ela no turno seguinte'],
+    hint: 'Os espinhos do dorso brilham antes da corrida. Saia da linha marcada; gelo mal arranha o cristal, raios racham.',
+    drops: [{ item: 'poeira_prismatica', chance: 0.4 }, { item: 'botas_galeria', chance: 0.04 }],
+  },
+  {
+    id: 'elemental_cristal', name: 'Elemental de Cristal', level: 26, zone: 'cristal', sprite: 'm_elemental_cristal', role: 'conjurador', behavior: 'caster', attack: 'raio_prisma',
+    res: { fisico: 0.8, raio: 1.35, gelo: 0.6, arcano: 0.6 }, abilities: ['Raio Prismático de até 4 casas', 'Mantém distância'],
+    hint: 'Dispara luz partida de longe e foge de quem chega perto. Avance por trás dos cristais altos.',
+    drops: [{ item: 'poeira_prismatica', chance: 0.4 }, { item: 'manto_prismatico', chance: 0.04 }],
+  },
+  {
+    id: 'lapidador', name: 'Lapidador Sombrio', level: 26, zone: 'cristal', sprite: 'm_lapidador', role: 'suporte', behavior: 'support', attack: 'faisca_veu', spells: ['lapidar'],
+    res: { luz: 1.3, arcano: 0.7 }, abilities: ['Lapidar: fecha as rachaduras de um aliado ferido', 'Faísca do Véu de até 3 casas'],
+    hint: 'Conserta os cristais e as cascas dos aliados. Derrube o lapidador primeiro.',
+    drops: [{ item: 'nucleo_geodo', chance: 0.25 }, { item: 'manto_prismatico', chance: 0.05 }],
+  },
+  {
+    id: 'golem_safira', name: 'Golem de Safira', level: 26, zone: 'cristal', sprite: 'm_golem_safira', role: 'elite', behavior: 'melee', attack: 'punho_safira', elite: true,
+    res: { fisico: 0.85, raio: 1.35, gelo: 0.6 }, abilities: ['Elite', 'Punho de Safira'],
+    hint: 'Elite da fenda: corpo de safira, resiste a golpes. Raios racham a pedra; gelo quase não faz nada.',
+    drops: [{ item: 'nucleo_geodo', chance: 1 }, { item: 'couraca_quartzo', chance: 0.3 }],
+  },
+  {
+    id: 'minerador_corrompido', name: 'Minerador Corrompido', level: 27, zone: 'cristal', sprite: 'm_minerador_corrompido', role: 'bruto', behavior: 'melee', attack: 'picareta_pesada',
+    res: { fogo: 1.2, sombra: 0.7 }, abilities: ['Picareta pesada', 'Cristais cravados na pele'],
+    hint: 'Ficou tempo demais perto dos veios. Bate forte e devagar: não deixe ele te encurralar.',
+    drops: [{ item: 'cristal_bruto', chance: 0.4 }, { item: 'couraca_quartzo', chance: 0.04 }],
+  },
+  {
+    id: 'gosma_quartzo', name: 'Gosma de Quartzo', level: 28, zone: 'cristal', sprite: 'm_gosma_quartzo', role: 'lacaio', behavior: 'melee', attack: 'toque_geodo',
+    res: { fisico: 0.8, raio: 1.35, gelo: 0.6 }, abilities: ['Sai dos cristais quando o Colosso ou a Matriz chamam'],
+    hint: 'Pedaço de cristal mole que gruda. Cai rápido, mas outro brota enquanto quem chamou estiver de pé.',
+    drops: [{ item: 'poeira_prismatica', chance: 0.15 }],
+  },
+  {
+    id: 'matriz_cristal', name: 'Matriz de Cristal', level: 28, zone: 'cristal', sprite: 'm_matriz_cristal', role: 'elite', behavior: 'summoner', attack: 'pulso_cristal', summon: 'gosma_quartzo', elite: true,
+    res: { fisico: 0.8, raio: 1.35, gelo: 0.6, arcano: 0.6 }, abilities: ['Elite', 'Faz brotar uma gosma de quartzo a cada 3 turnos (até 2)'],
+    hint: 'O coração do veio: enquanto estiver inteira, gosmas brotam dos cristais. Vá direto nela.',
+    drops: [{ item: 'nucleo_geodo', chance: 1, qty: 2 }, { item: 'anel_safira', chance: 0.25 }],
+  },
+  {
+    id: 'colosso_quartzo', name: 'Colosso de Quartzo', level: 30, zone: 'cristal', sprite: 'm_colosso_quartzo', role: 'chefe', behavior: 'prism', attack: 'punho_quartzo', summon: 'gosma_quartzo', boss: true,
+    res: { fisico: 0.85, raio: 1.3, gelo: 0.6, veneno: 0, arcano: 0.8 }, abilities: ['Feixe Prismático: marca a linha e a coluna de um herói a até 6 casas e dispara no turno seguinte; cristais altos e escoras barram o feixe', 'Faz brotar gosmas de quartzo a cada 4 turnos (duas quando há mais de um herói)'],
+    hint: 'Marca uma cruz de luz pelo chão: saia da linha e da coluna, ou se esconda atrás de um cristal alto. Raios racham o quartzo.',
+    drops: [{ item: 'coracao_quartzo', chance: 1 }, { item: 'amuleto_colosso', chance: 0.3 }, { item: 'cristal_bruto', chance: 1, qty: 3 }],
   },
 ]
 export const MONSTER_BY_ID = Object.fromEntries(MONSTERS.map((m) => [m.id, m])) as Record<string, MonsterEntry>

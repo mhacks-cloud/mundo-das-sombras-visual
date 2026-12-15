@@ -14,21 +14,25 @@
 //   D  árvore morta (bloqueia a visão)   G  lápide alta / cruz (bloqueia a visão)   E  estátua de anjo (bloqueia a visão)
 //   q  lápide baixa (baixo)   v  cova aberta (baixo; de onde os mortos saem)   n  velas (baixo)   b  banco da capela (baixo)
 //   MM mausoléu (sólido, duas casas)   aa altar profanado (sólido, duas casas)   ~  vala do ossário (bloqueia; voadores passam)
+// Minas de Cristal (fase 5, zona 3):
+//   X  cristal alto (bloqueia a visão e o Feixe Prismático)   W  escora de madeira (idem)   O  rocha de minério (sólido)
+//   x  cristal baixo (baixo)   V  vagonete (baixo)   l  lampião (baixo)   r  trilho (chão)   QQ geodo gigante (sólido, duas casas)
+//   ~  fenda (na Fenda Prismática) ou lago subterrâneo (no Lago do Geodo): bloqueia; voadores passam   =  tábuas
 import type { XY } from './rules.ts'
 
-export type MapId = 'cripta' | 'bosque' | 'mina' | 'ruinas' | 'fundicao' | 'vila' | 'trilha' | 'charco' | 'ninho' | 'coracao' | 'lapides' | 'capela' | 'ossario' | 'mausoleu'
+export type MapId = 'cripta' | 'bosque' | 'mina' | 'ruinas' | 'fundicao' | 'vila' | 'trilha' | 'charco' | 'ninho' | 'coracao' | 'lapides' | 'capela' | 'ossario' | 'mausoleu' | 'veios' | 'fenda' | 'geodo' | 'colosso'
 export type Tile = 'floor' | 'water' | 'bridge' | 'solid' | 'low' | 'pillar'
 
 export interface Prop { kind: string; x: number; y: number; frame?: number; z?: XY }
 // luzes presas nas paredes do fundo (L = parede da esquerda, R = da direita; `at` em casas a partir do canto)
 export interface Light { wall: 'L' | 'R'; at: number; kind: 'torch' | 'lamp' | 'blue' }
 export interface Glow { x: number; y: number; color: number; r: number; dy?: number }
-export type Ambient = 'breu' | 'charco' | 'ninho' | 'coracao' | 'lapides' | 'capela' | 'ossario' | 'mausoleu'
+export type Ambient = 'breu' | 'charco' | 'ninho' | 'coracao' | 'lapides' | 'capela' | 'ossario' | 'mausoleu' | 'veios' | 'fenda' | 'geodo' | 'colosso'
 export interface MapDef {
   id: MapId
   n: number
   rows: string[]
-  theme: 'cripta' | 'bosque' | 'mina' | 'ruinas' | 'fundicao' | 'vila' | 'breu' | 'cemiterio'
+  theme: 'cripta' | 'bosque' | 'mina' | 'ruinas' | 'fundicao' | 'vila' | 'breu' | 'cemiterio' | 'cristal'
   ambient?: Ambient // partículas e luz da região (folhas, vaga-lumes, névoa…)
   hero: XY // onde o herói do anfitrião começa
   ally: XY // vaga da companheira (ou do primeiro convidado)
@@ -44,6 +48,7 @@ const TILE: Record<string, Tile> = {
   '.': 'floor', ',': 'floor', t: 'floor', r: 'floor', g: 'floor',
   Y: 'pillar', u: 'pillar', k: 'solid', S: 'low', m: 'low', h: 'low', A: 'solid',
   D: 'pillar', G: 'pillar', E: 'pillar', q: 'low', v: 'low', n: 'low', b: 'low', M: 'solid', a: 'solid',
+  X: 'pillar', W: 'pillar', O: 'solid', x: 'low', V: 'low', l: 'low', Q: 'solid',
   '~': 'water', '=': 'bridge', B: 'solid', T: 'solid', o: 'solid', P: 'pillar', L: 'low', C: 'low', R: 'low', f: 'floor', K: 'solid', F: 'solid',
 }
 
@@ -123,6 +128,70 @@ const cemGlows = (rows: string[]): Glow[] => {
 const cemiterio = (id: MapId, rows: string[], ambient: Ambient, enemyRows: number[], hero: XY = [3, 7]): MapDef => ({
   id, n: 8, rows, theme: 'cemiterio', ambient, hero, ally: [4, 6], allies: [hero, [4, 6], [2, 6], [5, 7]],
   enemyZone: zone(rows, enemyRows), props: cemProps(rows), lights: [], glows: cemGlows(rows),
+})
+
+// Minas de Cristal: Galeria dos Veios (21–24), Fenda Prismática (24–27), Lago do Geodo (27–29), Câmara do Colosso (30)
+const VEIOS_ROWS = [
+  'W.X.r.XW',
+  '..x.r...',
+  '.O..r.x.',
+  '....rV..',
+  '.x..r..X',
+  '..W.r...',
+  'l...r..x',
+  '..x....l',
+]
+const FENDA_ROWS = [
+  'X..x...X',
+  '..x..W..',
+  '.O....x.',
+  '........',
+  '~~=~~=~~',
+  '.x....X.',
+  '.....W..',
+  'l......l',
+]
+const GEODO_ROWS = [
+  '~~~.X..W',
+  '~~=..x..',
+  '~~...O..',
+  '~=..x...',
+  '....X..x',
+  '.x......',
+  '.W....X.',
+  'l......l',
+]
+const COLOSSO_ROWS = [
+  'W.lQQl.W',
+  '........',
+  '.X....X.',
+  '....x...',
+  '..X.....',
+  '.....X..',
+  '.x....x.',
+  'l......l',
+]
+const CRI_PROPS = { X: 'cri_crystal_tall', W: 'cri_beam', O: 'cri_ore', x: 'cri_crystal', V: 'cri_cart', l: 'cri_lamp' }
+function criProps(rows: string[]): Prop[] {
+  const out = propsOf(rows, CRI_PROPS).map((p) => ({ ...p, frame: (p.x * 5 + p.y * 3) % (p.kind === 'cri_crystal' || p.kind === 'cri_crystal_tall' ? 3 : 2) }))
+  rows.forEach((row, y) => { const q = row.indexOf('QQ'); if (q >= 0) out.push({ kind: 'cri_geode', x: q + 1, y, z: [q + 1, y], frame: 0 }) })
+  return out
+}
+// cristais acendem em azul e lilás; lampiões em âmbar; o geodo do Colosso brilha forte
+const criGlows = (rows: string[]): Glow[] => {
+  const out: Glow[] = []
+  rows.forEach((row, y) => [...row].forEach((ch, x) => {
+    if (ch === 'X') out.push({ x, y, color: (x + y) % 2 ? 0x6ad0ff : 0xb08aff, r: 30, dy: -22 })
+    if (ch === 'x') out.push({ x, y, color: (x + y) % 2 ? 0x6ad0ff : 0xb08aff, r: 16, dy: -6 })
+    if (ch === 'l') out.push({ x, y, color: 0xffb04a, r: 22, dy: -10 })
+    if (ch === '~') out.push({ x, y, color: 0x4a7aff, r: 13, dy: 2 }) // a fenda e o lago brilham lá do fundo
+  }))
+  rows.forEach((row, y) => { const q = row.indexOf('QQ'); if (q >= 0) out.push({ x: q + 0.5, y, color: 0x7ae0ff, r: 44, dy: -26 }) })
+  return out
+}
+const cristal = (id: MapId, rows: string[], ambient: Ambient, enemyRows: number[], hero: XY = [3, 7]): MapDef => ({
+  id, n: 8, rows, theme: 'cristal', ambient, hero, ally: [4, 6], allies: [hero, [4, 6], [2, 6], [5, 7]],
+  enemyZone: zone(rows, enemyRows), props: criProps(rows), lights: [], glows: criGlows(rows),
 })
 
 const CRIPTA_ROWS = [
@@ -288,6 +357,10 @@ export const MAPS: Record<MapId, MapDef> = {
   capela: cemiterio('capela', CAPELA_ROWS, 'capela', [0, 1, 2]),
   ossario: cemiterio('ossario', OSSARIO_ROWS, 'ossario', [0, 1, 2]),
   mausoleu: cemiterio('mausoleu', MAUSOLEU_ROWS, 'mausoleu', [1, 2]),
+  veios: cristal('veios', VEIOS_ROWS, 'veios', [0, 1, 2]),
+  fenda: cristal('fenda', FENDA_ROWS, 'fenda', [0, 1, 2]),
+  geodo: cristal('geodo', GEODO_ROWS, 'geodo', [0, 1, 2]),
+  colosso: cristal('colosso', COLOSSO_ROWS, 'colosso', [1, 2]),
   vila: {
     id: 'vila', n: 10, rows: VILA_ROWS, theme: 'vila', hero: [4, 4], ally: [4, 4], allies: [[4, 4]],
     enemyZone: [],

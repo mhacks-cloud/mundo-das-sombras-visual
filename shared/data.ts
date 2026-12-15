@@ -17,6 +17,8 @@ export type SpellId =
   | 'jato_escoria' | 'badalo' | 'fagulha'
   | 'gosma' | 'gosma_rei' | 'ferrao' | 'cuspe' | 'esporo_toxico' | 'esporos' | 'garra_raiz' | 'espinhos' | 'raio_breu' | 'chifrada' | 'cutelo' | 'raizada'
   | 'mordida_putrida' | 'lamina_osso' | 'dilacerar' | 'sangria' | 'toque_frio' | 'lanca_osso' | 'chama_funebre' | 'prece_sombria' | 'lamento' | 'garra_pedra' | 'estocada' | 'punho_lapide'
+  | 'picareta' | 'guincho' | 'ferrao_cristal' | 'rolada' | 'estilhacos' | 'funda' | 'mordida_cristal' | 'raio_prisma' | 'faisca_veu' | 'lapidar'
+  | 'punho_safira' | 'picareta_pesada' | 'toque_geodo' | 'pulso_cristal' | 'punho_quartzo'
 export type Effect = 'damage' | 'shield' | 'freeze' | 'web' | 'heal' | 'taunt' | 'dash' | 'seal' | 'lever' | 'shadowstep' | 'mark' | 'summon' | 'curse'
 // elemento de cada golpe: decide a cor do efeito, as resistências e as fraquezas das criaturas
 export type Element = 'fisico' | 'arcano' | 'fogo' | 'gelo' | 'raio' | 'luz' | 'sombra' | 'veneno' | 'espectral'
@@ -117,6 +119,22 @@ export const SPELLS: Record<SpellId, SpellDef> = {
   garra_pedra: { id: 'garra_pedra', name: 'Garra de Pedra', icon: 'icon_dardo', cost: 0, range: 2, area: 0, target: 'enemy', effect: 'damage', power: 1.05, flat: 0, basic: true, verb: 'Atacar', desc: '', element: 'fisico' },
   estocada: { id: 'estocada', name: 'Estocada', icon: 'icon_dardo', cost: 0, range: 1, area: 0, target: 'enemy', effect: 'damage', power: 1.15, flat: 0, basic: true, verb: 'Atacar', desc: '', melee: true, element: 'fisico' },
   punho_lapide: { id: 'punho_lapide', name: 'Punho de Lápide', icon: 'icon_dardo', cost: 0, range: 1, area: 0, target: 'enemy', effect: 'damage', power: 0.95, flat: 0, basic: true, verb: 'Atacar', desc: '', melee: true, element: 'fisico' },
+  // Minas de Cristal
+  picareta: { id: 'picareta', name: 'Picareta', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.9, melee: true, element: 'fisico' },
+  guincho: { id: 'guincho', name: 'Guincho Ressonante', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.85, melee: true, element: 'raio' },
+  ferrao_cristal: { id: 'ferrao_cristal', name: 'Ferrão de Cristal', icon: 'icon_dardo', cost: 0, range: 2, area: 0, target: 'enemy', effect: 'web', web: 1, power: 0.7, flat: 0, basic: true, verb: 'Atacar', desc: '', element: 'veneno' },
+  rolada: { id: 'rolada', name: 'Rolada', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.85, melee: true, element: 'fisico' },
+  estilhacos: { id: 'estilhacos', name: 'Estilhaços', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 2, power: 0.9, element: 'fisico' },
+  funda: { id: 'funda', name: 'Funda', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 3, power: 0.85, element: 'fisico' },
+  mordida_cristal: { id: 'mordida_cristal', name: 'Mordida de Cristal', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.9, melee: true, element: 'fisico' },
+  raio_prisma: { id: 'raio_prisma', name: 'Raio Prismático', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 4, power: 0.95, element: 'arcano' },
+  faisca_veu: { id: 'faisca_veu', name: 'Faísca do Véu', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 3, power: 0.8, element: 'arcano' },
+  punho_safira: { id: 'punho_safira', name: 'Punho de Safira', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 1.0, melee: true, element: 'fisico' },
+  picareta_pesada: { id: 'picareta_pesada', name: 'Picareta Pesada', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 1.05, melee: true, element: 'fisico' },
+  toque_geodo: { id: 'toque_geodo', name: 'Toque de Geodo', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.8, melee: true, element: 'fisico' },
+  pulso_cristal: { id: 'pulso_cristal', name: 'Pulso de Cristal', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 3, power: 0.85, element: 'arcano' },
+  punho_quartzo: { id: 'punho_quartzo', name: 'Punho de Quartzo', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.95, melee: true, element: 'fisico' },
+  lapidar: { id: 'lapidar', name: 'Lapidar', icon: 'icon_cura', cost: 0, range: 3, area: 0, target: 'ally', effect: 'heal', power: 0.45, flat: 3, element: 'arcano', verb: 'Curar', desc: '' },
   prece_sombria: { id: 'prece_sombria', name: 'Prece Sombria', icon: 'icon_cura', cost: 0, range: 3, area: 0, target: 'ally', effect: 'heal', power: 0.45, flat: 3, element: 'sombra', verb: 'Curar', desc: '' },
   esporos: { id: 'esporos', name: 'Esporos', icon: 'icon_cura', cost: 0, range: 3, area: 0, target: 'ally', effect: 'heal', power: 0.6, flat: 4, element: 'veneno', verb: 'Curar', desc: '' },
   badalo: { id: 'badalo', name: 'Badalo', icon: 'icon_dardo', cost: 0, range: 1, area: 0, target: 'enemy', effect: 'damage', power: 1, flat: 0, melee: true, basic: true, element: 'fisico', verb: 'Atacar', desc: '' },
@@ -339,6 +357,17 @@ export const ITEMS: Record<string, ItemDef> = {
   botas_coveiro: { id: 'botas_coveiro', name: 'Botas do Coveiro', slot: 'botas', kind: 'equip', def: 3, hp: 8, price: 320, rarity: 'raro', desc: '+3 Defesa, +8 Vida. Sola de ferro para terra de cova.' },
   anel_ectoplasma: { id: 'anel_ectoplasma', name: 'Anel de Ectoplasma', slot: 'acessorio', kind: 'equip', atk: 2, mp: 6, price: 380, rarity: 'raro', desc: '+2 Ataque, +6 de recurso. Frio ao toque.' },
   amuleto_lapides: { id: 'amuleto_lapides', name: 'Amuleto das Lápides', slot: 'acessorio', kind: 'equip', atk: 2, hp: 12, def: 1, price: 520, rarity: 'epico', desc: '+2 Ataque, +12 Vida, +1 Defesa. Runas que esquentam perto dos mortos.' },
+  // Minas de Cristal
+  cristal_bruto: { id: 'cristal_bruto', name: 'Cristal Bruto', slot: null, kind: 'material', price: 26, rarity: 'comum', desc: 'Material das Minas de Cristal. Vende por 13 de ouro.' },
+  poeira_prismatica: { id: 'poeira_prismatica', name: 'Poeira Prismática', slot: null, kind: 'material', price: 30, rarity: 'comum', desc: 'Material das Minas. Brilha em sete cores no escuro. Vende por 15 de ouro.' },
+  carapaca_quartzo: { id: 'carapaca_quartzo', name: 'Carapaça de Quartzo', slot: null, kind: 'material', price: 32, rarity: 'comum', desc: 'Material das Minas. Vende por 16 de ouro.' },
+  nucleo_geodo: { id: 'nucleo_geodo', name: 'Núcleo de Geodo', slot: null, kind: 'material', price: 60, rarity: 'raro', desc: 'Material raro das Minas: ainda pulsa. Vende por 30 de ouro.' },
+  coracao_quartzo: { id: 'coracao_quartzo', name: 'Coração de Quartzo', slot: null, kind: 'material', price: 140, rarity: 'raro', desc: 'O núcleo do Colosso. Material raro. Vende por 70 de ouro.' },
+  couraca_quartzo: { id: 'couraca_quartzo', name: 'Couraça de Quartzo', slot: 'armadura', kind: 'equip', def: 4, hp: 10, price: 420, rarity: 'comum', desc: '+4 Defesa, +10 Vida. Placas de quartzo presas em couro.' },
+  manto_prismatico: { id: 'manto_prismatico', name: 'Manto Prismático', slot: 'armadura', kind: 'equip', def: 3, mp: 14, price: 520, rarity: 'raro', desc: '+3 Defesa, +14 de recurso. O tecido decompõe a luz.' },
+  botas_galeria: { id: 'botas_galeria', name: 'Botas de Galeria', slot: 'botas', kind: 'equip', def: 4, hp: 10, price: 480, rarity: 'raro', desc: '+4 Defesa, +10 Vida. Biqueira de ferro para pedra solta.' },
+  anel_safira: { id: 'anel_safira', name: 'Anel de Safira', slot: 'acessorio', kind: 'equip', atk: 3, mp: 8, price: 560, rarity: 'raro', desc: '+3 Ataque, +8 de recurso. Uma safira que nunca esfria.' },
+  amuleto_colosso: { id: 'amuleto_colosso', name: 'Amuleto do Colosso', slot: 'acessorio', kind: 'equip', atk: 3, hp: 16, def: 2, price: 760, rarity: 'epico', desc: '+3 Ataque, +16 Vida, +2 Defesa. Um lasco do coração do Colosso.' },
   amuleto_breu: { id: 'amuleto_breu', name: 'Amuleto do Breu', slot: 'acessorio', kind: 'equip', atk: 1, hp: 6, price: 320, rarity: 'epico', desc: '+1 Ataque, +6 Vida. Ainda pulsa, fraco, na mão.' },
   brasa_viva: { id: 'brasa_viva', name: 'Brasa Viva', slot: null, kind: 'material', price: 34, rarity: 'comum', desc: 'Material da Fundição. Vende por 17 de ouro.' },
 }
@@ -348,7 +377,7 @@ export const canEquip = (classe: Classe, id: string) => { const it = ITEMS[id]; 
 
 // ------------------------------------------------------------------ criaturas
 export type Behavior = 'melee' | 'flank' | 'web' | 'brood' | 'flyer' | 'charger' | 'guard' | 'archer' | 'warden' | 'slag' | 'spark' | 'bell'
-  | 'ranged' | 'caster' | 'support' | 'defensive' | 'rooted' | 'summoner' | 'ancient' | 'tomb'
+  | 'ranged' | 'caster' | 'support' | 'defensive' | 'rooted' | 'summoner' | 'ancient' | 'tomb' | 'prism'
 export interface Drop { item: string; chance: number; qty?: number }
 export interface EnemyDef {
   id: string
@@ -510,6 +539,73 @@ export const REGIONS: Record<RegionId, RegionDef> = {
       { id: 'raiz_viva', at: [[2, 1], [5, 1]], party: 4 },
     ],
   },
+  // ---------------------------------------------------------------- Minas de Cristal (zona 3, níveis 21–30)
+  veios: {
+    id: 'veios', name: 'Galeria dos Veios', levels: [21, 24], map: 'veios', next: 'fenda', zone: 'cristal', arena: 'Arena 1 de 3',
+    discover: 'Revelada pela vitória sobre o Guardião, no Mausoléu.',
+    blurb: 'Uma galeria escorada com madeira e cortada por trilhos. Kobolds cercam pelos lados e o fundibulário atira de trás dos cristais.',
+    creatures: ['kobold_mineiro', 'kobold_atirador', 'morcego_prisma', 'tatu_quartzo'],
+    firstClear: { items: { pocao_vida: 2, pocao_mana: 1 }, gold: 140 },
+    goal: 'Atravesse a galeria dos veios',
+    spawns: [
+      { id: 'kobold_mineiro', at: [[1, 1], [0, 1], [1, 0]] },
+      { id: 'kobold_mineiro', at: [[6, 1], [7, 1], [5, 0]] },
+      { id: 'kobold_atirador', at: [[3, 0], [3, 1], [5, 2]] },
+      { id: 'morcego_prisma', at: [[5, 1], [3, 2]], party: 2 },
+      { id: 'tatu_quartzo', at: [[2, 2], [4, 1]], repeat: true, chance: 0.4, elite: 0.1 },
+      { id: 'kobold_mineiro', at: [[7, 2], [0, 2]], party: 3 },
+      { id: 'kobold_atirador', at: [[1, 0], [5, 0]], party: 4 },
+    ],
+  },
+  fenda: {
+    id: 'fenda', name: 'Fenda Prismática', levels: [24, 27], map: 'fenda', next: 'geodo', zone: 'cristal', arena: 'Arena 2 de 3',
+    discover: 'Revelada ao atravessar a Galeria dos Veios.',
+    blurb: 'Uma fenda sem fundo corta a caverna; só as tábuas atravessam. A drusa vigia a passagem e o lagarto marca a linha da corrida.',
+    creatures: ['escorpiao_galeria', 'drusa_viva', 'lagarto_cristal', 'tatu_quartzo', 'morcego_prisma', 'golem_safira'],
+    firstClear: { items: { pocao_vida: 2 }, gold: 170 },
+    goal: 'Cruze a fenda prismática',
+    spawns: [
+      { id: 'drusa_viva', at: [[3, 2], [4, 2]] },
+      { id: 'escorpiao_galeria', at: [[1, 0], [0, 1]] },
+      { id: 'lagarto_cristal', at: [[6, 0], [5, 0]] },
+      { id: 'tatu_quartzo', at: [[6, 1], [7, 2]], repeat: true, chance: 0.4, elite: 0.1, alt: 'golem_safira', altChance: 0.25 },
+      { id: 'morcego_prisma', at: [[0, 2], [7, 1]], party: 2 },
+      { id: 'escorpiao_galeria', at: [[5, 2], [0, 1]], party: 3 },
+      { id: 'morcego_prisma', at: [[1, 0], [6, 0]], party: 4 },
+    ],
+  },
+  geodo: {
+    id: 'geodo', name: 'Lago do Geodo', levels: [27, 29], map: 'geodo', next: 'colosso', zone: 'cristal', arena: 'Arena 3 de 3',
+    discover: 'Revelado ao cruzar a Fenda Prismática.',
+    blurb: 'Um lago subterrâneo acende os cristais por baixo. O lapidador conserta quem racha e o elemental dispara de longe.',
+    creatures: ['elemental_cristal', 'lapidador', 'minerador_corrompido', 'drusa_viva', 'kobold_mineiro', 'matriz_cristal'],
+    firstClear: { items: { pocao_vida: 2, pocao_mana: 1 }, gold: 210 },
+    goal: 'Atravesse a margem do lago',
+    spawns: [
+      { id: 'minerador_corrompido', at: [[4, 2], [3, 2]] },
+      { id: 'elemental_cristal', at: [[6, 0], [5, 0]], elite: 0.1, alt: 'matriz_cristal', altChance: 0.25 },
+      { id: 'lapidador', at: [[6, 1], [7, 1]] },
+      { id: 'drusa_viva', at: [[3, 1], [7, 2]] },
+      { id: 'kobold_mineiro', at: [[2, 2], [4, 1]], party: 2 },
+      { id: 'kobold_mineiro', at: [[6, 2], [3, 0]], party: 3 },
+      { id: 'elemental_cristal', at: [[5, 0], [7, 1]], party: 4 },
+    ],
+  },
+  colosso: {
+    id: 'colosso', name: 'Câmara do Colosso', levels: [30, 30], map: 'colosso', next: null, zone: 'cristal', arena: 'Arena do chefe',
+    discover: 'Revelada ao atravessar o Lago do Geodo.',
+    blurb: 'O Colosso dorme ao lado do geodo gigante. Quando acorda, risca uma cruz de luz pelo chão: os cristais altos são o único abrigo.',
+    creatures: ['colosso_quartzo', 'gosma_quartzo', 'kobold_mineiro', 'tatu_quartzo', 'lapidador'],
+    firstClear: { items: { amuleto_colosso: 1 }, gold: 320 },
+    goal: 'Derrote o Colosso de Quartzo',
+    spawns: [
+      { id: 'colosso_quartzo', at: [[3, 1], [4, 1], [4, 2]] },
+      { id: 'kobold_mineiro', at: [[2, 1], [1, 1]] },
+      { id: 'kobold_mineiro', at: [[5, 1], [6, 1]], party: 2 },
+      { id: 'tatu_quartzo', at: [[2, 2], [5, 2]], party: 3 },
+      { id: 'lapidador', at: [[0, 1], [7, 1]], party: 4 },
+    ],
+  },
   // ---------------------------------------------------------------- Cemitério dos Esquecidos (zona 2, níveis 11–20)
   lapides: {
     id: 'lapides', name: 'Campo das Lápides', levels: [11, 13], map: 'lapides', next: 'capela', zone: 'cemiterio', arena: 'Arena 1 de 3',
@@ -563,7 +659,7 @@ export const REGIONS: Record<RegionId, RegionDef> = {
     ],
   },
   mausoleu: {
-    id: 'mausoleu', name: 'Mausoléu do Guardião', levels: [20, 20], map: 'mausoleu', next: null, zone: 'cemiterio', arena: 'Arena do chefe',
+    id: 'mausoleu', name: 'Mausoléu do Guardião', levels: [20, 20], map: 'mausoleu', next: null, reveals: ['veios'], zone: 'cemiterio', arena: 'Arena do chefe',
     discover: 'Revelado ao cruzar o Ossário.',
     blurb: 'A porta do mausoléu está aberta. O Guardião marca o chão em volta de quem estiver na mira e ergue os mortos das covas.',
     creatures: ['guardiao_lapides', 'morto_inquieto', 'escudeiro_ossos', 'cultista_veu'],
@@ -602,9 +698,10 @@ export const REGIONS: Record<RegionId, RegionDef> = {
     goal: 'Derrote o Sino Partido',
   },
 }
-export const REGION_ORDER: RegionId[] = ['cripta', 'trilha', 'charco', 'ninho', 'coracao', 'lapides', 'capela', 'ossario', 'mausoleu', 'bosque', 'mina', 'ruinas', 'fundicao']
+export const REGION_ORDER: RegionId[] = ['cripta', 'trilha', 'charco', 'ninho', 'coracao', 'lapides', 'capela', 'ossario', 'mausoleu', 'veios', 'fenda', 'geodo', 'colosso', 'bosque', 'mina', 'ruinas', 'fundicao']
 export const BREU_ARENAS: RegionId[] = ['trilha', 'charco', 'ninho', 'coracao']
 export const CEMITERIO_ARENAS: RegionId[] = ['lapides', 'capela', 'ossario', 'mausoleu']
+export const CRISTAL_ARENAS: RegionId[] = ['veios', 'fenda', 'geodo', 'colosso']
 // tudo o que a primeira vitória numa região revela
 export const unlocksOf = (r: RegionId): RegionId[] => [...(REGIONS[r].next ? [REGIONS[r].next!] : []), ...(REGIONS[r].reveals ?? [])]
 export const levelsLabel = (l: [number, number]) => (l[0] === l[1] ? 'Nível ' + l[0] : 'Níveis ' + l.join('–'))
