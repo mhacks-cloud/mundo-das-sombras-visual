@@ -2,7 +2,7 @@
 // Uso: node tools/sim.ts [n]   (n = batalhas por cenário, padrão 60)
 import { newCharacter, effectiveStats, CLASSES, CLASS_ORDER, REGIONS, ENEMIES, TALENTS, SPELLS, type Classe, type Character, type RegionId } from '../shared/data.ts'
 import { MAPS } from '../shared/maps.ts'
-import { createBattle, current, heroUnit, liaUnit, encounterFor, applyMove, applyCast, applyItem, applyTelegraph, applyCharge, applyRingMark, applyRing, applyCall, advance, checkEnd, animMs, type Battle, type Ev } from '../shared/rules.ts'
+import { createBattle, current, heroUnit, liaUnit, encounterFor, applyMove, applyCast, applyItem, applyTelegraph, applyCharge, applyRingMark, applyTombMark, applyRing, applyCall, advance, checkEnd, animMs, type Battle, type Ev } from '../shared/rules.ts'
 import { planFor } from '../shared/ai.ts'
 
 export const seeded = (seed: number) => { let s = seed; return () => ((s = (s * 16807) % 2147483647) / 2147483647) }
@@ -51,6 +51,7 @@ export function simulate(region: RegionId, chars: Character[], o: { lia?: boolea
         else if (s.type === 'telegraph') evs.push(...applyTelegraph(b, u, s.dx, s.dy), ...advance(b))
         else if (s.type === 'charge') evs.push(...applyCharge(b, u), ...advance(b))
         else if (s.type === 'ringMark') evs.push(...applyRingMark(b, u), ...advance(b))
+        else if (s.type === 'tombMark') evs.push(...applyTombMark(b, u, s.x, s.y), ...advance(b))
         else if (s.type === 'ring') evs.push(...applyRing(b, u), ...advance(b))
         else if (s.type === 'call') evs.push(...applyCall(b, u), ...advance(b))
         else evs.push(...advance(b))
@@ -89,6 +90,24 @@ if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}` || proc
     const r = rate((s) => simulate('cripta', [h], { seed: s, first: true }), n)
     const e = rate((s) => simulate('cripta', [h], { seed: s, first: true, easy: true }), n)
     console.log(`${CLASSES[c].name.padEnd(9)} vitória ${String(r.win).padStart(3)}%  (nova tentativa ${e.win}%)  rodadas ${r.rounds}  vida final ${r.hp}%  | ${JSON.stringify(effectiveStats(h))}`)
+  }
+  const only = process.argv[3]
+  if (only !== 'breu') {
+    console.log('\n== Cemitério dos Esquecidos (zona 2), sozinho e com a Lia, primeira vez e repetindo')
+    for (const [reg, lvl] of [['lapides', 11], ['lapides', 13], ['capela', 14], ['ossario', 17], ['mausoleu', 20]] as [RegionId, number][])
+      for (const c of CLASS_ORDER) {
+        const h = testHero(c, lvl)
+        const first = rate((s) => simulate(reg, [h], { seed: s, first: true }), n)
+        const solo = rate((s) => simulate(reg, [h], { seed: s }), n)
+        const lia = rate((s) => simulate(reg, [h], { seed: s, lia: true }), n)
+        console.log(`${REGIONS[reg].name.padEnd(24)} nv${String(lvl).padEnd(3)} ${CLASSES[c].name.padEnd(10)} 1ª ${String(first.win).padStart(3)}%  solo ${String(solo.win).padStart(3)}% (${solo.rounds} rod., vida ${solo.hp}%)  com Lia ${String(lia.win).padStart(3)}%  XP/h ${lia.xpHour}`)
+      }
+    for (const k of [2, 3, 4]) {
+      const team = CLASS_ORDER.slice(0, k).map((c) => testHero(c, 20))
+      const r = rate((s) => simulate('mausoleu', team, { seed: s }), n)
+      console.log(`${k} jogadores  Mausoléu nv20 vitória ${r.win}% (${r.rounds} rod.)`)
+    }
+    if (only === 'cemiterio') process.exit(0)
   }
   console.log('\n== Bosque do Breu (arenas do catálogo), sozinho e com a Lia, primeira vez e repetindo')
   for (const [reg, lvl] of [['trilha', 2], ['trilha', 4], ['charco', 5], ['ninho', 8], ['coracao', 10]] as [RegionId, number][])

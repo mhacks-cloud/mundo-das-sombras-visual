@@ -58,7 +58,7 @@ export interface ZoneDef {
 }
 export const ZONES: ZoneDef[] = [
   { id: 'breu', name: 'Bosque do Breu', levels: [1, 10], identity: 'Mata fechada, raízes vivas, cogumelos que brilham e um coração apodrecido no centro.', ambient: 'folhas caindo, vaga-lumes, névoa baixa', arenas: ['trilha', 'charco', 'ninho', 'coracao'], boss: 'anciao_breu', materials: ['raiz_breu', 'esporo_luminoso', 'ferrao_vespa', 'presa_javali', 'nucleo_breu'], ready: true },
-  { id: 'cemiterio', name: 'Cemitério dos Esquecidos', levels: [11, 20], identity: 'Lápides tortas, mausoléus e névoa fria.', ambient: 'névoa, almas, corvos', arenas: [], boss: 'Guardião das Lápides', materials: ['po_osso', 'vela_funebre'], ready: false },
+  { id: 'cemiterio', name: 'Cemitério dos Esquecidos', levels: [11, 20], identity: 'Lápides tortas, cercas de ferro, capela profanada e névoa fria sob a lua.', ambient: 'névoa rasteira, almas flutuando, luar azulado', arenas: ['lapides', 'capela', 'ossario', 'mausoleu'], boss: 'guardiao_lapides', materials: ['po_osso', 'vela_funebre', 'ectoplasma', 'garra_carnical', 'lapide_runica'], ready: true },
   { id: 'cristal', name: 'Minas de Cristal', levels: [21, 30], identity: 'Galerias com veios de cristal que acendem.', ambient: 'brilho de cristal, poeira', arenas: [], boss: 'Colosso de Quartzo', materials: ['cristal_bruto'], ready: false },
   { id: 'pantano', name: 'Pântano da Corrupção', levels: [31, 40], identity: 'Água parada, árvores mortas e gases tóxicos.', ambient: 'bolhas, gás verde', arenas: [], boss: 'Hidra Podre', materials: ['lodo_corrompido'], ready: false },
   { id: 'inverno', name: 'Montanhas do Inverno Eterno', levels: [41, 50], identity: 'Picos gelados e ruínas cobertas de neve.', ambient: 'neve, vento', arenas: [], boss: 'Wyrm de Gelo', materials: ['gelo_eterno'], ready: false },
@@ -173,6 +173,91 @@ export const MONSTERS: MonsterEntry[] = [
     res: { fisico: 0.85, fogo: 1.35, sombra: 0.6 }, abilities: ['Esmagar Raízes: marca as casas em volta e acerta no turno seguinte', 'Chama brotos a cada 4 turnos (dois quando há mais de um herói)'],
     hint: 'Marca as casas em volta antes de esmagar: saia da área marcada. Chama brotos — não deixe o grupo cercado. Fogo queima a casca.',
     drops: [{ item: 'nucleo_breu', chance: 1 }, { item: 'amuleto_breu', chance: 0.35 }, { item: 'raiz_breu', chance: 1, qty: 2 }],
+  },
+  // ---------------------------------------------------------------- Cemitério dos Esquecidos (11–20)
+  {
+    id: 'esqueleto_errante', name: 'Esqueleto Errante', level: 11, zone: 'cemiterio', sprite: 'm_esqueleto_errante', role: 'agil', behavior: 'flank', attack: 'lamina_osso',
+    res: { luz: 1.4, fogo: 1.25, veneno: 0.5, sombra: 0.6 }, abilities: ['Cerca o alvo pelos lados, junto com os outros esqueletos'],
+    hint: 'Anda depressa entre as lápides e ataca pelas costas. Luz e fogo desmontam os ossos.',
+    drops: [{ item: 'po_osso', chance: 0.35 }],
+  },
+  {
+    id: 'morto_inquieto', name: 'Morto Inquieto', level: 11, zone: 'cemiterio', sprite: 'm_morto_inquieto', role: 'bruto', behavior: 'melee', attack: 'mordida_putrida',
+    res: { luz: 1.4, fogo: 1.25, veneno: 0.5, sombra: 0.6 }, abilities: ['Mordida Pútrida: envenena por 1 turno'],
+    hint: 'Lento e teimoso. A mordida apodrece a ferida (veneno). Sozinho não assusta; em bando, cerca.',
+    drops: [{ item: 'po_osso', chance: 0.3 }],
+  },
+  {
+    id: 'morcego_sangue', name: 'Morcego Sanguinário', level: 12, zone: 'cemiterio', sprite: 'm_morcego_sangue', role: 'agil', behavior: 'flyer', attack: 'sangria', fly: true,
+    res: { luz: 1.3, raio: 1.3 }, abilities: ['Voa por cima de lápides e cercas', 'Sangria: metade do dano volta como vida'],
+    hint: 'Mergulha em quem está ferido e se cura com o sangue. Acabe com ele de uma vez, sem deixá-lo beber.',
+    drops: [{ item: 'garra_carnical', chance: 0.15 }],
+  },
+  {
+    id: 'escudeiro_ossos', name: 'Escudeiro de Ossos', level: 13, zone: 'cemiterio', sprite: 'm_escudeiro_ossos', role: 'tanque', behavior: 'defensive', attack: 'escudada',
+    res: { luz: 1.4, fogo: 1.25, veneno: 0.5, sombra: 0.6, fisico: 0.85 }, abilities: ['Protege: aliado colado nele sofre metade do dano'],
+    hint: 'Gruda em quem conjura ou cura e segura o golpe por ele. Afaste o protegido ou derrube o escudeiro com luz.',
+    drops: [{ item: 'po_osso', chance: 0.4 }, { item: 'cota_escudeiro', chance: 0.05 }],
+  },
+  {
+    id: 'alma_penada', name: 'Alma Penada', level: 13, zone: 'cemiterio', sprite: 'm_alma_penada', role: 'agil', behavior: 'flyer', attack: 'toque_frio', fly: true,
+    res: { fisico: 0.8, luz: 1.5, fogo: 1.2, gelo: 0.5, espectral: 0.6 }, abilities: ['Atravessa lápides e cercas', 'Toque Frio: quem é tocado perde 2 de movimento por 1 turno'],
+    hint: 'Lâminas e flechas passam meio de raspão (resiste a físico). Luz e fogo espantam. O toque gela as pernas.',
+    drops: [{ item: 'ectoplasma', chance: 0.4 }, { item: 'anel_ectoplasma', chance: 0.03 }],
+  },
+  {
+    id: 'cultista_veu', name: 'Cultista do Véu', level: 14, zone: 'cemiterio', sprite: 'm_cultista_veu', role: 'suporte', behavior: 'support', attack: 'chama_funebre', spells: ['prece_sombria'],
+    res: { luz: 1.3, sombra: 0.5 }, abilities: ['Prece Sombria: cura um aliado ferido', 'Chama Fúnebre de até 3 casas'],
+    hint: 'Reza e fecha as feridas das outras criaturas. Derrube a cultista primeiro, ou a luta não acaba.',
+    drops: [{ item: 'vela_funebre', chance: 0.45 }, { item: 'manto_veu', chance: 0.04 }],
+  },
+  {
+    id: 'espectro', name: 'Espectro Encapuzado', level: 15, zone: 'cemiterio', sprite: 'm_espectro', role: 'atirador', behavior: 'ranged', attack: 'lamento',
+    res: { fisico: 0.75, luz: 1.5, espectral: 0.5, sombra: 0.5 }, abilities: ['Lamento: grito espectral de até 3 casas'],
+    hint: 'Grita de longe e precisa enxergar o alvo. Lápides altas e o mausoléu cortam a linha.',
+    drops: [{ item: 'ectoplasma', chance: 0.35 }, { item: 'anel_ectoplasma', chance: 0.04 }],
+  },
+  {
+    id: 'carnical', name: 'Carniçal', level: 16, zone: 'cemiterio', sprite: 'm_carnical', role: 'investida', behavior: 'charger', attack: 'dilacerar',
+    res: { fogo: 1.3, veneno: 0.5, gelo: 1.2 }, abilities: ['Investida: marca uma linha e corre por ela no turno seguinte'],
+    hint: 'Fareja carne de longe, marca uma linha e dispara. Saia da linha, ou congele-o antes da corrida.',
+    drops: [{ item: 'garra_carnical', chance: 0.45 }, { item: 'botas_coveiro', chance: 0.04 }],
+  },
+  {
+    id: 'cavaleiro_ossudo', name: 'Cavaleiro Ossudo', level: 16, zone: 'cemiterio', sprite: 'm_cavaleiro_ossudo', role: 'elite', behavior: 'melee', attack: 'estocada', elite: true,
+    res: { luz: 1.4, fogo: 1.25, veneno: 0.5, sombra: 0.6, fisico: 0.8 }, abilities: ['Elite', 'Estocada de lança pesada'],
+    hint: 'Elite da capela: armadura de ossos e lança longa. Resiste a golpes; luz e fogo atravessam a armadura.',
+    drops: [{ item: 'po_osso', chance: 1, qty: 2 }, { item: 'cota_escudeiro', chance: 0.3 }],
+  },
+  {
+    id: 'ossomante', name: 'Ossomante', level: 17, zone: 'cemiterio', sprite: 'm_ossomante', role: 'conjurador', behavior: 'caster', attack: 'lanca_osso',
+    res: { luz: 1.4, fogo: 1.25, veneno: 0.5, sombra: 0.6 }, abilities: ['Lança de Osso de até 4 casas', 'Mantém distância'],
+    hint: 'Atira lascas de osso de longe e foge de quem chega perto. Avance por trás das lápides.',
+    drops: [{ item: 'po_osso', chance: 0.4 }, { item: 'vela_funebre', chance: 0.2 }],
+  },
+  {
+    id: 'gargula', name: 'Gárgula do Mausoléu', level: 17, zone: 'cemiterio', sprite: 'm_gargula', role: 'estatico', behavior: 'rooted', attack: 'garra_pedra',
+    res: { fisico: 0.7, raio: 1.4, veneno: 0, gelo: 0.8 }, abilities: ['Estátua: não sai do pedestal', 'Garra de Pedra a até 2 casas'],
+    hint: 'Não sai do pedestal: fique a 3 casas e quebre a pedra com raios. De perto ela arranha forte.',
+    drops: [{ item: 'lapide_runica', chance: 0.05 }, { item: 'po_osso', chance: 0.3 }],
+  },
+  {
+    id: 'sacerdote_necrofago', name: 'Sacerdote Necrófago', level: 18, zone: 'cemiterio', sprite: 'm_sacerdote_necrofago', role: 'elite', behavior: 'summoner', attack: 'chama_funebre', summon: 'morto_erguido', elite: true,
+    res: { luz: 1.3, sombra: 0.4, veneno: 0.5 }, abilities: ['Elite', 'Ergue um morto inquieto a cada 3 turnos (até 2)'],
+    hint: 'Ergue mortos das covas a cada 3 turnos. Vá direto nele: sem o sacerdote, os mortos param de vir.',
+    drops: [{ item: 'vela_funebre', chance: 1, qty: 2 }, { item: 'manto_veu', chance: 0.25 }],
+  },
+  {
+    id: 'morto_erguido', name: 'Morto Erguido', level: 18, zone: 'cemiterio', sprite: 'm_morto_inquieto', role: 'lacaio', behavior: 'melee', attack: 'mordida_putrida',
+    res: { luz: 1.4, fogo: 1.25, veneno: 0.5, sombra: 0.6 }, abilities: ['Erguido das covas pelo Guardião e pelo Sacerdote', 'Mordida Pútrida: envenena por 1 turno'],
+    hint: 'Meio apodrecido, cai rápido. Enquanto quem o chamou estiver de pé, outro sai da cova.',
+    drops: [{ item: 'po_osso', chance: 0.15 }],
+  },
+  {
+    id: 'guardiao_lapides', name: 'Guardião das Lápides', level: 20, zone: 'cemiterio', sprite: 'm_guardiao_lapides', role: 'chefe', behavior: 'tomb', attack: 'punho_lapide', summon: 'morto_erguido', boss: true,
+    res: { fisico: 0.85, luz: 1.35, fogo: 1.2, sombra: 0.5, veneno: 0.3 }, abilities: ['Sentença das Lápides: marca 9 casas em volta de um herói a até 5 casas e esmaga no turno seguinte', 'Ergue mortos das covas a cada 4 turnos (dois quando há mais de um herói)'],
+    hint: 'Marca o chão em volta de um herói, mesmo longe dele: saia do quadrado marcado. Ergue mortos — mantenha o grupo junto. Luz racha os ossos.',
+    drops: [{ item: 'lapide_runica', chance: 1 }, { item: 'amuleto_lapides', chance: 0.3 }, { item: 'po_osso', chance: 1, qty: 3 }],
   },
 ]
 export const MONSTER_BY_ID = Object.fromEntries(MONSTERS.map((m) => [m.id, m])) as Record<string, MonsterEntry>

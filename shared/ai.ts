@@ -5,7 +5,7 @@ import { CANAL_ROW, HOLD_CELL, N } from './layout.ts'
 import { lineOfSight, lineCells, standable, charAt } from './maps.ts'
 import {
   type Battle, type Unit, type XY, reachable, destinations, foesOf, friendsOf, dist, areaCells, unitAt, distanceField, key, DIRS, alive,
-  mapOf, needsSight, previewDamage, guarded, evaluate, spellRange, spellCost, healOf, sealAt, lineFrom, ringCells, shadowLanding, rangeCells, canCall,
+  mapOf, needsSight, previewDamage, guarded, evaluate, spellRange, spellCost, healOf, sealAt, lineFrom, ringCells, shadowLanding, rangeCells, canCall, tombTarget,
 } from './rules.ts'
 
 export type Intent =
@@ -15,6 +15,7 @@ export type Intent =
   | { type: 'telegraph'; dx: number; dy: number }
   | { type: 'charge' }
   | { type: 'ringMark' }
+  | { type: 'tombMark'; x: number; y: number }
   | { type: 'ring' }
   | { type: 'call' }
   | { type: 'end' }
@@ -119,6 +120,15 @@ function basicAttack(b: Battle, u: Unit, c: Ctx, why: string): Plan | null {
       if (!best || score > best.score) best = { score, pos: p, t: f }
     }
   if (!best) return null
+  // o alvo ao alcance está protegido e um curandeiro inimigo fica fora de alcance: bater no protegido não acaba nunca
+  // (a cura repõe o dano pela metade); contorna até o curandeiro
+  if (guarded(b, best.t)) {
+    const healer = c.foes.find((f) => f.spells.some((sp) => SPELLS[sp].effect === 'heal') && !c.pos.some((p) => canHitFrom(b, u.basic, p[0], p[1], f.x, f.y, u)))
+    if (healer) {
+      const plan = approach(b, u, DIRS.map(([dx, dy]) => [healer.x + dx, healer.y + dy] as XY), 'Curandeiro atrás do escudo → contorna até ele')
+      if (plan.steps.some((s) => s.type === 'move')) return plan
+    }
+  }
   return { steps: withMove(u, best.pos, { type: 'cast', spell: u.basic, x: best.t.x, y: best.t.y }), reason: guarded(b, best.t) ? 'Só sobra arqueiro protegido → ataque básico' : c.inDanger ? 'Saindo da área de perigo → ataque básico' : why }
 }
 
@@ -248,15 +258,20 @@ function planAssassin(b: Battle, u: Unit, c: Ctx): Plan {
   const stabT = stab && stab.steps.find((s) => s.type === 'cast') as Extract<Intent, { type: 'cast' }> | undefined
   const stabUnit = stabT ? unitAt(b, stabT.x, stabT.y) : undefined
   if (stab && stabUnit && (stabUnit.marked || previewDamage(b, u, 'punhalada', stabUnit) >= stabUnit.hp)) return stab
-  // 2) marca à distância o alvo que vai apunhalar (se ainda não agiu)
-  if (u.spells.includes('marca_sombria') && u.mp >= spellCost(u, 'marca_sombria') + (u.spells.includes('passo_sombrio') ? spellCost(u, 'passo_sombrio') : 0) && !b.acted) {
+  // 2) já marcou alguém e o passo sombrio alcança: vai nele antes de marcar outro (senão marca um alvo novo a cada turno)
+  if (u.spells.includes('passo_sombrio') && !b.dashed && u.mp >= spellCost(u, 'passo_sombrio') && !b.acted) {
+    const t = prey.find((f) => f.marked && dist(u.x, u.y, f.x, f.y) <= spellRange(u, 'passo_sombrio') && dist(u.x, u.y, f.x, f.y) > 1 && shadowLanding(b, u, f))
+    if (t) return { steps: [{ type: 'cast', spell: 'passo_sombrio', x: t.x, y: t.y }, { type: 'cast', spell: 'punhalada', x: t.x, y: t.y }], reason: `Passo Sombrio até ${t.name} (marcado) → Punhalada` }
+  }
+  // 3) marca à distância o alvo que vai apunhalar (se ainda não agiu e ninguém está marcado)
+  if (u.spells.includes('marca_sombria') && !c.foes.some((f) => f.marked) && u.mp >= spellCost(u, 'marca_sombria') + (u.spells.includes('passo_sombrio') ? spellCost(u, 'passo_sombrio') : 0) && !b.acted) {
     const t = prey.find((f) => !f.marked && c.pos.some((p) => canHitFrom(b, 'marca_sombria', p[0], p[1], f.x, f.y, u)))
     if (t && !adj.length) {
       const p = c.pos.filter((q) => canHitFrom(b, 'marca_sombria', q[0], q[1], t.x, t.y, u)).sort((a, q) => dist(q[0], q[1], t.x, t.y) - dist(a[0], a[1], t.x, t.y))[0]
       return { steps: withMove(u, p, { type: 'cast', spell: 'marca_sombria', x: t.x, y: t.y }), reason: `Marca em ${t.name} → a próxima punhalada é crítica` }
     }
   }
-  // 3) passo sombrio até o alvo marcado (ação livre) e punhalada
+  // 4) passo sombrio até um alvo (ação livre) e punhalada
   if (u.spells.includes('passo_sombrio') && !b.dashed && u.mp >= spellCost(u, 'passo_sombrio') && !b.acted) {
     const t = prey.find((f) => (f.marked || !adj.length) && dist(u.x, u.y, f.x, f.y) <= spellRange(u, 'passo_sombrio') && dist(u.x, u.y, f.x, f.y) > 1 && shadowLanding(b, u, f))
     if (t) return { steps: [{ type: 'cast', spell: 'passo_sombrio', x: t.x, y: t.y }, { type: 'cast', spell: 'punhalada', x: t.x, y: t.y }], reason: `Passo Sombrio até ${t.name} → Punhalada` }
@@ -554,6 +569,8 @@ export function planEnemy(b: Battle, u: Unit): Plan {
         for (const p of positions(b, u))
           for (const f of hurt) {
             if (dist(p[0], p[1], f.x, f.y) > SPELLS[heal].range) continue
+            // curando a si mesma: só sem sair do lugar (a cura mira a casa, e ela não está mais lá depois de andar)
+            if (f.id === u.id && (p[0] !== u.x || p[1] !== u.y)) continue
             const v = (f.hpMax - f.hp) + (f.boss ? 6 : 0) + Math.min(3, nearest(b, u, p[0], p[1])) - (p[0] !== u.x || p[1] !== u.y ? 0.5 : 0)
             if (!best || v > best.v) best = { v, p, t: f }
           }
@@ -572,6 +589,14 @@ export function planEnemy(b: Battle, u: Unit): Plan {
       const near = ringCells(b, u).filter(([x, y]) => { const t = unitAt(b, x, y); return t && t.team !== u.team }).length
       if (!u.chargeCd && near >= 1) return { steps: [{ type: 'ringMark' }], reason: 'marca as raízes' }
       if (canCall(b, u)) return { steps: [{ type: 'call' }], reason: 'chama brotos' }
+      return approach(b, u, null, 'avança')
+    }
+    case 'tomb': {
+      // Guardião das Lápides: sentença marcada → esmaga; sem recarga, marca o quadrado em volta do melhor alvo; chama mortos
+      if (u.charge?.length) return { steps: [{ type: 'ring' }], reason: 'Sentença das Lápides!' }
+      const t = !u.chargeCd ? tombTarget(b, u) : null
+      if (t) return { steps: [{ type: 'tombMark', x: t[0], y: t[1] }], reason: 'marca as lápides' }
+      if (canCall(b, u)) return { steps: [{ type: 'call' }], reason: 'ergue os mortos' }
       return approach(b, u, null, 'avança')
     }
     case 'guard':

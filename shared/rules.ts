@@ -666,7 +666,7 @@ export function applyCharge(b: Battle, u: Unit): Ev[] {
   // avança pela linha marcada e para antes da primeira unidade; se for inimiga, ela leva a pancada
   const cells = u.charge ?? []
   u.charge = null
-  u.chargeCd = 2
+  u.chargeCd = u.behavior === 'tomb' ? 3 : 2
   const hits: Hit[] = []
   const path: XY[] = []
   for (const [x, y] of cells) {
@@ -703,7 +703,7 @@ export function applyRingMark(b: Battle, u: Unit): Ev[] {
 export function applyRing(b: Battle, u: Unit): Ev[] {
   const cells = u.charge ?? []
   u.charge = null
-  u.chargeCd = 2
+  u.chargeCd = u.behavior === 'tomb' ? 3 : 2
   const hits: Hit[] = []
   for (const [x, y] of cells) {
     const t = unitAt(b, x, y)
@@ -714,6 +714,36 @@ export function applyRing(b: Battle, u: Unit): Ev[] {
   return [{ k: 'ring', u: u.id, cells, hits }]
 }
 
+// Guardião das Lápides: Sentença das Lápides marca um quadrado 3×3 em volta de um herói a até 5 casas (mesmo longe do
+// chefe) e esmaga no turno seguinte pelo mesmo caminho da Badalada (u.charge → applyRing)
+export const TOMB_RANGE = 5
+export function tombCells(b: Battle, cx: number, cy: number): XY[] {
+  const m = mapOf(b)
+  const out: XY[] = []
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (standable(m, cx + dx, cy + dy)) out.push([cx + dx, cy + dy])
+  return out
+}
+// melhor centro: o que pega mais heróis; no empate, o herói mais ferido; só heróis a até TOMB_RANGE do chefe
+export function tombTarget(b: Battle, u: Unit): XY | null {
+  let best: { v: number; p: XY } | null = null
+  for (const t of b.units) {
+    if (!alive(t) || t.team === u.team || dist(u.x, u.y, t.x, t.y) > TOMB_RANGE) continue
+    const caught = tombCells(b, t.x, t.y).filter(([x, y]) => { const o = unitAt(b, x, y); return o && o.team !== u.team }).length
+    const v = caught * 10 + (1 - t.hp / t.hpMax)
+    if (!best || v > best.v) best = { v, p: [t.x, t.y] }
+  }
+  return best?.p ?? null
+}
+export function applyTombMark(b: Battle, u: Unit, x: number, y: number): Ev[] {
+  if (dist(u.x, u.y, x, y) > TOMB_RANGE) throw new Error('Longe demais')
+  u.charge = tombCells(b, x, y)
+  u.taunt = null
+  b.acted = true
+  return [{ k: 'telegraph', u: u.id, cells: u.charge, ring: true }]
+}
+
+// chefes que chamam reforços em dobro (dois quando há mais de um herói, até 4 chamados, a cada 4 turnos)
+const bigCaller = (u: Unit) => u.behavior === 'ancient' || u.behavior === 'tomb'
 // Goblin Chefe e Ancião do Breu: chamam reforços nas casas livres em volta (no máximo 2 vivos por invocador)
 export function callCells(b: Battle, u: Unit): XY[] {
   const m = mapOf(b)
@@ -726,7 +756,7 @@ export function callCells(b: Battle, u: Unit): XY[] {
     }
   return out
 }
-export const maxCalls = (u: Unit) => (u.behavior === 'ancient' ? 4 : 2)
+export const maxCalls = (u: Unit) => (u.behavior === 'tomb' ? 3 : bigCaller(u) ? 4 : 2)
 export const callers = (b: Battle, u: Unit) => b.units.filter((o) => alive(o) && o.master === u.id).length
 export function canCall(b: Battle, u: Unit) {
   const d = u.enemy ? ENEMIES[u.enemy] : null
@@ -736,7 +766,7 @@ export function applyCall(b: Battle, u: Unit): Ev[] {
   const d = ENEMIES[ENEMIES[u.enemy!].summon!]
   const evs: Ev[] = []
   // o Ancião chama dois brotos quando há mais de um herói; sozinho, um
-  const want = u.behavior === 'ancient' && b.units.filter((o) => o.kind === 'hero' && alive(o)).length > 1 ? 2 : 1
+  const want = bigCaller(u) && b.units.filter((o) => o.kind === 'hero' && alive(o)).length > 1 ? 2 : 1
   for (const [x, y] of callCells(b, u).slice(0, Math.min(want, 2 - callers(b, u)))) {
     b.spawned = (b.spawned ?? 0) + 1
     const e = enemyUnit('c' + b.spawned, d, x, y, 1, 1, { level: u.level })
@@ -747,7 +777,7 @@ export function applyCall(b: Battle, u: Unit): Ev[] {
     b.order.push(e.id)
     evs.push({ k: 'summon', u: u.id, unit: { ...e } })
   }
-  u.summonCd = u.behavior === 'ancient' ? 4 : 3
+  u.summonCd = bigCaller(u) ? 4 : 3
   u.calls = (u.calls ?? 0) + 1
   b.acted = true
   b.moved = true
@@ -921,7 +951,7 @@ export function enemyUnit(id: string, d: EnemyDef, x: number, y: number, scale =
       id, team: 'enemy', kind: 'enemy', name: o.elite && !cat.elite ? cat.name + ' Elite' : cat.name, sprite: d.sprite, x, y,
       hp, hpMax: hp, mp: 0, mpMax: 0, atk: st.atk, def: st.def, mov: st.mov,
       spells: [...(cat.spells ?? [])], basic: cat.attack, shield: 0, shieldTurns: 0, frozen: false, owner: null, level: lv, facing: -1,
-      enemy: d.id, behavior: cat.behavior, fly: cat.fly, boss: cat.boss, charge: null, chargeCd: 0, summonCd: cat.behavior === 'ancient' ? 1 : 2,
+      enemy: d.id, behavior: cat.behavior, fly: cat.fly, boss: cat.boss, charge: null, chargeCd: 0, summonCd: cat.behavior === 'ancient' || cat.behavior === 'tomb' ? 1 : 2,
       res: cat.res ? { ...cat.res } : undefined, elite: !!o.elite || !!cat.elite, xp: st.xp, gold: st.gold,
     }
   }

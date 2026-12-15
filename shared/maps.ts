@@ -10,21 +10,25 @@
 //   Y  árvore do Breu (bloqueia a visão)   u  pilar em ruínas (bloqueia a visão)   k  pedra (sólida)
 //   S  toco (baixo)   m  cogumelos luminosos (baixo)   h  espinheiro (baixo)   A  Coração do Breu (sólido)
 //   ~  lama do charco (bloqueia; voadores passam)   =  pranchas sobre a lama
+// Cemitério dos Esquecidos (fase 5, zona 2):
+//   D  árvore morta (bloqueia a visão)   G  lápide alta / cruz (bloqueia a visão)   E  estátua de anjo (bloqueia a visão)
+//   q  lápide baixa (baixo)   v  cova aberta (baixo; de onde os mortos saem)   n  velas (baixo)   b  banco da capela (baixo)
+//   MM mausoléu (sólido, duas casas)   aa altar profanado (sólido, duas casas)   ~  vala do ossário (bloqueia; voadores passam)
 import type { XY } from './rules.ts'
 
-export type MapId = 'cripta' | 'bosque' | 'mina' | 'ruinas' | 'fundicao' | 'vila' | 'trilha' | 'charco' | 'ninho' | 'coracao'
+export type MapId = 'cripta' | 'bosque' | 'mina' | 'ruinas' | 'fundicao' | 'vila' | 'trilha' | 'charco' | 'ninho' | 'coracao' | 'lapides' | 'capela' | 'ossario' | 'mausoleu'
 export type Tile = 'floor' | 'water' | 'bridge' | 'solid' | 'low' | 'pillar'
 
 export interface Prop { kind: string; x: number; y: number; frame?: number; z?: XY }
 // luzes presas nas paredes do fundo (L = parede da esquerda, R = da direita; `at` em casas a partir do canto)
 export interface Light { wall: 'L' | 'R'; at: number; kind: 'torch' | 'lamp' | 'blue' }
 export interface Glow { x: number; y: number; color: number; r: number; dy?: number }
-export type Ambient = 'breu' | 'charco' | 'ninho' | 'coracao'
+export type Ambient = 'breu' | 'charco' | 'ninho' | 'coracao' | 'lapides' | 'capela' | 'ossario' | 'mausoleu'
 export interface MapDef {
   id: MapId
   n: number
   rows: string[]
-  theme: 'cripta' | 'bosque' | 'mina' | 'ruinas' | 'fundicao' | 'vila' | 'breu'
+  theme: 'cripta' | 'bosque' | 'mina' | 'ruinas' | 'fundicao' | 'vila' | 'breu' | 'cemiterio'
   ambient?: Ambient // partículas e luz da região (folhas, vaga-lumes, névoa…)
   hero: XY // onde o herói do anfitrião começa
   ally: XY // vaga da companheira (ou do primeiro convidado)
@@ -39,6 +43,7 @@ export interface MapDef {
 const TILE: Record<string, Tile> = {
   '.': 'floor', ',': 'floor', t: 'floor', r: 'floor', g: 'floor',
   Y: 'pillar', u: 'pillar', k: 'solid', S: 'low', m: 'low', h: 'low', A: 'solid',
+  D: 'pillar', G: 'pillar', E: 'pillar', q: 'low', v: 'low', n: 'low', b: 'low', M: 'solid', a: 'solid',
   '~': 'water', '=': 'bridge', B: 'solid', T: 'solid', o: 'solid', P: 'pillar', L: 'low', C: 'low', R: 'low', f: 'floor', K: 'solid', F: 'solid',
 }
 
@@ -52,6 +57,73 @@ function propsOf(rows: string[], map: Record<string, string>): Prop[] {
   rows.forEach((row, y) => [...row].forEach((ch, x) => { if (map[ch]) out.push({ kind: map[ch], x, y, frame: (x * 3 + y * 5) % 2 }) }))
   return out
 }
+
+// Cemitério dos Esquecidos: Campo das Lápides (11–13), Capela Profanada (13–16), Ossário (16–19), Mausoléu (20)
+// lápides altas e estátuas ficam no fundo e nas laterais (não escondem quem está atrás delas no meio do tabuleiro)
+const LAPIDES_ROWS = [
+  'D.G.t.GD',
+  '....t.q.',
+  '.G..t...',
+  'q...t.G.',
+  '..q.tt..',
+  '.q...q.q',
+  'v...t...',
+  'n..t.t.n',
+]
+const CAPELA_ROWS = [
+  'E.naan.E',
+  '........',
+  '.b.bb.b.',
+  '........',
+  '.E....E.',
+  '..b..b..',
+  '........',
+  'n......n',
+]
+const OSSARIO_ROWS = [
+  'D.q..G.D',
+  '..v.....',
+  '......q.',
+  '~~=~~~=~',
+  '........',
+  '.G..q...',
+  '.v....v.',
+  'n..t.t.n',
+]
+const MAUSOLEU_ROWS = [
+  'D.nMMn.D',
+  '........',
+  '.v....v.',
+  '...q....',
+  '.G....G.',
+  '........',
+  '.v......',
+  'n..t.t.n',
+]
+const CEM_PROPS = { D: 'cem_tree', G: 'cem_grave_tall', E: 'cem_statue', q: 'cem_grave', v: 'cem_open_grave', n: 'cem_candles', b: 'cem_pew' }
+function cemProps(rows: string[]): Prop[] {
+  const out = propsOf(rows, CEM_PROPS).map((p) => ({ ...p, frame: (p.x * 5 + p.y * 3) % (p.kind === 'cem_grave' ? 4 : p.kind === 'cem_grave_tall' || p.kind === 'cem_tree' ? 3 : 2) }))
+  // mausoléu e altar ocupam duas casas: um objeto só, na casa da direita
+  rows.forEach((row, y) => {
+    const m = row.indexOf('MM'); if (m >= 0) out.push({ kind: 'cem_mausoleum', x: m + 1, y, z: [m + 1, y], frame: 0 })
+    const a = row.indexOf('aa'); if (a >= 0) out.push({ kind: 'cem_altar', x: a + 1, y, z: [a + 1, y], frame: 0 })
+  })
+  return out
+}
+// chamas das velas (âmbar) e brilho frio das covas e do mausoléu
+const cemGlows = (rows: string[]): Glow[] => {
+  const out: Glow[] = []
+  rows.forEach((row, y) => [...row].forEach((ch, x) => {
+    if (ch === 'n') out.push({ x, y, color: 0xffb04a, r: 20, dy: -8 })
+    if (ch === 'v') out.push({ x, y, color: 0x6ad8b0, r: 14, dy: -2 })
+  }))
+  rows.forEach((row, y) => { const m = row.indexOf('MM'); if (m >= 0) out.push({ x: m + 0.5, y, color: 0x6ad8b0, r: 36, dy: -30 }); const a = row.indexOf('aa'); if (a >= 0) out.push({ x: a + 0.5, y, color: 0xc04060, r: 30, dy: -14 }) })
+  return out
+}
+const cemiterio = (id: MapId, rows: string[], ambient: Ambient, enemyRows: number[], hero: XY = [3, 7]): MapDef => ({
+  id, n: 8, rows, theme: 'cemiterio', ambient, hero, ally: [4, 6], allies: [hero, [4, 6], [2, 6], [5, 7]],
+  enemyZone: zone(rows, enemyRows), props: cemProps(rows), lights: [], glows: cemGlows(rows),
+})
 
 const CRIPTA_ROWS = [
   'B.......',
@@ -96,13 +168,13 @@ const CHARCO_ROWS = [
 ]
 const NINHO_ROWS = [
   'Yh..u..Y',
-  '.h....hh',
+  '......hh',
   'k.......',
   '.u..hh..',
   '......u.',
   'hh.u....',
   '.....h..',
-  'm..S...S',
+  'm......S',
 ]
 const CORACAO_ROWS = [
   'Y.mAAm.Y',
@@ -212,6 +284,10 @@ export const MAPS: Record<MapId, MapDef> = {
   charco: breu('charco', CHARCO_ROWS, 'charco', [0, 1], [3, 7]),
   ninho: breu('ninho', NINHO_ROWS, 'ninho', [0, 1, 2], [3, 7]),
   coracao: breu('coracao', CORACAO_ROWS, 'coracao', [1, 2], [3, 7]),
+  lapides: cemiterio('lapides', LAPIDES_ROWS, 'lapides', [0, 1, 2]),
+  capela: cemiterio('capela', CAPELA_ROWS, 'capela', [0, 1, 2]),
+  ossario: cemiterio('ossario', OSSARIO_ROWS, 'ossario', [0, 1, 2]),
+  mausoleu: cemiterio('mausoleu', MAUSOLEU_ROWS, 'mausoleu', [1, 2]),
   vila: {
     id: 'vila', n: 10, rows: VILA_ROWS, theme: 'vila', hero: [4, 4], ally: [4, 4], allies: [[4, 4]],
     enemyZone: [],

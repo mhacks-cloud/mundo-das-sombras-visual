@@ -2,7 +2,7 @@
 // (classes, "Tempestade Arcana", itens por espaço). Nada aqui lê saves reais.
 // O quadro de caças, os encontros, a oficina e as recompensas leem TODOS destas mesmas tabelas.
 import type { MapId } from './maps.ts'
-import { catalogEnemies, type Role, type ZoneId } from './catalog.ts'
+import { catalogEnemies, ZONE_BY_ID, type Role, type ZoneId } from './catalog.ts'
 
 export type SpellId =
   | 'dardo' | 'tempestade' | 'barreira' | 'lanca_gelo'
@@ -16,6 +16,7 @@ export type SpellId =
   | 'golpe' | 'corte' | 'mordida' | 'teia' | 'teia_mae' | 'rasante' | 'pancada' | 'flecha' | 'escudada' | 'eclipse'
   | 'jato_escoria' | 'badalo' | 'fagulha'
   | 'gosma' | 'gosma_rei' | 'ferrao' | 'cuspe' | 'esporo_toxico' | 'esporos' | 'garra_raiz' | 'espinhos' | 'raio_breu' | 'chifrada' | 'cutelo' | 'raizada'
+  | 'mordida_putrida' | 'lamina_osso' | 'dilacerar' | 'sangria' | 'toque_frio' | 'lanca_osso' | 'chama_funebre' | 'prece_sombria' | 'lamento' | 'garra_pedra' | 'estocada' | 'punho_lapide'
 export type Effect = 'damage' | 'shield' | 'freeze' | 'web' | 'heal' | 'taunt' | 'dash' | 'seal' | 'lever' | 'shadowstep' | 'mark' | 'summon' | 'curse'
 // elemento de cada golpe: decide a cor do efeito, as resistências e as fraquezas das criaturas
 export type Element = 'fisico' | 'arcano' | 'fogo' | 'gelo' | 'raio' | 'luz' | 'sombra' | 'veneno' | 'espectral'
@@ -104,6 +105,19 @@ export const SPELLS: Record<SpellId, SpellDef> = {
   chifrada: { id: 'chifrada', name: 'Chifrada', icon: 'icon_dardo', cost: 0, range: 1, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', melee: true, power: 1.05, element: 'fisico' },
   cutelo: { id: 'cutelo', name: 'Cutelo', icon: 'icon_dardo', cost: 0, range: 1, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', melee: true, power: 1.1, element: 'fisico' },
   raizada: { id: 'raizada', name: 'Raizada', icon: 'icon_dardo', cost: 0, range: 1, area: 0, target: 'enemy', effect: 'damage', power: 1, flat: 0, basic: true, verb: 'Atacar', desc: '', melee: true, element: 'fisico' },
+  // Cemitério dos Esquecidos
+  mordida_putrida: { id: 'mordida_putrida', name: 'Mordida Pútrida', icon: 'icon_dardo', cost: 0, range: 1, area: 0, target: 'enemy', effect: 'damage', power: 0.9, flat: 0, basic: true, verb: 'Atacar', desc: '', melee: true, poison: 1, element: 'veneno' },
+  lamina_osso: { id: 'lamina_osso', name: 'Lâmina de Osso', icon: 'icon_dardo', cost: 0, range: 1, area: 0, target: 'enemy', effect: 'damage', power: 0.85, flat: 0, basic: true, verb: 'Atacar', desc: '', melee: true, element: 'fisico' },
+  dilacerar: { id: 'dilacerar', name: 'Dilacerar', icon: 'icon_dardo', cost: 0, range: 1, area: 0, target: 'enemy', effect: 'damage', power: 1.0, flat: 0, basic: true, verb: 'Atacar', desc: '', melee: true, element: 'fisico' },
+  sangria: { id: 'sangria', name: 'Sangria', icon: 'icon_dardo', cost: 0, range: 1, area: 0, target: 'enemy', effect: 'damage', power: 0.8, flat: 0, basic: true, verb: 'Atacar', desc: '', melee: true, drain: 0.5, element: 'fisico' },
+  toque_frio: { id: 'toque_frio', name: 'Toque Frio', icon: 'icon_dardo', cost: 0, range: 1, area: 0, target: 'enemy', effect: 'web', web: 1, power: 0.85, flat: 0, basic: true, verb: 'Atacar', desc: '', melee: true, element: 'gelo' },
+  lanca_osso: { id: 'lanca_osso', name: 'Lança de Osso', icon: 'icon_dardo', cost: 0, range: 4, area: 0, target: 'enemy', effect: 'damage', power: 0.95, flat: 0, basic: true, verb: 'Atacar', desc: '', element: 'sombra' },
+  chama_funebre: { id: 'chama_funebre', name: 'Chama Fúnebre', icon: 'icon_dardo', cost: 0, range: 3, area: 0, target: 'enemy', effect: 'damage', power: 0.8, flat: 0, basic: true, verb: 'Atacar', desc: '', element: 'sombra' },
+  lamento: { id: 'lamento', name: 'Lamento', icon: 'icon_dardo', cost: 0, range: 3, area: 0, target: 'enemy', effect: 'damage', power: 0.85, flat: 0, basic: true, verb: 'Atacar', desc: '', element: 'espectral' },
+  garra_pedra: { id: 'garra_pedra', name: 'Garra de Pedra', icon: 'icon_dardo', cost: 0, range: 2, area: 0, target: 'enemy', effect: 'damage', power: 1.05, flat: 0, basic: true, verb: 'Atacar', desc: '', element: 'fisico' },
+  estocada: { id: 'estocada', name: 'Estocada', icon: 'icon_dardo', cost: 0, range: 1, area: 0, target: 'enemy', effect: 'damage', power: 1.15, flat: 0, basic: true, verb: 'Atacar', desc: '', melee: true, element: 'fisico' },
+  punho_lapide: { id: 'punho_lapide', name: 'Punho de Lápide', icon: 'icon_dardo', cost: 0, range: 1, area: 0, target: 'enemy', effect: 'damage', power: 0.95, flat: 0, basic: true, verb: 'Atacar', desc: '', melee: true, element: 'fisico' },
+  prece_sombria: { id: 'prece_sombria', name: 'Prece Sombria', icon: 'icon_cura', cost: 0, range: 3, area: 0, target: 'ally', effect: 'heal', power: 0.45, flat: 3, element: 'sombra', verb: 'Curar', desc: '' },
   esporos: { id: 'esporos', name: 'Esporos', icon: 'icon_cura', cost: 0, range: 3, area: 0, target: 'ally', effect: 'heal', power: 0.6, flat: 4, element: 'veneno', verb: 'Curar', desc: '' },
   badalo: { id: 'badalo', name: 'Badalo', icon: 'icon_dardo', cost: 0, range: 1, area: 0, target: 'enemy', effect: 'damage', power: 1, flat: 0, melee: true, basic: true, element: 'fisico', verb: 'Atacar', desc: '' },
 }
@@ -314,6 +328,17 @@ export const ITEMS: Record<string, ItemDef> = {
   manto_musgo: { id: 'manto_musgo', name: 'Manto de Musgo', slot: 'armadura', kind: 'equip', def: 2, hp: 8, webResist: 1, price: 220, rarity: 'raro', desc: '+2 Defesa, +8 Vida. Na gosma você perde só 1 de movimento.' },
   capuz_xama: { id: 'capuz_xama', name: 'Capuz do Xamã', slot: 'armadura', kind: 'equip', def: 1, mp: 6, price: 200, rarity: 'raro', desc: '+1 Defesa, +6 de recurso.' },
   botas_raiz: { id: 'botas_raiz', name: 'Botas de Raiz', slot: 'botas', kind: 'equip', def: 2, hp: 4, price: 200, rarity: 'raro', desc: '+2 Defesa, +4 Vida.' },
+  // Cemitério dos Esquecidos
+  po_osso: { id: 'po_osso', name: 'Pó de Osso', slot: null, kind: 'material', price: 16, rarity: 'comum', desc: 'Material do Cemitério dos Esquecidos. Vende por 8 de ouro.' },
+  vela_funebre: { id: 'vela_funebre', name: 'Vela Fúnebre', slot: null, kind: 'material', price: 20, rarity: 'comum', desc: 'Material do Cemitério. A chama não se apaga com vento. Vende por 10 de ouro.' },
+  ectoplasma: { id: 'ectoplasma', name: 'Ectoplasma', slot: null, kind: 'material', price: 22, rarity: 'comum', desc: 'Material do Cemitério. Frio e pegajoso. Vende por 11 de ouro.' },
+  garra_carnical: { id: 'garra_carnical', name: 'Garra de Carniçal', slot: null, kind: 'material', price: 22, rarity: 'comum', desc: 'Material do Cemitério. Vende por 11 de ouro.' },
+  lapide_runica: { id: 'lapide_runica', name: 'Lápide Rúnica', slot: null, kind: 'material', price: 90, rarity: 'raro', desc: 'Fragmento do Guardião, coberto de runas. Material raro. Vende por 45 de ouro.' },
+  cota_escudeiro: { id: 'cota_escudeiro', name: 'Cota do Escudeiro', slot: 'armadura', kind: 'equip', def: 3, hp: 8, price: 260, rarity: 'comum', desc: '+3 Defesa, +8 Vida. Placas de osso costuradas em couro.' },
+  manto_veu: { id: 'manto_veu', name: 'Manto do Véu', slot: 'armadura', kind: 'equip', def: 2, mp: 10, price: 340, rarity: 'raro', desc: '+2 Defesa, +10 de recurso. Tecido que nunca molha.' },
+  botas_coveiro: { id: 'botas_coveiro', name: 'Botas do Coveiro', slot: 'botas', kind: 'equip', def: 3, hp: 8, price: 320, rarity: 'raro', desc: '+3 Defesa, +8 Vida. Sola de ferro para terra de cova.' },
+  anel_ectoplasma: { id: 'anel_ectoplasma', name: 'Anel de Ectoplasma', slot: 'acessorio', kind: 'equip', atk: 2, mp: 6, price: 380, rarity: 'raro', desc: '+2 Ataque, +6 de recurso. Frio ao toque.' },
+  amuleto_lapides: { id: 'amuleto_lapides', name: 'Amuleto das Lápides', slot: 'acessorio', kind: 'equip', atk: 2, hp: 12, def: 1, price: 520, rarity: 'epico', desc: '+2 Ataque, +12 Vida, +1 Defesa. Runas que esquentam perto dos mortos.' },
   amuleto_breu: { id: 'amuleto_breu', name: 'Amuleto do Breu', slot: 'acessorio', kind: 'equip', atk: 1, hp: 6, price: 320, rarity: 'epico', desc: '+1 Ataque, +6 Vida. Ainda pulsa, fraco, na mão.' },
   brasa_viva: { id: 'brasa_viva', name: 'Brasa Viva', slot: null, kind: 'material', price: 34, rarity: 'comum', desc: 'Material da Fundição. Vende por 17 de ouro.' },
 }
@@ -323,7 +348,7 @@ export const canEquip = (classe: Classe, id: string) => { const it = ITEMS[id]; 
 
 // ------------------------------------------------------------------ criaturas
 export type Behavior = 'melee' | 'flank' | 'web' | 'brood' | 'flyer' | 'charger' | 'guard' | 'archer' | 'warden' | 'slag' | 'spark' | 'bell'
-  | 'ranged' | 'caster' | 'support' | 'defensive' | 'rooted' | 'summoner' | 'ancient'
+  | 'ranged' | 'caster' | 'support' | 'defensive' | 'rooted' | 'summoner' | 'ancient' | 'tomb'
 export interface Drop { item: string; chance: number; qty?: number }
 export interface EnemyDef {
   id: string
@@ -396,6 +421,7 @@ export interface RegionDef {
   zone?: ZoneId // zona do mapa-múndi (shared/catalog.ts)
   arena?: string // "Arena 1 de 3", "Arena do chefe"
   spawns?: Spawn[] // encontro montado a partir de dados (arenas do catálogo)
+  reveals?: RegionId[] // regiões que a primeira vitória também revela (além de next): o Coração abre o Cemitério
 }
 // uma criatura do encontro: casas preferidas, tamanho mínimo do grupo, chance e chance de vir como elite
 // alt: criatura elite que toma o lugar desta (só ao repetir a arena), com a chance altChance
@@ -470,7 +496,7 @@ export const REGIONS: Record<RegionId, RegionDef> = {
     ],
   },
   coracao: {
-    id: 'coracao', name: 'Coração do Breu', levels: [10, 10], map: 'coracao', next: 'bosque', zone: 'breu', arena: 'Arena do chefe',
+    id: 'coracao', name: 'Coração do Breu', levels: [10, 10], map: 'coracao', next: 'bosque', reveals: ['lapides'], zone: 'breu', arena: 'Arena do chefe',
     discover: 'Revelado ao atravessar o Ninho de Espinhos.',
     blurb: 'O tronco oco onde o Breu nasce. O Ancião esmaga as raízes em volta e chama brotos do chão.',
     creatures: ['anciao_breu', 'broto', 'cogumelo_esporo', 'raiz_viva'],
@@ -482,6 +508,73 @@ export const REGIONS: Record<RegionId, RegionDef> = {
       { id: 'broto', at: [[5, 2], [6, 2]], party: 2 },
       { id: 'cogumelo_esporo', at: [[1, 1], [6, 1]], party: 3 },
       { id: 'raiz_viva', at: [[2, 1], [5, 1]], party: 4 },
+    ],
+  },
+  // ---------------------------------------------------------------- Cemitério dos Esquecidos (zona 2, níveis 11–20)
+  lapides: {
+    id: 'lapides', name: 'Campo das Lápides', levels: [11, 13], map: 'lapides', next: 'capela', zone: 'cemiterio', arena: 'Arena 1 de 3',
+    discover: 'Revelado pela vitória sobre o Ancião, no Coração do Breu.',
+    blurb: 'Fileiras de lápides tortas sob a névoa. Esqueletos se espalham para cercar e os morcegos bebem de quem sangra.',
+    creatures: ['esqueleto_errante', 'morto_inquieto', 'morcego_sangue', 'escudeiro_ossos'],
+    firstClear: { items: { pocao_vida: 2 }, gold: 80 },
+    goal: 'Atravesse o campo das lápides',
+    spawns: [
+      { id: 'esqueleto_errante', at: [[1, 1], [0, 2], [1, 0]] },
+      { id: 'esqueleto_errante', at: [[7, 1], [6, 2], [5, 0]] },
+      { id: 'morto_inquieto', at: [[3, 1], [3, 2], [4, 2]] },
+      { id: 'morcego_sangue', at: [[4, 0], [5, 1]], party: 2 },
+      { id: 'escudeiro_ossos', at: [[3, 0], [2, 2]], repeat: true, chance: 0.4, elite: 0.1 },
+      { id: 'morto_inquieto', at: [[5, 2], [7, 2]], party: 3 },
+      { id: 'morcego_sangue', at: [[0, 1], [4, 1]], party: 4 },
+    ],
+  },
+  capela: {
+    id: 'capela', name: 'Capela Profanada', levels: [13, 16], map: 'capela', next: 'ossario', zone: 'cemiterio', arena: 'Arena 2 de 3',
+    discover: 'Revelada ao atravessar o Campo das Lápides.',
+    blurb: 'Bancos virados e um altar manchado. A cultista reza pelos mortos e o escudeiro não sai do lado dela.',
+    creatures: ['cultista_veu', 'escudeiro_ossos', 'alma_penada', 'espectro', 'esqueleto_errante', 'cavaleiro_ossudo'],
+    firstClear: { items: { pocao_vida: 1, pocao_mana: 1 }, gold: 100 },
+    goal: 'Retome a capela',
+    spawns: [
+      { id: 'cultista_veu', at: [[1, 0], [6, 0]] },
+      { id: 'escudeiro_ossos', at: [[2, 1], [5, 1]], elite: 0.1, alt: 'cavaleiro_ossudo', altChance: 0.25 },
+      { id: 'alma_penada', at: [[6, 1], [7, 2]] },
+      { id: 'espectro', at: [[4, 1], [3, 1]] },
+      { id: 'esqueleto_errante', at: [[0, 2], [1, 1]], party: 2 },
+      { id: 'alma_penada', at: [[2, 2], [7, 1]], party: 3 },
+      { id: 'esqueleto_errante', at: [[5, 2], [0, 1]], party: 4 },
+    ],
+  },
+  ossario: {
+    id: 'ossario', name: 'Ossário', levels: [16, 19], map: 'ossario', next: 'mausoleu', zone: 'cemiterio', arena: 'Arena 3 de 3',
+    discover: 'Revelado ao retomar a Capela Profanada.',
+    blurb: 'Uma vala de ossos corta o caminho; só as tábuas atravessam. A gárgula vigia a passagem e o ossomante atira de trás.',
+    creatures: ['ossomante', 'gargula', 'carnical', 'cultista_veu', 'morcego_sangue', 'sacerdote_necrofago'],
+    firstClear: { items: { pocao_vida: 2 }, gold: 130 },
+    goal: 'Cruze a vala até o mausoléu',
+    spawns: [
+      { id: 'ossomante', at: [[3, 0], [4, 0]] },
+      { id: 'gargula', at: [[2, 2], [5, 2]] },
+      { id: 'carnical', at: [[4, 1], [3, 1]] },
+      { id: 'cultista_veu', at: [[1, 0], [6, 0]], elite: 0.1, alt: 'sacerdote_necrofago', altChance: 0.25 },
+      { id: 'morcego_sangue', at: [[7, 1], [0, 1]], party: 2 },
+      { id: 'esqueleto_errante', at: [[0, 2], [7, 2]], party: 3 },
+      { id: 'gargula', at: [[5, 2], [4, 2]], party: 4 },
+    ],
+  },
+  mausoleu: {
+    id: 'mausoleu', name: 'Mausoléu do Guardião', levels: [20, 20], map: 'mausoleu', next: null, zone: 'cemiterio', arena: 'Arena do chefe',
+    discover: 'Revelado ao cruzar o Ossário.',
+    blurb: 'A porta do mausoléu está aberta. O Guardião marca o chão em volta de quem estiver na mira e ergue os mortos das covas.',
+    creatures: ['guardiao_lapides', 'morto_inquieto', 'escudeiro_ossos', 'cultista_veu'],
+    firstClear: { items: { amuleto_lapides: 1 }, gold: 220 },
+    goal: 'Derrote o Guardião das Lápides',
+    spawns: [
+      { id: 'guardiao_lapides', at: [[3, 1], [4, 1], [4, 2]] },
+      { id: 'morto_inquieto', at: [[2, 2], [1, 1]] },
+      { id: 'morto_inquieto', at: [[5, 2], [6, 1]], party: 2 },
+      { id: 'escudeiro_ossos', at: [[1, 1], [6, 1]], party: 3 },
+      { id: 'cultista_veu', at: [[0, 1], [7, 1]], party: 4 },
     ],
   },
   mina: {
@@ -509,11 +602,18 @@ export const REGIONS: Record<RegionId, RegionDef> = {
     goal: 'Derrote o Sino Partido',
   },
 }
-export const REGION_ORDER: RegionId[] = ['cripta', 'trilha', 'charco', 'ninho', 'coracao', 'bosque', 'mina', 'ruinas', 'fundicao']
+export const REGION_ORDER: RegionId[] = ['cripta', 'trilha', 'charco', 'ninho', 'coracao', 'lapides', 'capela', 'ossario', 'mausoleu', 'bosque', 'mina', 'ruinas', 'fundicao']
 export const BREU_ARENAS: RegionId[] = ['trilha', 'charco', 'ninho', 'coracao']
+export const CEMITERIO_ARENAS: RegionId[] = ['lapides', 'capela', 'ossario', 'mausoleu']
+// tudo o que a primeira vitória numa região revela
+export const unlocksOf = (r: RegionId): RegionId[] => [...(REGIONS[r].next ? [REGIONS[r].next!] : []), ...(REGIONS[r].reveals ?? [])]
 export const levelsLabel = (l: [number, number]) => (l[0] === l[1] ? 'Nível ' + l[0] : 'Níveis ' + l.join('–'))
 // grupo do quadro de caças: prólogo, zona do mapa-múndi ou o capítulo do sino (regiões de antes da fase 5)
-export const regionGroup = (r: RegionId) => (r === 'cripta' ? 'Prólogo' : REGIONS[r].zone && REGIONS[r].arena !== 'Arena extra' ? 'Bosque do Breu · Níveis 1–10' : 'Capítulo do Sino Partido')
+export const regionGroup = (r: RegionId) => {
+  if (r === 'cripta') return 'Prólogo'
+  const z = REGIONS[r].zone
+  return z && REGIONS[r].arena !== 'Arena extra' ? `${ZONE_BY_ID[z].name} · ${levelsLabel(ZONE_BY_ID[z].levels)}` : 'Capítulo do Sino Partido'
+}
 export const PISTA_REGIONS: RegionId[] = ['cripta', 'bosque', 'mina', 'ruinas']
 export const patrolKey = (r: RegionId) => `${r}_patrulha`
 export const regionName = (id: string) => (id.endsWith('_patrulha') ? 'Patrulha: ' + (REGIONS[id.replace('_patrulha', '') as RegionId]?.name ?? id) : REGIONS[id as RegionId]?.name ?? id)
@@ -746,10 +846,7 @@ export function normalizeCharacter(c: Character): boolean {
   }
   // save de antes da fase 5 (a Cripta levava direto ao antigo Bosque): mantém a Clareira revelada
   if (c.regions.includes(patrolKey('cripta')) && !c.regions.includes('trilha') && !c.regions.includes('bosque')) { c.regions.push('bosque'); changed = true }
-  for (const r of REGION_ORDER) {
-    const next = REGIONS[r].next
-    if (next && c.regions.includes(patrolKey(r)) && !c.regions.includes(next)) { c.regions.push(next); changed = true }
-  }
+  for (const r of REGION_ORDER) for (const next of unlocksOf(r)) if (c.regions.includes(patrolKey(r)) && !c.regions.includes(next)) { c.regions.push(next); changed = true }
   // fase 5: quem já tinha chegado à Clareira (o antigo Bosque) ganha as arenas novas do Bosque do Breu abertas
   if (c.regions.includes('bosque')) for (const r of BREU_ARENAS) if (!c.regions.includes(r)) { c.regions.push(r); changed = true }
   // e os golpes que o Coração do Breu ensina, para quem já passou do nível dele

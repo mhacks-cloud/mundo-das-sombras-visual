@@ -3,14 +3,14 @@
 // navegador (prévia offline, só solo e solo com a Lia).
 import {
   SPELLS, ITEMS, PREPARED_SLOTS, CLASSES, CLASS_ORDER, LOOKS, REGIONS, ENEMIES, SLOTS, ATTRS, LIA_PRICE, RECIPE_BY_ID, TALENT_BY_ID, PISTA_REGIONS,
-  addXp, demoCharacter, sanitizeTactics, type Tactics, newCharacter, effectiveStats, normalizeCharacter, patrolKey, sellPrice, canEquip, firstClearItems, firstClearLearn,
+  addXp, demoCharacter, sanitizeTactics, unlocksOf, type Tactics, newCharacter, effectiveStats, normalizeCharacter, patrolKey, sellPrice, canEquip, firstClearItems, firstClearLearn,
   attrPointsAt, talentPointsAt, spriteOf,
   type Character, type SpellId, type Slot, type RegionId, type Classe, type Look, type Tutorial, type Attrs, type ChapterStep,
 } from './data.ts'
 import { inBounds } from './layout.ts'
 import { MAPS } from './maps.ts'
 import {
-  type Battle, type Ev, type Unit, type XY, applyCast, applyMove, applyItem, applyTelegraph, applyCharge, applyRingMark, applyCall, canCall, applyRing, advance, alive, animMs, checkEnd,
+  type Battle, type Ev, type Unit, type XY, applyCast, applyMove, applyItem, applyTelegraph, applyCharge, applyRingMark, applyTombMark, applyCall, canCall, applyRing, advance, alive, animMs, checkEnd,
   createBattle, current, encounterFor, heroUnit, liaUnit, reachable, pathTo, key,
 } from './rules.ts'
 import { planFor, type Intent } from './ai.ts'
@@ -119,6 +119,10 @@ const LIA_START: Record<RegionId, string[]> = {
   charco: ['a lama não deixa passar: vai pelas pranchas.', 'a vespa voa por cima de tudo. Atenção!', 'derruba o cogumelo primeiro, ele cura os outros.'],
   ninho: ['a boca não sai do lugar: fica longe dela.', 'a raiz protege quem está colado nela.', 'o xamã está atrás dos pilares!'],
   coracao: ['é o Ancião. Quando ele marcar o chão, sai!', 'os brotos vão nos cercar. Fica perto de mim.', 'o coração do Breu… sente o pulso?'],
+  lapides: ['os esqueletos vão te cercar pelos lados.', 'o morcego bebe de quem está ferido. Cuida da vida!', 'essa névoa gela até o osso.'],
+  capela: ['a cultista cura os mortos: derruba ela primeiro!', 'o escudeiro protege quem está colado nele.', 'a alma atravessa os bancos. Não deixa ela chegar perto.'],
+  ossario: ['a gárgula não sai do pedestal: fica longe dela.', 'só as tábuas atravessam a vala.', 'se o carniçal marcar uma linha, sai dela!'],
+  mausoleu: ['é o Guardião. Quando o chão marcar em volta de alguém, sai do quadrado!', 'ele ergue mortos das covas. Fica perto de mim.', 'luz racha esses ossos. Usa o que tiver!'],
   bosque: ['cuidado com as teias. Eu fico do seu lado.', 'os lobos vão tentar te cercar pelos dois lados do tronco!', 'o Breu está quieto demais…'],
   mina: ['se o golem marcar uma linha, sai dela!', 'os morcegos passam por cima dos vagonetes. Atenção!', 'cheiro de escória… ele está perto.'],
   ruinas: ['os pilares cortam a mira, deles e a sua.', 'a sentinela protege o arqueiro: contorna pelo outro lado!', 'a Vigília nunca dorme.'],
@@ -130,6 +134,10 @@ const LIA_WIN: Record<RegionId, string[]> = {
   charco: ['saímos da lama. Ufa.', 'o charco ficou quieto.', 'que nojo… mas vencemos.'],
   ninho: ['espinhos para todo lado, mas passamos.', 'o ninho caiu.', 'o Coração está logo em frente.'],
   coracao: ['o Ancião caiu. O Breu está respirando de novo.', 'o coração parou de pulsar.', 'conseguimos! O bosque está mais claro.'],
+  lapides: ['o campo ficou quieto.', 'nenhum osso de pé.', 'a capela é logo ali, depois da névoa.'],
+  capela: ['a capela é nossa de novo.', 'as velas apagaram… melhor assim.', 'o altar parou de sangrar.'],
+  ossario: ['a vala ficou para trás.', 'aquela gárgula não vigia mais nada.', 'o mausoléu está aberto. Ele espera.'],
+  mausoleu: ['o Guardião caiu. Os mortos voltaram a dormir.', 'acabou. As lápides ficaram em silêncio.', 'conseguimos! O cemitério respira.'],
   bosque: ['saímos da teia. Bom trabalho!', 'o Breu ficou para trás.', 'nenhum lobo de pé.'],
   mina: ['a mina esfriou.', 'aquele golem não levanta mais.', 'bom trabalho. Vamos sair antes do próximo desmoronamento.'],
   ruinas: ['a Vigília terminou.', 'pilares e paciência. Funcionou!', 'acabou. Que silêncio…'],
@@ -471,7 +479,7 @@ export class Hub {
     const u = current(b)
     if (!u || u.owner !== c.pid) throw new Error('Não é o seu turno')
     if (this.autoControlled(r, u)) throw new Error('A patrulha está no controle. Use “Assumir no próximo turno”.')
-    if (a.type === 'telegraph' || a.type === 'charge' || a.type === 'ring' || a.type === 'ringMark' || a.type === 'call') throw new Error('Ação inválida')
+    if (a.type === 'telegraph' || a.type === 'charge' || a.type === 'ring' || a.type === 'ringMark' || a.type === 'tombMark' || a.type === 'call') throw new Error('Ação inválida')
     const evs = this.apply(r, u, a)
     // o jogador agiu: cancela a jogada automática pendente (ausência ou tempo do turno)
     this.clearTimer(r.id)
@@ -511,6 +519,7 @@ export class Hub {
     }
     if (a.type === 'charge') return [...applyCharge(b, u), ...advance(b)]
     if (a.type === 'ringMark') { const evs = applyRingMark(b, u); return [...evs, ...this.reactions(r, evs), ...advance(b)] }
+    if (a.type === 'tombMark') { const evs = applyTombMark(b, u, a.x, a.y); return [...evs, ...this.reactions(r, evs), ...advance(b)] }
     if (a.type === 'ring') return [...applyRing(b, u), ...advance(b)]
     if (a.type === 'call') { if (!canCall(b, u)) return advance(b); return [...applyCall(b, u), ...advance(b)] }
     return advance(b)
@@ -597,14 +606,14 @@ export class Hub {
         const fcItems = firstClearItems(region, classe)
         const fcLearn = firstClearLearn(region, classe)
         const fcRecipes = def.firstClear.recipes ?? []
-        let nextIsNew = false
+        const opened: RegionId[] = []
         const first = manual && finalStage && r.variant !== 'desafio' && this.store.grantOnce(pid, 'first_win:' + region, (ch) => {
           for (const [id, q] of Object.entries(fcItems)) ch.inventory[id] = (ch.inventory[id] ?? 0) + q
           for (const s of fcLearn) if (!ch.learned.includes(s)) ch.learned.push(s)
           for (const rc of fcRecipes) if (!ch.recipes!.includes(rc)) ch.recipes!.push(rc)
           ch.gold += def.firstClear.gold
           if (!ch.regions.includes(patrolKey(region))) ch.regions.push(patrolKey(region))
-          if (def.next && !ch.regions.includes(def.next)) { ch.regions.push(def.next); nextIsNew = true }
+          for (const nx of unlocksOf(region)) if (!ch.regions.includes(nx)) { ch.regions.push(nx); opened.push(nx) }
           if (region === 'cripta' && ch.tutorial === 'caca') {
             ch.tutorial = 'odete' // próxima indicação: a banca da Odete
             ch.chapter ??= { step: 'sino', pistas: [] } // na volta, o sino da praça toca sozinho
@@ -618,7 +627,7 @@ export class Hub {
           rw.recipes!.push(...fcRecipes)
           rw.gold += def.firstClear.gold
           rw.regions.push(patrolKey(region))
-          if (def.next && nextIsNew) rw.regions.push(def.next) // só avisa o que de fato abriu agora
+          rw.regions.push(...opened) // só avisa o que de fato abriu agora
           if (region === 'fundicao') rw.chapter = 'fim'
         }
         // Desafio da Fundição: recompensa própria, uma vez por herói
