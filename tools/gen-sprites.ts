@@ -14,6 +14,7 @@ import * as CM from './art-cemiterio.ts'
 import * as CR from './art-cristal.ts'
 import * as PN from './art-pantano.ts'
 import * as IV from './art-inverno.ts'
+import * as DS from './art-deserto.ts'
 import { TW, TH } from '../shared/layout.ts'
 import { ITEMS } from '../shared/data.ts'
 
@@ -95,7 +96,7 @@ for (const k of ['tempestade', 'barreira', 'lanca_gelo', 'dardo'] as const) save
 for (const k of ['cajado_aprendiz', 'cajado_sino', 'tunica_arcana', 'manto_ossos', 'costela_antiga', 'cranio_runico', 'ouro', 'xp']) save('item_' + k, [E.item(k)], 0, 0)
 for (const k of Object.keys(ITEMS)) {
   if (manifest['item_' + k]) continue
-  const pix = C.item2(k) ?? K.item3(k) ?? F.item4(k) ?? BR.item5(k) ?? CM.item6(k) ?? CR.item7(k) ?? PN.item8(k) ?? IV.item9(k)
+  const pix = C.item2(k) ?? K.item3(k) ?? F.item4(k) ?? BR.item5(k) ?? CM.item6(k) ?? CR.item7(k) ?? PN.item8(k) ?? IV.item9(k) ?? DS.item10(k)
   if (!pix) throw new Error('item sem ícone: ' + k)
   save('item_' + k, [pix], 0, 0)
 }
@@ -260,6 +261,31 @@ save('inv_brazier', [0, 1].map((f) => IV.brazier(f)), IV.BRAZIER_ANCHOR.x, IV.BR
 save('inv_gate', [0, 1].map((f) => IV.gate(f)), IV.GATE_ANCHOR.x, IV.GATE_ANCHOR.y)
 save('inv_icicles', [0, 1].map((v) => IV.icicles(v)), 0, 0)
 save('inv_front', [0, 1].map((v) => IV.invernoFront(v)), 26, 34)
+// Deserto dos Reis Perdidos (fase 5, zona 6)
+save('floor_deserto', [0, 1, 2, 3, 4, 5].map((v) => DS.sandTile(v)), 16, 0)
+save('floor_tumba', [0, 1, 2, 3].map((v) => DS.tombTile(v)), 16, 0)
+save('oasis_des', [0, 1, 2, 3].map((f) => DS.oasisTile(f)), 16, 0)
+save('qsand_des', [0, 1, 2, 3].map((f) => DS.quicksandTile(f)), 16, 0)
+save('slab_des', [DS.stoneSlab()], 16, 0)
+{
+  const sun = (px: Pix) => { px.map((_x, _y, c) => (c[3] ? [Math.round(c[0] * 0.9), Math.round(c[1] * 0.72), Math.round(c[2] * 0.5), c[3]] : undefined)); return px }
+  save('slab_l_deserto', [0, 1, 2, 3].map((v) => sun(W.slab('ruinas', 'l', v))), 0, 0)
+  save('slab_r_deserto', [0, 1, 2, 3].map((v) => sun(W.slab('ruinas', 'r', v))), 0, 0)
+  const bd = DS.desertoBackdrop(8)
+  save('walls_deserto', [bd.pix], 0, 0, undefined, { x: 0, y: bd.oy })
+  const bt = DS.tumbaBackdrop(8)
+  save('walls_tumba', [bt.pix], 0, 0, undefined, { x: 0, y: bt.oy })
+}
+save('des_obelisk', [0, 1].map((v) => DS.obelisk(v)), DS.OBELISK_ANCHOR.x, DS.OBELISK_ANCHOR.y)
+save('des_palm', [0, 1, 2].map((v) => DS.palm(v)), DS.PALM_ANCHOR.x, DS.PALM_ANCHOR.y)
+save('des_statue', [0, 1].map((v) => DS.statue(v)), DS.STATUE_ANCHOR.x, DS.STATUE_ANCHOR.y)
+save('des_rock', [0, 1].map((v) => DS.rock(v)), DS.ROCK_ANCHOR.x, DS.ROCK_ANCHOR.y)
+save('des_dune', [0, 1].map((v) => DS.dune(v)), DS.DUNE_ANCHOR.x, DS.DUNE_ANCHOR.y)
+save('des_sarcophagus', [0, 1].map((v) => DS.sarcophagus(v)), DS.SARCOPHAGUS_ANCHOR.x, DS.SARCOPHAGUS_ANCHOR.y)
+save('des_jars', [0, 1].map((v) => DS.jars(v)), DS.JARS_ANCHOR.x, DS.JARS_ANCHOR.y)
+save('des_throne', [0, 1].map((f) => DS.throne(f)), DS.THRONE_ANCHOR.x, DS.THRONE_ANCHOR.y)
+save('des_top', [0, 1].map((v) => DS.desTop(v)), 0, 0)
+save('des_front', [0, 1].map((v) => DS.desFront(v)), 26, 32)
 save('breu_canopy', [0, 1].map((v) => BR.canopy(v)), 0, 0)
 save('breu_fern', [0, 1].map((v) => BR.fern(v)), 24, 30)
 save('log', [0, 1, 2, 3].map((k) => W.logPiece(k)), W.LOG_ANCHOR.x, W.LOG_ANCHOR.y)

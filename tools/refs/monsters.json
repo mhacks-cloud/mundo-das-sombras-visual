@@ -79,5 +79,19 @@
  {"id": "m_yeti", "sheet": "monstros-b", "index": 124, "world": 52},
  {"id": "m_gelo_vivo", "sheet": "monstros-b", "index": 2, "world": 24},
  {"id": "m_arauto_inverno", "sheet": "monstros-a", "index": 65, "world": 50},
- {"id": "m_wyrm_gelo", "sheet": "monstros-a", "index": 95, "world": 92, "boss": true}
+ {"id": "m_wyrm_gelo", "sheet": "monstros-a", "index": 95, "world": 92, "boss": true},
+ {"id": "m_chacal_areia", "sheet": "monstros-a", "index": 14, "world": 38},
+ {"id": "m_guardiao_alado", "sheet": "monstros-a", "index": 87, "world": 50},
+ {"id": "m_mumia", "sheet": "monstros-a", "index": 32, "world": 40},
+ {"id": "m_sentinela_anubio", "sheet": "monstros-a", "index": 59, "world": 42},
+ {"id": "m_escorpiao_gigante", "sheet": "monstros-a", "index": 22, "world": 44},
+ {"id": "m_lanceiro_duna", "sheet": "monstros-b", "index": 54, "world": 36},
+ {"id": "m_minotauro_tumba", "sheet": "monstros-a", "index": 76, "world": 54},
+ {"id": "m_elemental_areia", "sheet": "monstros-b", "index": 89, "world": 46},
+ {"id": "m_embalsamador", "sheet": "monstros-a", "index": 66, "world": 36},
+ {"id": "m_alma_real", "sheet": "monstros-b", "index": 65, "world": 40},
+ {"id": "m_golem_arenito", "sheet": "monstros-b", "index": 90, "world": 54},
+ {"id": "m_areia_viva", "sheet": "monstros-b", "index": 3, "world": 24},
+ {"id": "m_rainha_areias", "sheet": "monstros-a", "index": 89, "world": 52},
+ {"id": "m_farao_sem_nome", "sheet": "monstros-a", "index": 90, "world": 90, "boss": true}
 ]
