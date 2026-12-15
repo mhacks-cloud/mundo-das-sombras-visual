@@ -1617,7 +1617,7 @@ function openHunts(fromScout = false) {
       <div class="preview" id="preview"></div>
       <div class="stats"><div class="stat"><small>Nível recomendado</small>${r === 'cripta' && c.level < d.levels[0]
         ? `<b>1–${d.levels[1]}</b><small>esqueletos rachados abaixo do nível ${d.levels[0]}</small>`
-        : `<b>${d.levels.join('–')}</b>${c.level < d.levels[0] - 1 ? '<small class="warn">você está no nível ' + c.level + '</small>' : ''}`}</div><div class="stat"><small>Descoberta</small><b class="sm">${esc(d.discover)}</b></div></div>
+        : `<b>${d.levels[0] === d.levels[1] ? d.levels[0] : d.levels.join('–')}</b>${c.level < d.levels[0] - 1 ? '<small class="warn">você está no nível ' + c.level + '</small>' : ''}`}</div><div class="stat"><small>Descoberta</small><b class="sm">${esc(d.discover)}</b></div></div>
       <p>${esc(d.blurb)}</p>
       <h3>Criaturas</h3>${d.creatures.map((id) => { const e = ENEMIES[id]; return `<div class="row creature"><span data-sprite="${e.sprite}"></span><div class="grow"><b>${esc(e.name)}${e.boss ? ' <span class="tag boss">chefe</span>' : ''}</b><small>${esc(e.hint)}</small></div></div>` }).join('')}
       <h3>Recompensas garantidas</h3><div class="drops">${guaranteed}</div>
