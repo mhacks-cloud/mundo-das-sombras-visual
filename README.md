@@ -56,6 +56,10 @@ dos saves reais dele é lido ou alterado.
 | ![A Hidra marca uma faixa de 3 casas na direção do Healer; a cabana sobre palafitas ao fundo](docs/screenshots/fase5-pantano-golfada.jpg) | ![Duendes do lodo e a larva entre árvores mortas, juncos e água parada](docs/screenshots/fase5-pantano-brejo.jpg) |
 | **Pântano: Mangue Afogado** | **Pântano: Fossa Pestilenta** |
 | ![O canal corta o tabuleiro; só as passarelas atravessam](docs/screenshots/fase5-pantano-mangue.jpg) | ![Poças tóxicas, totens de caveira, bruto, xamã e mandrágora](docs/screenshots/fase5-pantano-fossa.jpg) |
+| **Montanhas: Nevasca** | **Montanhas: Passo da Nevasca** |
+| ![O Wyrm abre as asas e marca de vermelho o anel a 2–3 casas dele; os pilares de gelo abrigam](docs/screenshots/fase5-inverno-nevasca.jpg) | ![Lobos e o kobold entre pinheiros nevados, rochas e um pilar de gelo](docs/screenshots/fase5-inverno-passo.jpg) |
+| **Montanhas: Fortim Soterrado** | **Montanhas: Geleira Partida** |
+| ![Colunas quebradas, braseiros acesos, sentinela, lobo e o elemental da nevasca](docs/screenshots/fase5-inverno-fortim.jpg) | ![A fenda da geleira corta o tabuleiro; só as pontes atravessam](docs/screenshots/fase5-inverno-geleira.jpg) |
 
 - **Seis classes:** Cavaleiro (antigo Paladino), Mago, Arqueiro, Healer (antigo Clérigo), Assassino e Necromante.
   Os ids salvos continuam `paladino` e `clerigo`, então personagens antigos carregam sem perder nada.
@@ -91,9 +95,19 @@ dos saves reais dele é lido ou alterado.
   cinco equipamentos novos; cenário próprio (água parada animada, poças tóxicas que borbulham, árvores mortas,
   totens de caveira, juncos, cogumelos, troncos caídos, cabana sobre palafitas), musgo pendurado, gás verde,
   esporos e moscas. Quando uma peça grande, como a Hidra, fica na frente do herói, ela fica translúcida.
+- **Montanhas do Inverno Eterno (níveis 41–50):** reveladas pela vitória sobre a Hidra, no Covil. Passo da Nevasca,
+  Fortim Soterrado, Geleira Partida e o Ninho do Wyrm. São 10 criaturas (lobo da nevasca, gárgula da geleira,
+  sentinela congelada, alce da montanha, kobold da geada, elemental da nevasca, tigre das neves, xamã da geada,
+  serpe glacial, yeti); as do gelo quase não sentem gelo e queimam com fogo. Duas elites só aparecem ao repetir
+  (Golem de Gelo, Arauto do Inverno, que faz brotar gelo vivo), o Gelo Vivo invocado e o chefe **Wyrm de Gelo**: a
+  **Nevasca** marca um anel de 2 a 3 casas em volta do Wyrm e sopra no turno seguinte, com dano, e quem foi pego
+  fica enregelado (−2 de movimento). Colar no Wyrm, ficar longe ou se esconder atrás de um pinheiro ou de um pilar
+  de gelo escapa. Cinco materiais e cinco equipamentos novos; cenário próprio (neve pisada, fenda da geleira com
+  pontes, pinheiros nevados, pilares de gelo, rochas e montes de neve, colunas do fortim, braseiros acesos, portão
+  em ruínas), picos nevados com aurora ao fundo, pingentes de gelo, neve caindo com vento e névoa branca.
 - **Catálogo central** (`shared/catalog.ts`): as 10 zonas dos níveis 1–100, as criaturas e os atributos por papel e
-  nível (`statsAt`), com variante elite. As arenas são montadas por dados (`spawns`). O Breu, o Cemitério, as Minas
-  e o Pântano estão prontos; as outras seis zonas aparecem no mapa do mundo como "em preparação".
+  nível (`statsAt`), com variante elite. As arenas são montadas por dados (`spawns`). O Breu, o Cemitério, as Minas,
+  o Pântano e as Montanhas estão prontos; as outras cinco zonas aparecem no mapa do mundo como "em preparação".
 - **Modo de combate** (ficha → Tática):
   - **Manual:** você joga todos os turnos.
   - **Semiautomática:** "Lutar por mim" entrega os turnos desta caçada à IA, que para no resultado.
@@ -102,10 +116,10 @@ dos saves reais dele é lido ou alterado.
     vida baixa, repetir caçadas, e uso de cada habilidade (prioridade, normal ou nunca).
   - Também na Tática: efeitos visuais reduzidos para aparelhos fracos.
 - **Bestiário** (ficha → Bestiário):
-  - Cobre as 68 criaturas: 1 derrota revela a criatura, 5 mostram atributos e resistências, 10 mostram os drops.
+  - Cobre as 82 criaturas: 1 derrota revela a criatura, 5 mostram atributos e resistências, 10 mostram os drops.
   - Saves antigos já registram as criaturas das regiões vencidas.
 - **Assets:**
-  - O manifesto v2 (`client/public/assets/manifest.json`, 414 sprites) separa os sprites por categoria, com ajuste
+  - O manifesto v2 (`client/public/assets/manifest.json`, 452 sprites) separa os sprites por categoria, com ajuste
     fino por sprite (âncora, escala, sombra, altura, caixa de toque) vindo de `art/sprite-tuning.json`.
   - A ferramenta de sprites fica em `/sprites.html` no modo dev.
   - O que ainda falta de arte está em [docs/assets-pendentes.md](docs/assets-pendentes.md).
@@ -121,8 +135,8 @@ npm run dev          # http://localhost:5180  (servidor + Vite com recarga autom
 
 | comando | o que faz |
 | --- | --- |
-| `npm test` | testes do motor: tutorial, vila, caçadas, recompensa única, save antigo, patrulha, as 6 classes, Lia, pontos e talentos, oficina, capítulo, Fundição, grupo de 4 e, da fase 5, catálogo, arenas do Breu, invocação, elites, migração, tática da IA, semiautomático, recuo, bestiário, manifesto (imagens quebradas) e ordem de desenho; do Cemitério, catálogo e arte, mapas sem casas isoladas, arenas, Sentença das Lápides, mortos erguidos, desbloqueio pelo Coração (com save antigo) e o fluxo pelo hub; das Minas, catálogo e arte, arenas, Feixe Prismático (cristais barram o feixe), gosmas de quartzo, desbloqueio pelo Mausoléu (com save antigo) e o Feixe recusado para humanos; do Pântano, catálogo e arte (nenhum recorte repetido), arenas e o canal do Mangue, Golfada Corrosiva (árvores barram, dano e veneno), bolhas de lodo, desbloqueio pelo Colosso (com save antigo) e a Golfada recusada para humanos |
-| `node tools/sim.ts [n] [breu\|cemiterio\|cristal]` | simulação de balanceamento: primeira Cripta de cada classe, as arenas das Minas e do Cemitério (com grupos de 2 a 4 no chefe) e as 4 do Breu (primeira vez e repetindo), cada região perto do nível (sozinho e com a Lia), XP/hora da patrulha e grupos de 2 a 4 |
+| `npm test` | testes do motor: tutorial, vila, caçadas, recompensa única, save antigo, patrulha, as 6 classes, Lia, pontos e talentos, oficina, capítulo, Fundição, grupo de 4 e, da fase 5, catálogo, arenas do Breu, invocação, elites, migração, tática da IA, semiautomático, recuo, bestiário, manifesto (imagens quebradas) e ordem de desenho; do Cemitério, catálogo e arte, mapas sem casas isoladas, arenas, Sentença das Lápides, mortos erguidos, desbloqueio pelo Coração (com save antigo) e o fluxo pelo hub; das Minas, catálogo e arte, arenas, Feixe Prismático (cristais barram o feixe), gosmas de quartzo, desbloqueio pelo Mausoléu (com save antigo) e o Feixe recusado para humanos; do Pântano, catálogo e arte (nenhum recorte repetido), arenas e o canal do Mangue, Golfada Corrosiva (árvores barram, dano e veneno), bolhas de lodo, desbloqueio pelo Colosso (com save antigo) e a Golfada recusada para humanos; das Montanhas, catálogo e arte, arenas e a fenda da Geleira, Nevasca (anel de 2 a 3 casas, pilares de gelo abrigam, dano e enregelar), gelo vivo, desbloqueio pela Hidra (com save antigo) e a Nevasca recusada para humanos |
+| `node tools/sim.ts [n] [breu\|cemiterio\|cristal\|pantano\|inverno]` | simulação de balanceamento: primeira Cripta de cada classe, as arenas das Minas e do Cemitério (com grupos de 2 a 4 no chefe) e as 4 do Breu (primeira vez e repetindo), cada região perto do nível (sozinho e com a Lia), XP/hora da patrulha e grupos de 2 a 4 |
 | `node tools/trace.ts <região> <classe> <nível>` | mostra, turno a turno, o que a IA decidiu e por quê |
 | `npm run build && npm start` | build de produção servido pelo mesmo servidor (porta 5180, ou `PORT`) |
 | `npm run build:offline` | prévia estática em `dist-offline/` (solo + patrulha, save no navegador) |
@@ -301,10 +315,10 @@ tests/     node --test
 - O servidor é a autoridade: cada ação passa pela validação de turno, dono da unidade, alcance, linha de
   visão, mana e caminho. Compra, venda e troca de equipamento são recusadas durante uma batalha ativa.
 - Recompensas usam `grantOnce(herói, chave)` em transação. Recarregar ou reconectar não duplica nada.
-- Os 414 sprites saem de `npm run sprites`. As seis classes e as criaturas do Breu, do Cemitério, das Minas e do
-  Pântano são recortadas das referências da fase 5 e animadas (`art/baked.json`). Pisos, objetos e efeitos dessas
-  quatro zonas são desenhados por código (`tools/art-breu.ts`, `tools/art-cemiterio.ts`, `tools/art-cristal.ts`,
-  `tools/art-pantano.ts`), assim
+- Os 452 sprites saem de `npm run sprites`. As seis classes e as criaturas do Breu, do Cemitério, das Minas, do
+  Pântano e das Montanhas são recortadas das referências da fase 5 e animadas (`art/baked.json`). Pisos, objetos e efeitos dessas
+  cinco zonas são desenhados por código (`tools/art-breu.ts`, `tools/art-cemiterio.ts`, `tools/art-cristal.ts`,
+  `tools/art-pantano.ts`, `tools/art-inverno.ts`), assim
   como o restante:
   vila, regiões antigas, ícones e itens.
 - A cena tem camadas de chão, objetos e personagens (ordenados pela linha), efeitos, ambiente (partículas) e
@@ -327,8 +341,8 @@ tests/     node --test
 - A prévia offline e o artefato publicado não têm Amigos nem o Desafio da Fundição (precisam do servidor).
 - Em telas de baixa densidade a cena prefere escala inteira, mas passa para meio pixel ou escala livre quando a
   inteira perderia mais de 20% da área. Nesses casos algumas linhas de pixel ficam 1 px mais grossas.
-- As zonas 1 (Bosque do Breu), 2 (Cemitério dos Esquecidos), 3 (Minas de Cristal) e 4 (Pântano da Corrupção) estão
-  prontas. As zonas 5–10 têm dados previstos
+- As zonas 1 (Bosque do Breu), 2 (Cemitério dos Esquecidos), 3 (Minas de Cristal), 4 (Pântano da Corrupção) e 5
+  (Montanhas do Inverno Eterno) estão prontas. As zonas 6–10 têm dados previstos
   (nome, níveis, chefe, materiais), mas ainda não têm arte nem arenas.
 - No Cemitério, repetir a Capela no nível 14 fica em torno de 73% para Cavaleiro, Arqueiro e Assassino sozinhos,
   e o Cavaleiro com a Lia no Ossário fica em 60%. A simulação usa só arma e botas, sem armadura nem acessório,
@@ -336,8 +350,17 @@ tests/     node --test
 - O Morto Erguido usa o mesmo desenho do Morto Inquieto.
 - Nas Minas, repetir a Fenda Prismática no nível 25 fica em 63% para o Assassino sozinho (87% com a Lia): a IA dele
   salta pelo Passo Sombrio até a drusa e fica presa pelo ferrão no meio de quatro inimigos. A primeira vez é 100%.
-- No Pântano, repetir fica em 67% para o Cavaleiro sozinho na Fossa (nível 38) e para o Assassino sozinho no Mangue
-  (nível 35); com a Lia, 80% e 90%. A primeira vez de cada arena é 100% para as seis classes, e o Covil da Hidra fica
-  em 100% sozinho, com a Lia e em grupos de 2 a 4.
+- No Pântano, repetir fica em 73% para o Cavaleiro sozinho na Fossa (nível 38) e em 70% para o Assassino sozinho no
+  Mangue (nível 35); com a Lia, 83% e 97%. A primeira vez é 100% para as seis classes, menos o Assassino no Brejo
+  quando chega já no nível 34, o topo da faixa da arena (90%; no nível 31, 100%). O Covil da Hidra fica em 100%
+  sozinho, com a Lia e em grupos de 2 a 4.
+- Nas Montanhas, repetir fica em 67% para o Assassino sozinho no Fortim (nível 45) e na Geleira (nível 48); com a
+  Lia, 87% e 83%. A primeira vez de cada arena é 100% para as seis classes, menos o Assassino no Ninho do Wyrm (97%);
+  grupos de 2 a 4 vencem o Wyrm em 100%.
+- O simulador usava um gerador cuja primeira jogada, com sementes pequenas, saía sempre perto de zero; a primeira
+  criatura de cada arena virava a elite alternativa em toda repetição. O gerador foi corrigido (só o do sim; o jogo
+  usa `Math.random`) e os números acima já são os novos. Ele revelou duas falhas da IA dos heróis, corrigidas: o
+  Cavaleiro provocava quem já estava batendo nele (com a Lia ao lado, ficava só alternando provocar e escudo) e o
+  Passo Sombrio podia pousar dentro da área marcada por um chefe.
 - A Hidra Podre usa como base um dragão verde de uma cabeça só (o recorte mais próximo nas referências); o nome
   ficou, mas nenhum texto fala em três cabeças. Um desenho próprio de hidra com várias cabeças fica pendente.
