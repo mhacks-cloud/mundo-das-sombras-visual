@@ -1,0 +1,38 @@
+# Assets: o que está pronto, o que é provisório e o que falta
+
+Este arquivo lista o estado de cada asset da fase 5. Não há assets pagos nem de licença desconhecida no
+projeto. O pacote `Ruined Village Buildings – Pixel Art Assets.7z` encontrado em Downloads não foi usado
+porque a licença não está clara. Os arquivos do Franuka (interface) não estavam na máquina, então a interface
+continua com CSS próprio, inspirado só na organização.
+
+## Origem da arte
+
+| O quê | De onde vem | Estado |
+| --- | --- | --- |
+| Seis classes (sprite, três aparências, retrato) | Recorte das 8 imagens de referência enviadas para a fase 5 (`art/references/`), por `tools/refs/process_refs.py` | Pronto como base. Confirmar os direitos das imagens de referência antes de publicar o jogo fora do repositório privado. |
+| Animações das classes e das criaturas (idle, walk, atk, cast, hurt, down) | `tools/refs/bake_anims.py` deforma a pose única de cada referência (respiração, passo, avanço, recuo, queda) → `art/baked.json` | **Provisório.** É deformação de uma pose, não quadros desenhados. Faltam quadros feitos à mão para andar, atacar, conjurar, sofrer dano e morrer. |
+| 14 criaturas do Bosque do Breu | Recorte de `monstros-a.webp` / `monstros-b.webp` (índices em `tools/refs/monsters.json`) | Pronto como base. Mesma ressalva das animações. |
+| Pisos, lama animada, pranchas, árvores, tocos, pedras, cogumelos, espinhos, ruínas, árvore-coração, folhas, copas, samambaias, ícones dos materiais e equipamentos do Breu | Desenhados por código em `tools/art-breu.ts` | Pronto e coerente com a paleta das referências. Um tileset desenhado à mão melhoraria o acabamento. |
+| Vila, regiões antigas (Cripta, Clareira das Teias, Mina, Ruínas, Fundição), ícones e itens antigos | Desenhados por código (`tools/art-*.ts`) | Pronto, mas no estilo das fases anteriores (mais simples que o Breu). |
+| Efeitos de magia e de ambiente (vaga-lumes, esporos, folhas, raios de luz, vinheta) | Código: sprites em `tools/` e partículas na cena | Pronto. A opção "efeitos reduzidos" tira os raios e corta as partículas. |
+
+## Faltando
+
+1. **Quadros de animação desenhados**: classes e criaturas do Breu, no mínimo 4 quadros de andar e 3 de ataque ou
+   conjuração por personagem. O manifesto já aceita mais quadros por animação.
+2. **Áudio**: a categoria `audio` do manifesto está vazia. Faltam trilha da vila, do Breu e do chefe, e sons de
+   golpe, magia, passos e interface.
+3. **Zonas 2–10** (Cemitério dos Esquecidos até o Abismo da Eternidade): para cada uma, tileset, objetos, 10
+   criaturas, elites, chefe, materiais e equipamentos. Os dados previstos estão em `shared/catalog.ts` (`ready: false`).
+4. **Interface**: molduras e ícones de interface em pixel art. Se os arquivos licenciados do Franuka forem
+   colocados no projeto, eles podem substituir as bordas em CSS.
+5. **Retratos dedicados**: hoje o retrato é um recorte do sprite; um retrato pintado por classe ficaria melhor.
+
+## Como trocar um asset
+
+1. Coloque o PNG novo em `client/public/assets/<categoria>/` com o mesmo nome. Se for gerado, ajuste a fonte em
+   `tools/` e rode `npm run sprites`.
+2. Abra `/sprites.html` no modo dev (`npm run dev`) e ajuste âncora, escala, sombra, altura e caixa de toque.
+   O botão "Copiar JSON" gera o trecho para `art/sprite-tuning.json`.
+3. Rode `npm test`. O teste do manifesto falha se algum sprite apontar para uma imagem que não existe, ou se
+   alguma criatura, item ou magia ficar sem arte.

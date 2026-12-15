@@ -37,6 +37,40 @@ para nomes de classes, magias, itens e progressão. Mapas, interface, nomes de l
 arte e composição são próprios desta versão. Os dados são de demonstração, e nenhum arquivo do bot nem
 dos saves reais dele é lido ou alterado.
 
+## Fase 5 — Dark Fantasy (branch `feature/fase-5-dark-fantasy`)
+
+| Coração do Breu: o Ancião e os brotos | Charco dos Vaga-lumes |
+| --- | --- |
+| ![Chefe do Bosque do Breu com um broto invocado](docs/screenshots/fase5-coracao-chefe.jpg) | ![Lodo, cobra e vespa do Breu; cena ocupa a área do tabuleiro](docs/screenshots/fase5-charco-batalha.jpg) |
+| **Tática do modo ocioso** | **Bestiário** |
+| ![Modo manual, semiautomático ou automático com poções, alvo, reserva e recuo](docs/screenshots/fase5-tatica.jpg) | ![Criaturas reveladas, silhuetas e ficha do Ancião](docs/screenshots/fase5-bestiario.jpg) |
+
+- **Seis classes:** Cavaleiro (antigo Paladino), Mago, Arqueiro, Healer (antigo Clérigo), Assassino e Necromante.
+  Os ids salvos continuam `paladino` e `clerigo`, então personagens antigos carregam sem perder nada.
+- **Bosque do Breu (níveis 1–10):** Trilha das Raízes, Charco dos Vaga-lumes, Ninho de Espinhos e a arena do chefe
+  Coração do Breu. São 14 criaturas com comportamentos próprios: flanqueia, investe, voa, atira, conjura, cura
+  aliados, protege, fica enraizada, invoca, e o chefe ancestral marca a área antes de esmagar. Há variantes elite
+  (Rei Lodo, Goblin Chefe) que só aparecem ao repetir, além de materiais e equipamento próprios, luz, névoa,
+  partículas e primeiro plano.
+- **Catálogo central** (`shared/catalog.ts`): as 10 zonas dos níveis 1–100, as criaturas e os atributos por papel e
+  nível (`statsAt`), com variante elite. As arenas são montadas por dados (`spawns`). Só o Breu está pronto; as
+  outras nove zonas aparecem no mapa do mundo como "em preparação".
+- **Modo de combate** (ficha → Tática):
+  - **Manual:** você joga todos os turnos.
+  - **Semiautomática:** "Lutar por mim" entrega os turnos desta caçada à IA, que para no resultado.
+  - **Automática:** patrulha, que luta e repete as caçadas.
+  - Opções: poção de vida e de recurso, cura de aliados (Healer), reserva de recurso, alvo preferido, recuo com
+    vida baixa, repetir caçadas, e uso de cada habilidade (prioridade, normal ou nunca).
+  - Também na Tática: efeitos visuais reduzidos para aparelhos fracos.
+- **Bestiário** (ficha → Bestiário):
+  - Cobre as 26 criaturas: 1 derrota revela a criatura, 5 mostram atributos e resistências, 10 mostram os drops.
+  - Saves antigos já registram as criaturas das regiões vencidas.
+- **Assets:**
+  - O manifesto v2 (`client/public/assets/manifest.json`, 295 sprites) separa os sprites por categoria, com ajuste
+    fino por sprite (âncora, escala, sombra, altura, caixa de toque) vindo de `art/sprite-tuning.json`.
+  - A ferramenta de sprites fica em `/sprites.html` no modo dev.
+  - O que ainda falta de arte está em [docs/assets-pendentes.md](docs/assets-pendentes.md).
+
 ## Rodar localmente
 
 Requer **Node 23.6 ou mais novo** (roda `.ts` direto e usa o `node:sqlite` embutido).
@@ -48,12 +82,13 @@ npm run dev          # http://localhost:5180  (servidor + Vite com recarga autom
 
 | comando | o que faz |
 | --- | --- |
-| `npm test` | testes do motor: tutorial, vila, caçadas, recompensa única, save antigo, patrulha, as 4 classes, Lia, pontos e talentos, oficina, capítulo, Fundição e grupo de 4 |
-| `node tools/sim.ts` | simulação de balanceamento: primeira Cripta de cada classe, cada região perto do nível (sozinho e com a Lia), XP/hora da patrulha e grupos de 2 a 4 |
+| `npm test` | testes do motor: tutorial, vila, caçadas, recompensa única, save antigo, patrulha, as 6 classes, Lia, pontos e talentos, oficina, capítulo, Fundição, grupo de 4 e, da fase 5, catálogo, arenas do Breu, invocação, elites, migração, tática da IA, semiautomático, recuo, bestiário, manifesto (imagens quebradas) e ordem de desenho |
+| `node tools/sim.ts [n] [breu]` | simulação de balanceamento: primeira Cripta de cada classe, as 4 arenas do Breu (primeira vez e repetindo), cada região perto do nível (sozinho e com a Lia), XP/hora da patrulha e grupos de 2 a 4 |
+| `node tools/trace.ts <região> <classe> <nível>` | mostra, turno a turno, o que a IA decidiu e por quê |
 | `npm run build && npm start` | build de produção servido pelo mesmo servidor (porta 5180, ou `PORT`) |
 | `npm run build:offline` | prévia estática em `dist-offline/` (solo + patrulha, save no navegador) |
 | `npm run build:artifact` | igual à offline, mas carrega o PixiJS do jsDelivr (usada para publicar a prévia) |
-| `npm run sprites` | regenera os sprites em `client/public/assets/` a partir de `tools/` |
+| `npm run sprites` | regenera os sprites e o manifesto em `client/public/assets/` a partir de `tools/` e `art/` |
 | `npm run typecheck` | `tsc --noEmit` |
 
 O banco fica em `data/mundo-das-sombras-visual.sqlite` (ou no caminho de `MDS_DB`). Um banco da versão
@@ -208,25 +243,30 @@ resultado** na ficha recupera o que foi registrado.
 
 ```
 shared/    motor autoritativo; o mesmo código roda no servidor e na prévia offline
-  layout.ts  geometria isométrica (casa 32×20, tabuleiros n×n)
-  maps.ts    mapas das 4 regiões e da vila: terreno, objetos, luzes, NPCs, portão e pontos de interesse
-  data.ts    classes, aparências, magias, itens, criaturas, regiões, drops e progressão
+  layout.ts  geometria isométrica (casa 32×20, tabuleiros n×n) e ordem de desenho (depthOf)
+  maps.ts    mapas das regiões, das arenas do Breu e da vila: terreno, objetos, luzes, ambiente, NPCs
+  catalog.ts catálogo central: 10 zonas (níveis 1–100), criaturas, papéis, atributos por nível, elites
+  data.ts    classes, aparências, magias, itens, criaturas, regiões, drops, progressão, tática e bestiário
   rules.ts   caminho (BFS, voo), alcance com linha de visão, dano, teia, investida, poções, encontros
   ai.ts      decisões da patrulha, da Lia e de cada tipo de criatura
   hub.ts     contas e heróis, vila, loja, equipamento, salas solo e cooperativa, recompensas, patrulha
 server/    http + WebSocket (/ws) + SQLite (node:sqlite)
   db.ts      contas, heróis, fichas, inventário, regiões, reward_claims, campanhas, salas, migração
 client/    Vite + PixiJS (cenas e vila) + HTML/CSS (seleção, painéis)
-tools/     gerador dos sprites (rasterizador próprio e codificador PNG)
+tools/     gerador dos sprites (rasterizador próprio e codificador PNG), sim.ts, trace.ts
+  refs/      recorte das referências e folhas animadas (Python, ver docs/assets-pendentes.md)
+art/       referências da fase 5, baked.json e sprite-tuning.json (ajuste fino por sprite)
 tests/     node --test
 ```
 
 - O servidor é a autoridade: cada ação passa pela validação de turno, dono da unidade, alcance, linha de
   visão, mana e caminho. Compra, venda e troca de equipamento são recusadas durante uma batalha ativa.
 - Recompensas usam `grantOnce(herói, chave)` em transação. Recarregar ou reconectar não duplica nada.
-- Os 179 sprites são PNGs gerados por código (`npm run sprites`): as quatro classes em três paletas,
-  guerreira, ferreiro, criaturas de cada região (inclui escória, fagulha e o Sino Partido), pisos e paredes,
-  pisos da fundição (aviso, faixa segura, fogo), alavancas, construções da vila, ícones de ação e itens.
+- Os 295 sprites saem de `npm run sprites`. As seis classes e as criaturas do Breu são recortadas das
+  referências da fase 5 e animadas (`art/baked.json`). Pisos, objetos e efeitos do Breu são desenhados por
+  código (`tools/art-breu.ts`), assim como o restante: vila, regiões antigas, ícones e itens.
+- A cena tem camadas de chão, objetos e personagens (ordenados pela linha), efeitos, ambiente (partículas) e
+  primeiro plano.
 - Pontos, talentos e equipamento passam por um único cálculo usado pela ficha, pela prévia de dano e pelo
   combate. Forjar, contratar e as recompensas do capítulo usam transações.
 
@@ -243,4 +283,7 @@ tests/     node --test
 
 - A patrulha só roda enquanto alguém está com o jogo aberto (o servidor pausa sem conexões).
 - A prévia offline e o artefato publicado não têm Amigos nem o Desafio da Fundição (precisam do servidor).
-- Em telas de baixa densidade a cena usa escala inteira, então pode sobrar margem ao redor do tabuleiro.
+- Em telas de baixa densidade a cena prefere escala inteira, mas passa para meio pixel ou escala livre quando a
+  inteira perderia mais de 20% da área. Nesses casos algumas linhas de pixel ficam 1 px mais grossas.
+- Só a zona 1 (Bosque do Breu) está pronta. As zonas 2–10 têm dados previstos (nome, níveis, chefe, materiais),
+  mas ainda não têm arte nem arenas.
