@@ -1,6 +1,6 @@
 // Tabuleiro isométrico em PixiJS: cenário de cada região e da vila, peças, destaques e animações.
 import { Application, Assets, Container, Sprite, Texture, Rectangle, Graphics, TextureStyle } from 'pixi.js'
-import { TW, TH, WALL_H, originOf, sceneW, sceneH } from '../../../shared/layout.ts'
+import { TW, TH, WALL_H, originOf, sceneW, sceneH, depthOf } from '../../../shared/layout.ts'
 import { MAPS, charAt, tileAt, type MapId, type MapDef } from '../../../shared/maps.ts'
 import { SPELLS, type Element } from '../../../shared/data.ts'
 import type { Battle, Ev, Unit, XY } from '../../../shared/rules.ts'
@@ -121,7 +121,7 @@ class UnitView {
   cast() { this.play('cast', 0, 99) }
   place(x: number, y: number) {
     this.c.position.set(x, y)
-    this.c.zIndex = y * 10 + (this.u.team === 'ally' ? 1 : 0)
+    this.c.zIndex = depthOf(y, this.u.team === 'ally' ? 'ally' : 'enemy')
   }
   cell(gx: number, gy: number) { const p = this.scene.g.center(gx, gy); this.place(p.x, p.y) }
   face(dir: 1 | -1) { this.facing = dir; this.body.scale.set(dir * this.natural * this.k, this.k) }
@@ -230,7 +230,7 @@ export class Actor {
     if (marker) { this.marker = scene.sprite('marker'); this.marker.y = -this.top; this.c.addChild(this.marker) }
   }
   at(x: number, y: number) { this.x = x; this.y = y; const p = this.scene.g.center(x, y); this.place(p.x, p.y) }
-  place(px: number, py: number) { this.c.position.set(px, py); this.c.zIndex = py * 10 + 2 }
+  place(px: number, py: number) { this.c.position.set(px, py); this.c.zIndex = depthOf(py, 'actor') }
   face(d: 1 | -1) { this.body.scale.set(d * this.natural * this.k, this.k) }
   tick(now: number) {
     const m = this.scene.meta[this.sheet]
@@ -546,7 +546,7 @@ export class Scene {
       const pos = anchorTop ? g.top(p.x, p.y) : g.center(p.x, p.y)
       s.position.set(pos.x, pos.y)
       const zc = g.center(...(p.z ?? [p.x, p.y]))
-      s.zIndex = zc.y * 10 + 5
+      s.zIndex = depthOf(zc.y, 'prop')
       props.push(s)
     }
     return { floor, props }
@@ -567,10 +567,10 @@ export class Scene {
       const c = g.center(u.x, u.y)
       const b = this.sprite(u.ally ? 'base_blue' : 'base_red')
       b.position.set(c.x, c.y)
-      b.zIndex = c.y * 10
+      b.zIndex = depthOf(c.y, 'base')
       const s = this.sprite(u.sprite)
       s.position.set(c.x, c.y + 3)
-      s.zIndex = c.y * 10 + 1
+      s.zIndex = depthOf(c.y, 'unit')
       top.addChild(b, s)
     }
     const frame = new Graphics().rect(0, 0, sceneW(m.n), sceneH(m.n)).fill({ color: 0x150d21, alpha: 1 })
@@ -899,7 +899,7 @@ export class Scene {
         this.floatText(c.x, c.y - 10, 'o piso vai descarregar!', 'warn')
         await this.wait(520)
       } else {
-        const fires = e.cells.map(([x, y]) => { const c = this.g.center(x, y); const s = this.anim('forge_fire', c.x, c.y, 12, (x + y) % 3); s.blendMode = 'add'; s.zIndex = c.y * 10 + 3; this.units.addChild(s); return s })
+        const fires = e.cells.map(([x, y]) => { const c = this.g.center(x, y); const s = this.anim('forge_fire', c.x, c.y, 12, (x + y) % 3); s.blendMode = 'add'; s.zIndex = depthOf(c.y, 'fire'); this.units.addChild(s); return s })
         this.shake(3)
         this.applyHits(e.hits, next)
         await this.wait(560)

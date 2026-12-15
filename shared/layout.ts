@@ -35,3 +35,10 @@ export function screenToCell(x: number, y: number, n = N) {
   return { x: Math.floor((dx + dy) / 2), y: Math.floor((dy - dx) / 2) }
 }
 export const inBounds = (x: number, y: number, n = N) => x >= 0 && y >= 0 && x < n && y < n
+
+// Ordem de desenho do cenário isométrico (camada de personagens e objetos): quem está mais abaixo na tela
+// (y maior) fica na frente. Entre linhas vizinhas o y do centro muda TH/2 = 10 px → 100 de profundidade, então os
+// desempates abaixo (no máximo 5) nunca invertem linhas. Na mesma altura: base < inimigo < aliado < ator da vila < objeto.
+// Chão, efeitos e primeiro plano (copas, samambaias) ficam em camadas separadas, abaixo e acima desta.
+export const DEPTH = { base: 0, enemy: 0, ally: 1, unit: 1, actor: 2, fire: 3, prop: 5 } as const
+export const depthOf = (py: number, layer: keyof typeof DEPTH) => py * 10 + DEPTH[layer]
