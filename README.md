@@ -60,6 +60,10 @@ dos saves reais dele é lido ou alterado.
 | ![O Wyrm abre as asas e marca de vermelho o anel a 2–3 casas dele; os pilares de gelo abrigam](docs/screenshots/fase5-inverno-nevasca.jpg) | ![Lobos e o kobold entre pinheiros nevados, rochas e um pilar de gelo](docs/screenshots/fase5-inverno-passo.jpg) |
 | **Montanhas: Fortim Soterrado** | **Montanhas: Geleira Partida** |
 | ![Colunas quebradas, braseiros acesos, sentinela, lobo e o elemental da nevasca](docs/screenshots/fase5-inverno-fortim.jpg) | ![A fenda da geleira corta o tabuleiro; só as pontes atravessam](docs/screenshots/fase5-inverno-geleira.jpg) |
+| **Deserto: Julgamento Solar** | **Deserto: Dunas Escaldantes** |
+| ![O Faraó ergue o cetro e marca as quatro diagonais; o obelisco corta uma delas](docs/screenshots/fase5-deserto-julgamento.jpg) | ![Chacais e o lanceiro entre palmeiras e rochas de arenito, pirâmides e sol baixo ao fundo](docs/screenshots/fase5-deserto-dunas.jpg) |
+| **Deserto: Oásis Seco** | **Deserto: Galeria das Tumbas** |
+| ![O lago do oásis no meio do tabuleiro, sentinela anúbio, múmia e chacal](docs/screenshots/fase5-deserto-oasis.jpg) | ![A faixa de areia movediça corta a galeria; só as lajes atravessam](docs/screenshots/fase5-deserto-galeria.jpg) |
 
 - **Seis classes:** Cavaleiro (antigo Paladino), Mago, Arqueiro, Healer (antigo Clérigo), Assassino e Necromante.
   Os ids salvos continuam `paladino` e `clerigo`, então personagens antigos carregam sem perder nada.
@@ -105,9 +109,20 @@ dos saves reais dele é lido ou alterado.
   de gelo escapa. Cinco materiais e cinco equipamentos novos; cenário próprio (neve pisada, fenda da geleira com
   pontes, pinheiros nevados, pilares de gelo, rochas e montes de neve, colunas do fortim, braseiros acesos, portão
   em ruínas), picos nevados com aurora ao fundo, pingentes de gelo, neve caindo com vento e névoa branca.
+- **Deserto dos Reis Perdidos (níveis 51–60):** revelado pela vitória sobre o Wyrm, no Ninho. Dunas Escaldantes,
+  Oásis Seco, Galeria das Tumbas e a Câmara do Faraó. São 10 criaturas (chacal da areia, guardião alado, múmia,
+  sentinela anúbio, escorpião gigante, lanceiro das dunas, minotauro da tumba, elemental de areia, embalsamador, alma
+  real); as de areia sentem pouco fogo e muito gelo, e os mortos-vivos temem a luz. Duas elites só aparecem ao repetir
+  (Golem de Arenito, Rainha das Areias, que faz subir areia viva), a Areia Viva invocada e o chefe **Faraó Sem Nome**:
+  o **Julgamento Solar** marca as quatro diagonais a partir dele, até 4 casas, e no turno seguinte o sol negro acerta
+  quem ficou nelas; o Faraó recupera metade do dano como vida. Sair andando em linha reta ou se esconder atrás de um
+  obelisco escapa. Cinco materiais e cinco equipamentos novos; cenário próprio (areia com marcas de vento, lajes de
+  arenito das tumbas, lago do oásis e areia movediça animados, obeliscos de ponta dourada, palmeiras, estátuas de
+  chacal, rochas, dunas baixas, sarcófagos, jarros e o trono do Faraó), dunas e pirâmides ao entardecer do lado de
+  fora, paredes com hieróglifos dentro das tumbas, areia soprada pelo vento e poeira dourada.
 - **Catálogo central** (`shared/catalog.ts`): as 10 zonas dos níveis 1–100, as criaturas e os atributos por papel e
   nível (`statsAt`), com variante elite. As arenas são montadas por dados (`spawns`). O Breu, o Cemitério, as Minas,
-  o Pântano e as Montanhas estão prontos; as outras cinco zonas aparecem no mapa do mundo como "em preparação".
+  o Pântano, as Montanhas e o Deserto estão prontos; as outras quatro zonas aparecem no mapa do mundo como "em preparação".
 - **Modo de combate** (ficha → Tática):
   - **Manual:** você joga todos os turnos.
   - **Semiautomática:** "Lutar por mim" entrega os turnos desta caçada à IA, que para no resultado.
@@ -135,8 +150,8 @@ npm run dev          # http://localhost:5180  (servidor + Vite com recarga autom
 
 | comando | o que faz |
 | --- | --- |
-| `npm test` | testes do motor: tutorial, vila, caçadas, recompensa única, save antigo, patrulha, as 6 classes, Lia, pontos e talentos, oficina, capítulo, Fundição, grupo de 4 e, da fase 5, catálogo, arenas do Breu, invocação, elites, migração, tática da IA, semiautomático, recuo, bestiário, manifesto (imagens quebradas) e ordem de desenho; do Cemitério, catálogo e arte, mapas sem casas isoladas, arenas, Sentença das Lápides, mortos erguidos, desbloqueio pelo Coração (com save antigo) e o fluxo pelo hub; das Minas, catálogo e arte, arenas, Feixe Prismático (cristais barram o feixe), gosmas de quartzo, desbloqueio pelo Mausoléu (com save antigo) e o Feixe recusado para humanos; do Pântano, catálogo e arte (nenhum recorte repetido), arenas e o canal do Mangue, Golfada Corrosiva (árvores barram, dano e veneno), bolhas de lodo, desbloqueio pelo Colosso (com save antigo) e a Golfada recusada para humanos; das Montanhas, catálogo e arte, arenas e a fenda da Geleira, Nevasca (anel de 2 a 3 casas, pilares de gelo abrigam, dano e enregelar), gelo vivo, desbloqueio pela Hidra (com save antigo) e a Nevasca recusada para humanos |
-| `node tools/sim.ts [n] [breu\|cemiterio\|cristal\|pantano\|inverno]` | simulação de balanceamento: primeira Cripta de cada classe, as arenas das Minas e do Cemitério (com grupos de 2 a 4 no chefe) e as 4 do Breu (primeira vez e repetindo), cada região perto do nível (sozinho e com a Lia), XP/hora da patrulha e grupos de 2 a 4 |
+| `npm test` | testes do motor: tutorial, vila, caçadas, recompensa única, save antigo, patrulha, as 6 classes, Lia, pontos e talentos, oficina, capítulo, Fundição, grupo de 4 e, da fase 5, catálogo, arenas do Breu, invocação, elites, migração, tática da IA, semiautomático, recuo, bestiário, manifesto (imagens quebradas) e ordem de desenho; do Cemitério, catálogo e arte, mapas sem casas isoladas, arenas, Sentença das Lápides, mortos erguidos, desbloqueio pelo Coração (com save antigo) e o fluxo pelo hub; das Minas, catálogo e arte, arenas, Feixe Prismático (cristais barram o feixe), gosmas de quartzo, desbloqueio pelo Mausoléu (com save antigo) e o Feixe recusado para humanos; do Pântano, catálogo e arte (nenhum recorte repetido), arenas e o canal do Mangue, Golfada Corrosiva (árvores barram, dano e veneno), bolhas de lodo, desbloqueio pelo Colosso (com save antigo) e a Golfada recusada para humanos; das Montanhas, catálogo e arte, arenas e a fenda da Geleira, Nevasca (anel de 2 a 3 casas, pilares de gelo abrigam, dano e enregelar), gelo vivo, desbloqueio pela Hidra (com save antigo) e a Nevasca recusada para humanos; do Deserto, catálogo e arte, arenas, o lago do Oásis e a areia movediça da Galeria, Julgamento Solar (quatro diagonais, obelisco barra, dano e cura do Faraó), areia viva, desbloqueio pelo Wyrm (com save antigo) e o Julgamento recusado para humanos |
+| `node tools/sim.ts [n] [breu\|cemiterio\|cristal\|pantano\|inverno\|deserto]` | simulação de balanceamento: primeira Cripta de cada classe, as arenas das Minas e do Cemitério (com grupos de 2 a 4 no chefe) e as 4 do Breu (primeira vez e repetindo), cada região perto do nível (sozinho e com a Lia), XP/hora da patrulha e grupos de 2 a 4 |
 | `node tools/trace.ts <região> <classe> <nível>` | mostra, turno a turno, o que a IA decidiu e por quê |
 | `npm run build && npm start` | build de produção servido pelo mesmo servidor (porta 5180, ou `PORT`) |
 | `npm run build:offline` | prévia estática em `dist-offline/` (solo + patrulha, save no navegador) |
@@ -315,10 +330,10 @@ tests/     node --test
 - O servidor é a autoridade: cada ação passa pela validação de turno, dono da unidade, alcance, linha de
   visão, mana e caminho. Compra, venda e troca de equipamento são recusadas durante uma batalha ativa.
 - Recompensas usam `grantOnce(herói, chave)` em transação. Recarregar ou reconectar não duplica nada.
-- Os 452 sprites saem de `npm run sprites`. As seis classes e as criaturas do Breu, do Cemitério, das Minas, do
-  Pântano e das Montanhas são recortadas das referências da fase 5 e animadas (`art/baked.json`). Pisos, objetos e efeitos dessas
-  cinco zonas são desenhados por código (`tools/art-breu.ts`, `tools/art-cemiterio.ts`, `tools/art-cristal.ts`,
-  `tools/art-pantano.ts`, `tools/art-inverno.ts`), assim
+- Os 495 sprites saem de `npm run sprites`. As seis classes e as criaturas do Breu, do Cemitério, das Minas, do
+  Pântano, das Montanhas e do Deserto são recortadas das referências da fase 5 e animadas (`art/baked.json`). Pisos, objetos e efeitos dessas
+  seis zonas são desenhados por código (`tools/art-breu.ts`, `tools/art-cemiterio.ts`, `tools/art-cristal.ts`,
+  `tools/art-pantano.ts`, `tools/art-inverno.ts`, `tools/art-deserto.ts`), assim
   como o restante:
   vila, regiões antigas, ícones e itens.
 - A cena tem camadas de chão, objetos e personagens (ordenados pela linha), efeitos, ambiente (partículas) e
@@ -341,8 +356,8 @@ tests/     node --test
 - A prévia offline e o artefato publicado não têm Amigos nem o Desafio da Fundição (precisam do servidor).
 - Em telas de baixa densidade a cena prefere escala inteira, mas passa para meio pixel ou escala livre quando a
   inteira perderia mais de 20% da área. Nesses casos algumas linhas de pixel ficam 1 px mais grossas.
-- As zonas 1 (Bosque do Breu), 2 (Cemitério dos Esquecidos), 3 (Minas de Cristal), 4 (Pântano da Corrupção) e 5
-  (Montanhas do Inverno Eterno) estão prontas. As zonas 6–10 têm dados previstos
+- As zonas 1 (Bosque do Breu), 2 (Cemitério dos Esquecidos), 3 (Minas de Cristal), 4 (Pântano da Corrupção), 5
+  (Montanhas do Inverno Eterno) e 6 (Deserto dos Reis Perdidos) estão prontas. As zonas 7–10 têm dados previstos
   (nome, níveis, chefe, materiais), mas ainda não têm arte nem arenas.
 - No Cemitério, repetir a Capela no nível 14 fica em torno de 73% para Cavaleiro, Arqueiro e Assassino sozinhos,
   e o Cavaleiro com a Lia no Ossário fica em 60%. A simulação usa só arma e botas, sem armadura nem acessório,
@@ -357,6 +372,11 @@ tests/     node --test
 - Nas Montanhas, repetir fica em 67% para o Assassino sozinho no Fortim (nível 45) e na Geleira (nível 48); com a
   Lia, 87% e 83%. A primeira vez de cada arena é 100% para as seis classes, menos o Assassino no Ninho do Wyrm (97%);
   grupos de 2 a 4 vencem o Wyrm em 100%.
+- No Deserto, repetir fica em 70% para o Assassino sozinho nas Dunas (níveis 51 e 54) e na Galeria (nível 58) e em
+  73% para o Cavaleiro sozinho nas Dunas; com a Lia, 80% e 97–100%. A primeira vez de cada arena é 100% para as seis
+  classes, e a Câmara do Faraó fica em 100% sozinho, com a Lia e em grupos de 2 a 4. No Oásis, os inimigos que
+  atiram de longe às vezes ficam parados do outro lado do lago esperando o herói contornar; uma IA que contorna o
+  lago foi testada, mas deixava zonas já aprovadas mais difíceis (Lago do Geodo, Fenda) e ficou de fora.
 - O simulador usava um gerador cuja primeira jogada, com sementes pequenas, saía sempre perto de zero; a primeira
   criatura de cada arena virava a elite alternativa em toda repetição. O gerador foi corrigido (só o do sim; o jogo
   usa `Math.random`) e os números acima já são os novos. Ele revelou duas falhas da IA dos heróis, corrigidas: o
