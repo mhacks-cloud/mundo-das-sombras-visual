@@ -114,7 +114,7 @@ export type Ev =
   | { k: 'start'; encounter: string }
   | { k: 'telegraph'; u: string; cells: XY[]; ring?: boolean }
   | { k: 'charge'; u: string; path: XY[]; cells: XY[]; hits: Hit[] }
-  | { k: 'ring'; u: string; cells: XY[]; hits: Hit[] }
+  | { k: 'ring'; u: string; cells: XY[]; hits: Hit[]; drain?: Hit }
   | { k: 'item'; u: string; item: string; hp: number; mp: number }
   | { k: 'seal'; u: string; heal: Hit[]; burn: Hit[] }
   | { k: 'forge'; phase: 'warn' | 'fire'; cells: XY[]; hits: Hit[]; spawn?: string[] }
@@ -665,7 +665,7 @@ export function applyTelegraph(b: Battle, u: Unit, dx: number, dy: number): Ev[]
   return [{ k: 'telegraph', u: u.id, cells }]
 }
 // chefes da fase 5 que marcam uma área e golpeiam no turno seguinte (recarga 3, até 3 chamados de reforço)
-const MARK_BOSSES = new Set(['tomb', 'prism', 'bile', 'frost'])
+const MARK_BOSSES = new Set(['tomb', 'prism', 'bile', 'frost', 'sun'])
 const markBoss = (u: Unit) => MARK_BOSSES.has(u.behavior ?? '')
 export function applyCharge(b: Battle, u: Unit): Ev[] {
   // avança pela linha marcada e para antes da primeira unidade; se for inimiga, ela leva a pancada
@@ -721,6 +721,13 @@ export function applyRing(b: Battle, u: Unit): Ev[] {
   }
   b.acted = true
   b.moved = true
+  // Julgamento Solar: o Faraó bebe metade do que o sol negro tirou
+  const dealt = hits.reduce((a, h) => a + h.dmg, 0)
+  if (u.behavior === 'sun' && dealt > 0 && u.hp > 0) {
+    const before = u.hp
+    u.hp = Math.min(u.hpMax, u.hp + Math.round(dealt * SUN_DRAIN))
+    if (u.hp > before) return [{ k: 'ring', u: u.id, cells, hits, drain: { u: u.id, dmg: 0, absorbed: 0, hp: u.hp, died: false, heal: u.hp - before } }]
+  }
   return [{ k: 'ring', u: u.id, cells, hits }]
 }
 
@@ -810,6 +817,34 @@ export function frostCells(b: Battle, u: Unit): XY[] {
   return out
 }
 // marca quando pelo menos um herói está no anel
+// Faraó Sem Nome: Julgamento Solar marca as quatro diagonais a partir dele, até SUN_LEN casas. Obeliscos, palmeiras,
+// estátuas e rochas barram o raio. No turno seguinte o sol negro acerta quem ficou nelas (u.charge → applyRing) e o
+// Faraó recupera SUN_DRAIN do dano como vida.
+export const SUN_LEN = 4, SUN_DRAIN = 0.5
+export function sunCells(b: Battle, u: Unit): XY[] {
+  const m = mapOf(b)
+  const out: XY[] = []
+  for (const [dx, dy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    for (let k = 1; k <= SUN_LEN; k++) {
+      const x = u.x + dx * k, y = u.y + dy * k
+      if (x < 0 || y < 0 || x >= m.n || y >= m.n) break
+      const t = tileAt(m, x, y)
+      if (t === 'pillar' || t === 'solid') break
+      if (standable(m, x, y)) out.push([x, y])
+    }
+  }
+  return out
+}
+// marca quando pelo menos um herói está numa diagonal
+export function sunCaught(b: Battle, u: Unit): Unit[] {
+  return sunCells(b, u).map(([x, y]) => unitAt(b, x, y)).filter((o): o is Unit => !!o && o.team !== u.team)
+}
+export function applySunMark(b: Battle, u: Unit): Ev[] {
+  u.charge = sunCells(b, u)
+  u.taunt = null
+  b.acted = true
+  return [{ k: 'telegraph', u: u.id, cells: u.charge, ring: true }]
+}
 export function frostCaught(b: Battle, u: Unit): Unit[] {
   return frostCells(b, u).map(([x, y]) => unitAt(b, x, y)).filter((o): o is Unit => !!o && o.team !== u.team)
 }

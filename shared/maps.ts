@@ -26,21 +26,25 @@
 //   Z  pinheiro nevado (bloqueia a visão e a Nevasca)   U  pilar de gelo (idem)   e  rocha nevada (sólido)
 //   s  monte de neve (baixo)   w  coluna quebrada (baixo)   y  braseiro (baixo)   ii portão em ruínas (sólido, duas casas)
 //   ~  precipício da geleira: bloqueia; voadores passam   =  ponte de corda
+// Deserto dos Reis Perdidos (fase 5, zona 6):
+//   ^  obelisco (bloqueia a visão e o Julgamento Solar)   *  palmeira (idem)   !  estátua de chacal (idem)
+//   #  rocha de arenito (sólido)   %  duna (baixo)   &  sarcófago (baixo)   +  jarros (baixo)   $ trono do Faraó (sólido, duas casas)
+//   ~  água do oásis ou areia movediça da galeria: bloqueia; voadores passam   =  laje de pedra
 import type { XY } from './rules.ts'
 
-export type MapId = 'cripta' | 'bosque' | 'mina' | 'ruinas' | 'fundicao' | 'vila' | 'trilha' | 'charco' | 'ninho' | 'coracao' | 'lapides' | 'capela' | 'ossario' | 'mausoleu' | 'veios' | 'fenda' | 'geodo' | 'colosso' | 'brejo' | 'mangue' | 'fossa' | 'covil' | 'passo' | 'fortim' | 'geleira' | 'pico'
+export type MapId = 'dunas' | 'oasis' | 'galeria' | 'camara' | 'cripta' | 'bosque' | 'mina' | 'ruinas' | 'fundicao' | 'vila' | 'trilha' | 'charco' | 'ninho' | 'coracao' | 'lapides' | 'capela' | 'ossario' | 'mausoleu' | 'veios' | 'fenda' | 'geodo' | 'colosso' | 'brejo' | 'mangue' | 'fossa' | 'covil' | 'passo' | 'fortim' | 'geleira' | 'pico'
 export type Tile = 'floor' | 'water' | 'bridge' | 'solid' | 'low' | 'pillar'
 
 export interface Prop { kind: string; x: number; y: number; frame?: number; z?: XY }
 // luzes presas nas paredes do fundo (L = parede da esquerda, R = da direita; `at` em casas a partir do canto)
 export interface Light { wall: 'L' | 'R'; at: number; kind: 'torch' | 'lamp' | 'blue' }
 export interface Glow { x: number; y: number; color: number; r: number; dy?: number }
-export type Ambient = 'breu' | 'charco' | 'ninho' | 'coracao' | 'lapides' | 'capela' | 'ossario' | 'mausoleu' | 'veios' | 'fenda' | 'geodo' | 'colosso' | 'brejo' | 'mangue' | 'fossa' | 'covil' | 'passo' | 'fortim' | 'geleira' | 'pico'
+export type Ambient = 'breu' | 'charco' | 'ninho' | 'coracao' | 'lapides' | 'capela' | 'ossario' | 'mausoleu' | 'veios' | 'fenda' | 'geodo' | 'colosso' | 'brejo' | 'mangue' | 'fossa' | 'covil' | 'passo' | 'fortim' | 'geleira' | 'pico' | 'dunas' | 'oasis' | 'galeria' | 'camara'
 export interface MapDef {
   id: MapId
   n: number
   rows: string[]
-  theme: 'cripta' | 'bosque' | 'mina' | 'ruinas' | 'fundicao' | 'vila' | 'breu' | 'cemiterio' | 'cristal' | 'pantano' | 'inverno'
+  theme: 'cripta' | 'bosque' | 'mina' | 'ruinas' | 'fundicao' | 'vila' | 'breu' | 'cemiterio' | 'cristal' | 'pantano' | 'inverno' | 'deserto'
   ambient?: Ambient // partículas e luz da região (folhas, vaga-lumes, névoa…)
   hero: XY // onde o herói do anfitrião começa
   ally: XY // vaga da companheira (ou do primeiro convidado)
@@ -59,6 +63,7 @@ const TILE: Record<string, Tile> = {
   X: 'pillar', W: 'pillar', O: 'solid', x: 'low', V: 'low', l: 'low', Q: 'solid',
   J: 'pillar', I: 'pillar', N: 'solid', c: 'low', p: 'low', d: 'low', H: 'solid',
   Z: 'pillar', U: 'pillar', e: 'solid', s: 'low', w: 'low', y: 'low', i: 'solid',
+  '^': 'pillar', '*': 'pillar', '!': 'pillar', '#': 'solid', '%': 'low', '&': 'low', '+': 'low', $: 'solid',
   '~': 'water', '=': 'bridge', B: 'solid', T: 'solid', o: 'solid', P: 'pillar', L: 'low', C: 'low', R: 'low', f: 'floor', K: 'solid', F: 'solid',
 }
 
@@ -330,6 +335,68 @@ const inverno = (id: MapId, rows: string[], ambient: Ambient, enemyRows: number[
   enemyZone: zone(rows, enemyRows), props: invProps(rows), lights: [], glows: invGlows(rows),
 })
 
+// Deserto dos Reis Perdidos: Dunas Escaldantes (51–54), Oásis Seco (54–57), Galeria das Tumbas (57–59), Câmara do Faraó (60)
+const DUNAS_ROWS = [
+  '*......*',
+  '........',
+  '..%..#..',
+  '........',
+  '.#..%...',
+  '....*.%.',
+  '.%......',
+  '+......%',
+]
+const OASIS_ROWS = [
+  '*..##..*',
+  '........',
+  '..*~~...',
+  '..~~~~%.',
+  '..~~~~..',
+  '...~~*..',
+  '.+......',
+  '*......+',
+]
+const GALERIA_ROWS = [
+  '!..&&..!',
+  '........',
+  '.+....+.',
+  '~~=~~=~~',
+  '.~=~~=~~',
+  '.&..!..&',
+  '.!......',
+  '........',
+]
+const CAMARA_ROWS = [
+  '^..$$..^',
+  '........',
+  '.&....&.',
+  '...^....',
+  '........',
+  '.^....^.',
+  '........',
+  '+......+',
+]
+const DES_PROPS = { '^': 'des_obelisk', '*': 'des_palm', '!': 'des_statue', '#': 'des_rock', '%': 'des_dune', '&': 'des_sarcophagus', '+': 'des_jars' }
+function desProps(rows: string[]): Prop[] {
+  const out = propsOf(rows, DES_PROPS).map((p) => ({ ...p, frame: (p.x * 5 + p.y * 3) % (p.kind === 'des_palm' ? 3 : 2) }))
+  rows.forEach((row, y) => { const q = row.indexOf('$'); if (q >= 0) out.push({ kind: 'des_throne', x: q + 1, y, z: [q + 1, y], frame: 0 }) })
+  return out
+}
+// obeliscos com a ponta dourada ao sol; jarros e sarcófagos sem brilho; o oásis reflete o céu e a areia movediça brilha âmbar
+const desGlows = (rows: string[], quicksand: boolean): Glow[] => {
+  const out: Glow[] = []
+  rows.forEach((row, y) => [...row].forEach((ch, x) => {
+    if (ch === '^') out.push({ x, y, color: 0xffd27a, r: 22, dy: -40 })
+    if (ch === '~') out.push({ x, y, color: quicksand ? 0xd89a3a : 0x3ac8c0, r: 12, dy: 2 })
+  }))
+  rows.forEach((row, y) => { const q = row.indexOf('$'); if (q >= 0) out.push({ x: q + 0.5, y, color: 0xb07aff, r: 40, dy: -30 }) })
+  return out
+}
+const deserto = (id: MapId, rows: string[], ambient: Ambient, enemyRows: number[], hero: XY = [3, 7]): MapDef => ({
+  id, n: 8, rows, theme: 'deserto', ambient, hero, ally: [4, 6], allies: [hero, [4, 6], [2, 6], [5, 7]],
+  enemyZone: zone(rows, enemyRows), props: desProps(rows), lights: [], glows: desGlows(rows, ambient === 'galeria'),
+})
+
 const CRIPTA_ROWS = [
   'B.......',
   '........',
@@ -505,6 +572,10 @@ export const MAPS: Record<MapId, MapDef> = {
   fortim: inverno('fortim', FORTIM_ROWS, 'fortim', [0, 1, 2]),
   geleira: inverno('geleira', GELEIRA_ROWS, 'geleira', [0, 1, 2]),
   pico: inverno('pico', PICO_ROWS, 'pico', [1, 2]),
+  dunas: deserto('dunas', DUNAS_ROWS, 'dunas', [0, 1, 2]),
+  oasis: deserto('oasis', OASIS_ROWS, 'oasis', [0, 1, 2]),
+  galeria: deserto('galeria', GALERIA_ROWS, 'galeria', [0, 1, 2]),
+  camara: deserto('camara', CAMARA_ROWS, 'camara', [1, 2]),
   vila: {
     id: 'vila', n: 10, rows: VILA_ROWS, theme: 'vila', hero: [4, 4], ally: [4, 4], allies: [[4, 4]],
     enemyZone: [],

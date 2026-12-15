@@ -23,6 +23,8 @@ export type SpellId =
   | 'praga' | 'galhada' | 'clava_podre' | 'toque_lodo' | 'pulso_corrupto' | 'mordida_hidra'
   | 'presa_gelida' | 'garra_gelo' | 'escudada_gelo' | 'cornada' | 'estilhaco_gelo' | 'sopro_gelido' | 'bote' | 'granizo' | 'rajada_gelo'
   | 'punho_glacial' | 'punho_yeti' | 'toque_gelo' | 'lanca_inverno' | 'mordida_wyrm' | 'brisa_fria'
+  | 'mordida_chacal' | 'garra_dourada' | 'faixas_mumia' | 'golpe_khopesh' | 'ferroada' | 'dardo_duna' | 'chifrada_tumba' | 'punho_areia'
+  | 'areia_quente' | 'unguento' | 'maldicao_real' | 'punho_arenito' | 'toque_areia' | 'chicote_areia' | 'golpe_cetro'
 export type Effect = 'damage' | 'shield' | 'freeze' | 'web' | 'heal' | 'taunt' | 'dash' | 'seal' | 'lever' | 'shadowstep' | 'mark' | 'summon' | 'curse'
 // elemento de cada golpe: decide a cor do efeito, as resistências e as fraquezas das criaturas
 export type Element = 'fisico' | 'arcano' | 'fogo' | 'gelo' | 'raio' | 'luz' | 'sombra' | 'veneno' | 'espectral'
@@ -153,6 +155,22 @@ export const SPELLS: Record<SpellId, SpellDef> = {
   toque_lodo: { id: 'toque_lodo', name: 'Toque de Lodo', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.8, melee: true, element: 'veneno' },
   pulso_corrupto: { id: 'pulso_corrupto', name: 'Pulso Corrupto', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 3, power: 0.85, element: 'sombra' },
   mordida_hidra: { id: 'mordida_hidra', name: 'Mordida da Hidra', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.95, melee: true, element: 'fisico' },
+  // Deserto dos Reis Perdidos
+  mordida_chacal: { id: 'mordida_chacal', name: 'Mordida do Chacal', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.7, melee: true, element: 'fisico' },
+  garra_dourada: { id: 'garra_dourada', name: 'Garra Dourada', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.8, melee: true, element: 'fisico' },
+  faixas_mumia: { id: 'faixas_mumia', name: 'Faixas da Múmia', icon: 'icon_dardo', cost: 0, range: 2, area: 0, target: 'enemy', effect: 'web', web: 1, power: 0.55, flat: 0, basic: true, verb: 'Atacar', desc: '', element: 'sombra' },
+  golpe_khopesh: { id: 'golpe_khopesh', name: 'Golpe de Khopesh', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.7, melee: true, element: 'fisico' },
+  ferroada: { id: 'ferroada', name: 'Ferroada', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.7, poison: 1, melee: true, element: 'veneno' },
+  dardo_duna: { id: 'dardo_duna', name: 'Dardo das Dunas', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 3, power: 0.75, element: 'fisico' },
+  chifrada_tumba: { id: 'chifrada_tumba', name: 'Chifrada', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.75, melee: true, element: 'fisico' },
+  punho_areia: { id: 'punho_areia', name: 'Punho de Areia', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.75, melee: true, element: 'fisico' },
+  areia_quente: { id: 'areia_quente', name: 'Areia Quente', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 3, power: 0.7, element: 'fogo' },
+  unguento: { id: 'unguento', name: 'Unguento', icon: 'icon_cura', cost: 0, range: 3, area: 0, target: 'ally', effect: 'heal', power: 0.3, flat: 2, element: 'luz', verb: 'Curar', desc: '' },
+  maldicao_real: { id: 'maldicao_real', name: 'Maldição Real', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 4, power: 0.62, element: 'sombra' },
+  punho_arenito: { id: 'punho_arenito', name: 'Punho de Arenito', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.85, melee: true, element: 'fisico' },
+  toque_areia: { id: 'toque_areia', name: 'Toque de Areia', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.55, melee: true, element: 'fogo' },
+  chicote_areia: { id: 'chicote_areia', name: 'Chicote de Areia', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 2, power: 0.85, element: 'fogo' },
+  golpe_cetro: { id: 'golpe_cetro', name: 'Golpe do Cetro', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.5, melee: true, element: 'sombra' },
   // Montanhas do Inverno Eterno
   presa_gelida: { id: 'presa_gelida', name: 'Presa Gélida', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.7, melee: true, element: 'gelo' },
   garra_gelo: { id: 'garra_gelo', name: 'Garra de Gelo', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.85, melee: true, element: 'gelo' },
@@ -393,6 +411,17 @@ export const ITEMS: Record<string, ItemDef> = {
   botas_coveiro: { id: 'botas_coveiro', name: 'Botas do Coveiro', slot: 'botas', kind: 'equip', def: 3, hp: 8, price: 320, rarity: 'raro', desc: '+3 Defesa, +8 Vida. Sola de ferro para terra de cova.' },
   anel_ectoplasma: { id: 'anel_ectoplasma', name: 'Anel de Ectoplasma', slot: 'acessorio', kind: 'equip', atk: 2, mp: 6, price: 380, rarity: 'raro', desc: '+2 Ataque, +6 de recurso. Frio ao toque.' },
   amuleto_lapides: { id: 'amuleto_lapides', name: 'Amuleto das Lápides', slot: 'acessorio', kind: 'equip', atk: 2, hp: 12, def: 1, price: 520, rarity: 'epico', desc: '+2 Ataque, +12 Vida, +1 Defesa. Runas que esquentam perto dos mortos.' },
+  // Deserto dos Reis Perdidos
+  areia_real: { id: 'areia_real', name: 'Areia Real', slot: null, kind: 'material', price: 52, rarity: 'comum', desc: 'Material do Deserto dos Reis Perdidos: brilha como pó de ouro. Vende por 26 de ouro.' },
+  linho_funerario: { id: 'linho_funerario', name: 'Linho Funerário', slot: null, kind: 'material', price: 54, rarity: 'comum', desc: 'Material do Deserto. Faixas que ainda cheiram a resina. Vende por 27 de ouro.' },
+  ferrao_escorpiao: { id: 'ferrao_escorpiao', name: 'Ferrão de Escorpião', slot: null, kind: 'material', price: 58, rarity: 'comum', desc: 'Material do Deserto. A ponta ainda pinga veneno. Vende por 29 de ouro.' },
+  escaravelho_ouro: { id: 'escaravelho_ouro', name: 'Escaravelho de Ouro', slot: null, kind: 'material', price: 104, rarity: 'raro', desc: 'Material raro do Deserto: às vezes mexe as patas. Vende por 52 de ouro.' },
+  selo_farao: { id: 'selo_farao', name: 'Selo do Faraó', slot: null, kind: 'material', price: 240, rarity: 'raro', desc: 'O selo de um rei que ninguém lembra. Material raro. Vende por 120 de ouro.' },
+  couraca_bronze: { id: 'couraca_bronze', name: 'Couraça de Bronze', slot: 'armadura', kind: 'equip', def: 7, hp: 16, price: 820, rarity: 'comum', desc: '+7 Defesa, +16 Vida. Bronze polido da guarda das tumbas.' },
+  manto_sol: { id: 'manto_sol', name: 'Manto do Sol', slot: 'armadura', kind: 'equip', def: 6, mp: 20, price: 960, rarity: 'raro', desc: '+6 Defesa, +20 de recurso. Linho branco bordado com fios de ouro.' },
+  sandalias_duna: { id: 'sandalias_duna', name: 'Sandálias das Dunas', slot: 'botas', kind: 'equip', def: 7, hp: 16, price: 900, rarity: 'raro', desc: '+7 Defesa, +16 Vida. Não afundam na areia.' },
+  anel_escaravelho: { id: 'anel_escaravelho', name: 'Anel do Escaravelho', slot: 'acessorio', kind: 'equip', atk: 6, mp: 14, price: 1020, rarity: 'raro', desc: '+6 Ataque, +14 de recurso. O escaravelho do anel gira sozinho ao sol.' },
+  ankh_farao: { id: 'ankh_farao', name: 'Ankh do Faraó', slot: 'acessorio', kind: 'equip', atk: 6, hp: 28, def: 5, price: 1400, rarity: 'epico', desc: '+6 Ataque, +28 Vida, +5 Defesa. A chave da vida de um rei sem nome.' },
   // Montanhas do Inverno Eterno
   gelo_eterno: { id: 'gelo_eterno', name: 'Gelo Eterno', slot: null, kind: 'material', price: 44, rarity: 'comum', desc: 'Material das Montanhas do Inverno Eterno: não derrete nem no fogo. Vende por 22 de ouro.' },
   pele_nevasca: { id: 'pele_nevasca', name: 'Pele da Nevasca', slot: null, kind: 'material', price: 46, rarity: 'comum', desc: 'Material das Montanhas. Pelo branco e grosso. Vende por 23 de ouro.' },
@@ -435,7 +464,7 @@ export const canEquip = (classe: Classe, id: string) => { const it = ITEMS[id]; 
 
 // ------------------------------------------------------------------ criaturas
 export type Behavior = 'melee' | 'flank' | 'web' | 'brood' | 'flyer' | 'charger' | 'guard' | 'archer' | 'warden' | 'slag' | 'spark' | 'bell'
-  | 'ranged' | 'caster' | 'support' | 'defensive' | 'rooted' | 'summoner' | 'ancient' | 'tomb' | 'prism' | 'bile' | 'frost'
+  | 'ranged' | 'caster' | 'support' | 'defensive' | 'rooted' | 'summoner' | 'ancient' | 'tomb' | 'prism' | 'bile' | 'frost' | 'sun'
 export interface Drop { item: string; chance: number; qty?: number }
 export interface EnemyDef {
   id: string
@@ -597,6 +626,73 @@ export const REGIONS: Record<RegionId, RegionDef> = {
       { id: 'raiz_viva', at: [[2, 1], [5, 1]], party: 4 },
     ],
   },
+  // ---------------------------------------------------------------- Deserto dos Reis Perdidos (zona 6, níveis 51–60)
+  dunas: {
+    id: 'dunas', name: 'Dunas Escaldantes', levels: [51, 54], map: 'dunas', next: 'oasis', zone: 'deserto', arena: 'Arena 1 de 3',
+    discover: 'Revelada pela vitória sobre o Wyrm, no Ninho do Wyrm.',
+    blurb: 'Do outro lado das montanhas, o sol queima as dunas. Chacais cercam pelos lados e o lanceiro atira de trás das rochas.',
+    creatures: ['chacal_areia', 'lanceiro_duna', 'guardiao_alado', 'escorpiao_gigante'],
+    firstClear: { items: { pocao_vida: 2, pocao_mana: 1 }, gold: 330 },
+    goal: 'Atravesse as dunas escaldantes',
+    spawns: [
+      { id: 'chacal_areia', at: [[1, 1], [0, 1], [1, 2]] },
+      { id: 'chacal_areia', at: [[6, 1], [7, 1], [6, 2]] },
+      { id: 'lanceiro_duna', at: [[4, 0], [3, 0], [5, 0]] },
+      { id: 'guardiao_alado', at: [[2, 0], [5, 1]], party: 2 },
+      { id: 'escorpiao_gigante', at: [[3, 2], [4, 2]], repeat: true, chance: 0.3, elite: 0.1 },
+      { id: 'chacal_areia', at: [[0, 2], [7, 2]], party: 3 },
+      { id: 'lanceiro_duna', at: [[1, 0], [6, 0]], party: 4 },
+    ],
+  },
+  oasis: {
+    id: 'oasis', name: 'Oásis Seco', levels: [54, 57], map: 'oasis', next: 'galeria', zone: 'deserto', arena: 'Arena 2 de 3',
+    discover: 'Revelado ao atravessar as Dunas Escaldantes.',
+    blurb: 'A última água do deserto, cercada de palmeiras. O anúbio guarda a margem, a múmia prende as pernas de quem passa e só se contorna o lago pelos lados.',
+    creatures: ['sentinela_anubio', 'mumia', 'chacal_areia', 'minotauro_tumba', 'escorpiao_gigante', 'golem_arenito'],
+    firstClear: { items: { pocao_vida: 2 }, gold: 380 },
+    goal: 'Atravesse o oásis seco',
+    spawns: [
+      { id: 'sentinela_anubio', at: [[3, 1], [4, 1]], elite: 0.1, alt: 'golem_arenito', altChance: 0.25 },
+      { id: 'chacal_areia', at: [[1, 1], [2, 1]] },
+      { id: 'mumia', at: [[6, 1], [5, 1]] },
+      { id: 'minotauro_tumba', at: [[6, 2], [7, 2]], repeat: true, chance: 0.2, elite: 0.1 },
+      { id: 'escorpiao_gigante', at: [[0, 1], [7, 1]], party: 3 },
+      { id: 'lanceiro_duna', at: [[1, 0], [6, 0]], party: 4 },
+      { id: 'guardiao_alado', at: [[2, 0], [5, 0]], party: 4 },
+    ],
+  },
+  galeria: {
+    id: 'galeria', name: 'Galeria das Tumbas', levels: [57, 59], map: 'galeria', next: 'camara', zone: 'deserto', arena: 'Arena 3 de 3',
+    discover: 'Revelada ao atravessar o Oásis Seco.',
+    blurb: 'Debaixo da areia, uma galeria de sarcófagos corta um rio de areia movediça; só as lajes atravessam. O embalsamador cura os mortos e a alma real amaldiçoa de longe.',
+    creatures: ['elemental_areia', 'embalsamador', 'alma_real', 'minotauro_tumba', 'chacal_areia', 'rainha_areias'],
+    firstClear: { items: { pocao_vida: 2, pocao_mana: 1 }, gold: 430 },
+    goal: 'Cruze a galeria das tumbas',
+    spawns: [
+      { id: 'elemental_areia', at: [[3, 2], [4, 2]] },
+      { id: 'alma_real', at: [[5, 0], [2, 0]], elite: 0.1, alt: 'rainha_areias', altChance: 0.25 },
+      { id: 'embalsamador', at: [[2, 1], [3, 1]] },
+      { id: 'minotauro_tumba', at: [[6, 1], [7, 1]], repeat: true, chance: 0.25 },
+      { id: 'chacal_areia', at: [[1, 1], [0, 1]], party: 2 },
+      { id: 'chacal_areia', at: [[7, 2], [5, 2]], party: 3 },
+      { id: 'alma_real', at: [[1, 0], [6, 0]], party: 4 },
+    ],
+  },
+  camara: {
+    id: 'camara', name: 'Câmara do Faraó', levels: [60, 60], map: 'camara', next: null, zone: 'deserto', arena: 'Arena do chefe',
+    discover: 'Revelada ao cruzar a Galeria das Tumbas.',
+    blurb: 'No fundo da pirâmide, entre obeliscos e o trono vazio, o Faraó Sem Nome acorda. Quando ergue o cetro, o sol negro corta as diagonais em volta dele: os obeliscos são o único abrigo.',
+    creatures: ['farao_sem_nome', 'areia_viva', 'chacal_areia', 'lanceiro_duna', 'sentinela_anubio', 'embalsamador'],
+    firstClear: { items: { ankh_farao: 1 }, gold: 640 },
+    goal: 'Derrote o Faraó Sem Nome',
+    spawns: [
+      { id: 'farao_sem_nome', at: [[4, 2], [3, 1], [4, 1]] },
+      { id: 'chacal_areia', at: [[1, 1], [0, 1]] },
+      { id: 'lanceiro_duna', at: [[6, 1], [7, 1]], party: 2 },
+      { id: 'sentinela_anubio', at: [[2, 1], [5, 1]], party: 3 },
+      { id: 'embalsamador', at: [[0, 2], [7, 2]], party: 4 },
+    ],
+  },
   // ---------------------------------------------------------------- Montanhas do Inverno Eterno (zona 5, níveis 41–50)
   passo: {
     id: 'passo', name: 'Passo da Nevasca', levels: [41, 44], map: 'passo', next: 'fortim', zone: 'inverno', arena: 'Arena 1 de 3',
@@ -650,7 +746,7 @@ export const REGIONS: Record<RegionId, RegionDef> = {
     ],
   },
   pico: {
-    id: 'pico', name: 'Ninho do Wyrm', levels: [50, 50], map: 'pico', next: null, zone: 'inverno', arena: 'Arena do chefe',
+    id: 'pico', name: 'Ninho do Wyrm', levels: [50, 50], map: 'pico', next: null, reveals: ['dunas'], zone: 'inverno', arena: 'Arena do chefe',
     discover: 'Revelado ao cruzar a Geleira Partida.',
     blurb: 'No alto do pico, entre o portão em ruínas e os pilares de gelo, o Wyrm dorme enrolado. Quando abre as asas, a nevasca varre um anel em volta dele: os pilares e pinheiros são o único abrigo.',
     creatures: ['wyrm_gelo', 'gelo_vivo', 'kobold_geada', 'lobo_nevasca', 'sentinela_congelada', 'xama_geada'],
@@ -890,12 +986,13 @@ export const REGIONS: Record<RegionId, RegionDef> = {
     goal: 'Derrote o Sino Partido',
   },
 }
-export const REGION_ORDER: RegionId[] = ['cripta', 'trilha', 'charco', 'ninho', 'coracao', 'lapides', 'capela', 'ossario', 'mausoleu', 'veios', 'fenda', 'geodo', 'colosso', 'brejo', 'mangue', 'fossa', 'covil', 'passo', 'fortim', 'geleira', 'pico', 'bosque', 'mina', 'ruinas', 'fundicao']
+export const REGION_ORDER: RegionId[] = ['cripta', 'trilha', 'charco', 'ninho', 'coracao', 'lapides', 'capela', 'ossario', 'mausoleu', 'veios', 'fenda', 'geodo', 'colosso', 'brejo', 'mangue', 'fossa', 'covil', 'passo', 'fortim', 'geleira', 'pico', 'dunas', 'oasis', 'galeria', 'camara', 'bosque', 'mina', 'ruinas', 'fundicao']
 export const BREU_ARENAS: RegionId[] = ['trilha', 'charco', 'ninho', 'coracao']
 export const CEMITERIO_ARENAS: RegionId[] = ['lapides', 'capela', 'ossario', 'mausoleu']
 export const CRISTAL_ARENAS: RegionId[] = ['veios', 'fenda', 'geodo', 'colosso']
 export const PANTANO_ARENAS: RegionId[] = ['brejo', 'mangue', 'fossa', 'covil']
 export const INVERNO_ARENAS: RegionId[] = ['passo', 'fortim', 'geleira', 'pico']
+export const DESERTO_ARENAS: RegionId[] = ['dunas', 'oasis', 'galeria', 'camara']
 // tudo o que a primeira vitória numa região revela
 export const unlocksOf = (r: RegionId): RegionId[] => [...(REGIONS[r].next ? [REGIONS[r].next!] : []), ...(REGIONS[r].reveals ?? [])]
 export const levelsLabel = (l: [number, number]) => (l[0] === l[1] ? 'Nível ' + l[0] : 'Níveis ' + l.join('–'))

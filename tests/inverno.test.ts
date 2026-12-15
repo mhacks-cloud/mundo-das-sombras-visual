@@ -178,7 +178,7 @@ test('desbloqueio: a Hidra revela as Montanhas; save antigo que já venceu a Hid
   assert.deepEqual(unlocksOf('covil'), ['passo'])
   assert.deepEqual(unlocksOf('passo'), ['fortim'])
   assert.deepEqual(unlocksOf('geleira'), ['pico'])
-  assert.deepEqual(unlocksOf('pico'), [])
+  assert.deepEqual(unlocksOf('pico'), ['dunas'], 'o Wyrm abre o Deserto (zona 6)')
   const vet = hero('mago', 41)
   vet.regions = ['cripta', 'trilha', 'coracao', 'bosque', 'lapides', 'mausoleu', 'veios', 'fenda', 'geodo', 'colosso', 'brejo', 'mangue', 'fossa', 'covil', patrolKey('covil')]
   normalizeCharacter(vet)
