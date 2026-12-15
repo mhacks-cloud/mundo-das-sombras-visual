@@ -12,6 +12,7 @@ import * as F from './art-fase5.ts'
 import * as BR from './art-breu.ts'
 import * as CM from './art-cemiterio.ts'
 import * as CR from './art-cristal.ts'
+import * as PN from './art-pantano.ts'
 import { TW, TH } from '../shared/layout.ts'
 import { ITEMS } from '../shared/data.ts'
 
@@ -27,7 +28,7 @@ export const CATEGORIES = ['characters', 'monsters', 'bosses', 'tilesets', 'envi
 const CHARS = /^(mage|mage_guest|mage_verde|warrior|merchant|scout|smith|paladin|ranger|cleric)(_azul|_verde)?$/
 const MONSTERS = new Set(['skeleton', 'wolf', 'spider', 'bat', 'sentinel', 'archer', 'slag', 'spark_imp'])
 const BOSSES = new Set(['spider_mother', 'golem', 'warden', 'bell_golem'])
-const TILES = /^(floor|slab_|water|grass_vila|trail_vila|forge_plate|forge_warn|forge_safe|seal|rail|walls|path_breu|mud_breu|plank_breu|stone_cem|pit_cem|chasm_cri|lake_cri)/
+const TILES = /^(floor|slab_|water|grass_vila|trail_vila|forge_plate|forge_warn|forge_safe|seal|rail|walls|path_breu|mud_breu|plank_breu|stone_cem|pit_cem|chasm_cri|lake_cri|swamp_pan|toxic_pan)/
 const UI = new Set(['hl', 'base_blue', 'base_red', 'base_gold', 'marker'])
 const EFFECTS = new Set(['leaf', 'bolt', 'spark', 'slash', 'dart', 'ice_shard', 'ice_block', 'shield', 'flame', 'flame_blue', 'forge_fire', 'web', 'charge', 'arrow', 'web_shot', 'dust', 'taunt', 'wisp'])
 export function categoryOf(name: string): (typeof CATEGORIES)[number] {
@@ -93,7 +94,7 @@ for (const k of ['tempestade', 'barreira', 'lanca_gelo', 'dardo'] as const) save
 for (const k of ['cajado_aprendiz', 'cajado_sino', 'tunica_arcana', 'manto_ossos', 'costela_antiga', 'cranio_runico', 'ouro', 'xp']) save('item_' + k, [E.item(k)], 0, 0)
 for (const k of Object.keys(ITEMS)) {
   if (manifest['item_' + k]) continue
-  const pix = C.item2(k) ?? K.item3(k) ?? F.item4(k) ?? BR.item5(k) ?? CM.item6(k) ?? CR.item7(k)
+  const pix = C.item2(k) ?? K.item3(k) ?? F.item4(k) ?? BR.item5(k) ?? CM.item6(k) ?? CR.item7(k) ?? PN.item8(k)
   if (!pix) throw new Error('item sem ícone: ' + k)
   save('item_' + k, [pix], 0, 0)
 }
@@ -219,6 +220,26 @@ save('cri_lamp', [0, 1].map((v) => CR.lamp(v)), CR.LAMP_ANCHOR.x, CR.LAMP_ANCHOR
 save('cri_geode', [0, 1].map((f) => CR.geode(f)), CR.GEODE_ANCHOR.x, CR.GEODE_ANCHOR.y)
 save('cri_stalactites', [0, 1].map((v) => CR.stalactites(v)), 0, 0)
 save('cri_front', [0, 1].map((v) => CR.cristalFront(v)), 26, 32)
+// Pântano da Corrupção (fase 5, zona 4)
+save('floor_pantano', [0, 1, 2, 3, 4, 5].map((v) => PN.mudTile(v)), 16, 0)
+save('swamp_pan', [0, 1, 2, 3].map((f) => PN.swampTile(f)), 16, 0)
+save('toxic_pan', [0, 1, 2, 3].map((f) => PN.toxicTile(f)), 16, 0)
+{
+  const rot = (px: Pix) => { px.map((_x, _y, c) => (c[3] ? [Math.round(c[0] * 0.55), Math.round(c[1] * 0.62), Math.round(c[2] * 0.45), c[3]] : undefined)); return px }
+  save('slab_l_pantano', [0, 1, 2, 3].map((v) => rot(W.slab('bosque', 'l', v))), 0, 0)
+  save('slab_r_pantano', [0, 1, 2, 3].map((v) => rot(W.slab('bosque', 'r', v))), 0, 0)
+  const bd = PN.pantanoBackdrop(8)
+  save('walls_pantano', [bd.pix], 0, 0, undefined, { x: 0, y: bd.oy })
+}
+save('pan_tree', [0, 1, 2].map((v) => PN.deadTree(v)), PN.TREE_ANCHOR.x, PN.TREE_ANCHOR.y)
+save('pan_totem', [0, 1].map((v) => PN.totem(v)), PN.TOTEM_ANCHOR.x, PN.TOTEM_ANCHOR.y)
+save('pan_rock', [0, 1].map((v) => PN.rock(v)), PN.ROCK_ANCHOR.x, PN.ROCK_ANCHOR.y)
+save('pan_reeds', [0, 1].map((v) => PN.reeds(v)), PN.REEDS_ANCHOR.x, PN.REEDS_ANCHOR.y)
+save('pan_shrooms', [0, 1].map((v) => PN.shrooms(v)), PN.SHROOMS_ANCHOR.x, PN.SHROOMS_ANCHOR.y)
+save('pan_log', [0, 1].map((v) => PN.log(v)), PN.LOG_ANCHOR.x, PN.LOG_ANCHOR.y)
+save('pan_hut', [0, 1].map((f) => PN.hut(f)), PN.HUT_ANCHOR.x, PN.HUT_ANCHOR.y)
+save('pan_moss', [0, 1].map((v) => PN.hangingMoss(v)), 0, 0)
+save('pan_front', [0, 1].map((v) => PN.pantanoFront(v)), 26, 36)
 save('breu_canopy', [0, 1].map((v) => BR.canopy(v)), 0, 0)
 save('breu_fern', [0, 1].map((v) => BR.fern(v)), 24, 30)
 save('log', [0, 1, 2, 3].map((k) => W.logPiece(k)), W.LOG_ANCHOR.x, W.LOG_ANCHOR.y)

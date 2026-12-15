@@ -266,6 +266,7 @@ export class Scene {
   motes: Mote[] = []
   mudTiles: Sprite[] = []
   lakeTiles: Sprite[] = []
+  swampTiles: [Sprite, string][] = []
   meta: Record<string, Meta> = {}
   tex: Record<string, Texture[]> = {}
   images: Record<string, HTMLImageElement> = {}
@@ -322,6 +323,7 @@ export class Scene {
       const now = performance.now()
       for (const v of this.views.values()) v.tick(now)
       for (const a of this.actors) a.tick(now)
+      this.fadeOccluders()
       for (const g of this.glows) g.alpha = 0.75 + Math.sin(now / 90 + g.x) * 0.12 + Math.sin(now / 37 + g.y) * 0.08
       this.beacon.alpha = 0.75 + Math.sin(now / 220) * 0.25
       if (this.beaconMarker) this.beaconMarker.y = this.beaconY + Math.round(Math.sin(now / 240) * 3)
@@ -333,9 +335,21 @@ export class Scene {
       for (const c of this.ground.children) if (c.label === 'warn') (c as Sprite).texture = this.tex.forge_warn[warnF]
       acc += t.deltaMS
       // água: todos os trechos trocam de quadro juntos (o padrão é contínuo entre casas)
-      if (acc > 260) { acc = 0; wf = (wf + 1) % 4; for (const w of this.waterTiles) w.texture = this.tex.water[wf]; for (const w of this.mudTiles) w.texture = this.tex.mud_breu[wf]; for (const w of this.lakeTiles) w.texture = this.tex.lake_cri[wf] }
+      if (acc > 260) { acc = 0; wf = (wf + 1) % 4; for (const w of this.waterTiles) w.texture = this.tex.water[wf]; for (const w of this.mudTiles) w.texture = this.tex.mud_breu[wf]; for (const w of this.lakeTiles) w.texture = this.tex.lake_cri[wf]; for (const [w, k] of this.swampTiles) w.texture = this.tex[k][wf] }
       this.tickMotes(t.deltaMS, now)
     })
+  }
+  // peça grande (chefe, elite alta) na frente de um herói fica translúcida enquanto o cobre: o jogador nunca perde o próprio herói de vista
+  fadeOccluders() {
+    const live = [...this.views.values()].filter((v) => !v.dead)
+    const heroes = live.filter((v) => v.u.kind === 'hero' || v.u.kind === 'companion')
+    for (const v of live) {
+      if (v.u.team !== 'enemy' || v.height < 34) continue
+      const half = (this.meta[v.body.label]?.fw ?? 32) * v.k / 2 - 4
+      const covers = heroes.some((h) => h.c.zIndex < v.c.zIndex && Math.abs(h.c.x - v.c.x) < half && h.c.y < v.c.y && h.c.y > v.c.y - v.height * v.k + 8)
+      const target = covers ? 0.45 : 1
+      v.body.alpha += (target - v.body.alpha) * 0.2
+    }
   }
   bellSwing = 0
   bellFixed = false // fim do capítulo: o sino da praça é refundido
@@ -435,6 +449,7 @@ export class Scene {
     this.waterTiles = []
     this.mudTiles = []
     this.lakeTiles = []
+    this.swampTiles = []
     this.motes = []
     this.bell = null
     this.vbell = null
@@ -491,6 +506,14 @@ export class Scene {
             water = true
             if (tile === 'bridge') fl('plank_breu', gx, gy)
           } else { fl('floor_cristal', gx, gy); if (ch === 'r' || ch === 'V') fl('rail', gx, gy) }
+        } else if (theme === 'pantano') {
+          // água parada animada (na Fossa, poças tóxicas), passarelas de tábua por cima
+          if (tile === 'water' || tile === 'bridge') {
+            const k = m.id === 'fossa' && tile === 'water' ? 'toxic_pan' : 'swamp_pan'
+            const w = fl(k, gx, gy); if (live) this.swampTiles.push([w, k])
+            water = true
+            if (tile === 'bridge') fl('plank_breu', gx, gy)
+          } else fl('floor_pantano', gx, gy)
         } else if (theme === 'vila') {
           fl(ch === '.' || ch === 'o' && (gx + gy) % 3 === 0 ? 'floor_vila' : ch === 't' || ch === 'g' ? 'trail_vila' : 'grass_vila', gx, gy)
         } else {
@@ -941,9 +964,10 @@ export class Scene {
     if (e.k === 'ring') {
       const v = this.views.get(e.u)
       this.danger.removeChildren().forEach((c) => c.destroy())
-      const roots = v?.u.enemy === 'anciao_breu', tomb = v?.u.enemy === 'guardiao_lapides', prism = v?.u.enemy === 'colosso_quartzo'
-      if (v) { v.setPose('atk1'); if (!roots && !tomb && !prism) this.bellSwing = 0.25 }
-      for (const [x, y] of e.cells) this.flashCell(x, y, roots ? 0x9a6ad8 : tomb ? 0x9affd8 : prism ? 0x8ae8ff : 0xffc04a)
+      const roots = v?.u.enemy === 'anciao_breu', tomb = v?.u.enemy === 'guardiao_lapides', prism = v?.u.enemy === 'colosso_quartzo', bile = v?.u.enemy === 'hidra_podre'
+      if (v) { v.setPose('atk1'); if (!roots && !tomb && !prism && !bile) this.bellSwing = 0.25 }
+      for (const [x, y] of e.cells) this.flashCell(x, y, roots ? 0x9a6ad8 : tomb ? 0x9affd8 : prism ? 0x8ae8ff : bile ? 0x9aff4a : 0xffc04a)
+      if (bile) for (const [i, [x, y]] of e.cells.entries()) { const c = this.g.center(x, y); this.ember(c.x, c.y, i % 2 ? 0x6ad82a : 0xc8ff6a, 8) }
       if (prism) for (const [i, [x, y]] of e.cells.entries()) { const c = this.g.center(x, y); this.ember(c.x, c.y, i % 2 ? 0xb08aff : 0x7ae0ff, 8) }
       if (roots) for (const [x, y] of e.cells) { const c = this.g.center(x, y); this.ember(c.x, c.y, 0x5a3a22, 12) }
       if (tomb) for (const [x, y] of e.cells) { const c = this.g.center(x, y); this.ember(c.x, c.y, 0xcfc8b4, 10); this.ember(c.x, c.y, 0x6ad8b0, 6) }
@@ -1036,7 +1060,7 @@ export class Scene {
       }
       const nu = next.units.find((u) => u.id === e.u)
       if (nu) this.syncDanger({ ...next, units: next.units.map((u) => (u.id === e.u ? { ...u, charge: cells } : u)) }, false)
-      this.floatText(v.c.x, v.c.y - v.height, !e.ring ? 'vai investir!' : v.u.enemy === 'anciao_breu' ? 'marca as raízes!' : v.u.enemy === 'guardiao_lapides' ? 'Sentença das Lápides!' : v.u.enemy === 'colosso_quartzo' ? 'Feixe Prismático!' : 'prepara a Badalada!', 'warn')
+      this.floatText(v.c.x, v.c.y - v.height, !e.ring ? 'vai investir!' : v.u.enemy === 'anciao_breu' ? 'marca as raízes!' : v.u.enemy === 'guardiao_lapides' ? 'Sentença das Lápides!' : v.u.enemy === 'colosso_quartzo' ? 'Feixe Prismático!' : v.u.enemy === 'hidra_podre' ? 'Golfada Corrosiva!' : 'prepara a Badalada!', 'warn')
       v.pose = 'idle'
       return
     }
@@ -1395,6 +1419,7 @@ export class Scene {
   atmosphere(m: MapDef) {
     if (m.theme === 'cemiterio') return this.cemAtmosphere(m)
     if (m.theme === 'cristal') return this.criAtmosphere(m)
+    if (m.theme === 'pantano') return this.panAtmosphere(m)
     if (m.theme !== 'breu') return
     const W = sceneW(m.n), H = sceneH(m.n)
     const amb = m.ambient ?? 'breu'
@@ -1461,6 +1486,37 @@ export class Scene {
       : [['fog', n(9)], ['soul', n(6)]]
     for (const [kind, count] of plan) for (let i = 0; i < count; i++) this.spawnMote(kind, W, H, true)
   }
+  // Pântano da Corrupção: vinheta verde-escura, banho doente, barba-de-velho em cima e juncos embaixo,
+  // gás verde rasteiro, bolhas subindo e vaga-lumes doentes
+  panAtmosphere(m: MapDef) {
+    const W = sceneW(m.n), H = sceneH(m.n)
+    const amb = m.ambient
+    const tone = amb === 'covil' ? 0x081004 : amb === 'fossa' ? 0x0a1404 : 0x060c06
+    const vig = new Graphics()
+    for (let i = 0; i < 7; i++) {
+      const k = 1 - i * 0.075
+      vig.rect(-4, -4, W + 8, H + 8).fill({ color: tone, alpha: 0.06 })
+      vig.ellipse(W / 2, H * 0.56, W * 0.62 * k, H * 0.6 * k).cut()
+    }
+    vig.rect(-4, -4, W + 8, H + 8).fill({ color: 0x1a2a08, alpha: 0.05 }) // ar doente
+    this.front.addChild(vig)
+    if (!this.lowFx) {
+      const glow = new Graphics()
+      glow.ellipse(W / 2, H * 0.7, W * 0.4, H * 0.2).fill({ color: amb === 'fossa' ? 0x8aff3a : 0x5aa83a, alpha: amb === 'fossa' ? 0.04 : 0.025 })
+      glow.blendMode = 'add'
+      this.front.addChild(glow)
+    }
+    const s1 = this.sprite('pan_moss', 0); s1.anchor.set(0, 0); s1.position.set(-4, -4)
+    const s2 = this.sprite('pan_moss', 1); s2.anchor.set(0, 0); s2.scale.x = -1; s2.position.set(W + 4, -4)
+    const f1 = this.sprite('pan_front', 0); f1.position.set(30, H + 2)
+    const f2 = this.sprite('pan_front', 1); f2.scale.x = -1; f2.position.set(W - 30, H + 2)
+    this.front.addChild(s1, s2, f1, f2)
+    const n = (full: number) => (this.lowFx ? Math.ceil(full / 4) : full)
+    const plan: [Mote['kind'], number][] = amb === 'fossa' ? [['fog', n(9)], ['spore', n(14)], ['fly', n(3)]]
+      : amb === 'covil' ? [['fog', n(10)], ['spore', n(8)], ['fly', n(4)]]
+      : [['fog', n(8)], ['fly', n(8)], ['spore', n(5)]]
+    for (const [kind, count] of plan) for (let i = 0; i < count; i++) this.spawnMote(kind, W, H, true)
+  }
   // Minas de Cristal: vinheta escura, brilho azul e lilás vindo de baixo, estalactites e lascas nos cantos,
   // cristais cintilando e poeira caindo do teto
   criAtmosphere(m: MapDef) {
@@ -1502,13 +1558,14 @@ export class Scene {
     } else if (kind === 'fog') {
       const g = new Graphics()
       const rx = 34 + Math.random() * 30
-      for (const [k, a] of [[1, 0.035], [0.7, 0.04], [0.4, 0.045]] as const) g.ellipse(0, 0, rx * k, 7 * k + 2).fill({ color: 0x9aa8c0, alpha: a })
+      const gas = MAPS[this.mapId as MapId]?.theme === 'pantano' // no pântano a névoa é gás verde
+      for (const [k, a] of [[1, 0.035], [0.7, 0.04], [0.4, 0.045]] as const) g.ellipse(0, 0, rx * k, 7 * k + 2).fill({ color: gas ? 0x8ac85a : 0x9aa8c0, alpha: gas ? a * 1.2 : a })
       s = g
     } else if (kind === 'leaf') {
       s = this.sprite('leaf', Math.floor(Math.random() * 3))
     } else {
       const g = new Graphics()
-      const color = kind === 'fly' ? 0xd8ff7a : kind === 'soul' ? 0x8affe0 : kind === 'glint' ? (Math.random() < 0.5 ? 0x9ae8ff : 0xd0b0ff) : this.mapId === 'coracao' ? 0xc8a8ff : 0x9affc8
+      const color = kind === 'fly' ? 0xd8ff7a : kind === 'soul' ? 0x8affe0 : kind === 'glint' ? (Math.random() < 0.5 ? 0x9ae8ff : 0xd0b0ff) : this.mapId === 'coracao' ? 0xc8a8ff : MAPS[this.mapId as MapId]?.theme === 'pantano' ? 0xb8ff5a : 0x9affc8
       g.circle(0, 0, 3).fill({ color, alpha: 0.12 }).circle(0, 0, 1.6).fill({ color, alpha: 0.35 }).rect(-0.5, -0.5, 1, 1).fill({ color: 0xffffff, alpha: 0.9 })
       g.blendMode = 'add'
       s = g

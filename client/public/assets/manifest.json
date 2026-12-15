@@ -1052,6 +1052,96 @@
    "ay": 0,
    "category": "equipment"
   },
+  "item_lodo_corrompido": {
+   "file": "equipment/item_lodo_corrompido.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "equipment"
+  },
+  "item_seiva_podre": {
+   "file": "equipment/item_seiva_podre.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "equipment"
+  },
+  "item_escama_brejo": {
+   "file": "equipment/item_escama_brejo.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "equipment"
+  },
+  "item_raiz_mandragora": {
+   "file": "equipment/item_raiz_mandragora.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "equipment"
+  },
+  "item_glandula_hidra": {
+   "file": "equipment/item_glandula_hidra.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "equipment"
+  },
+  "item_gibao_escamas": {
+   "file": "equipment/item_gibao_escamas.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "equipment"
+  },
+  "item_manto_brejo": {
+   "file": "equipment/item_manto_brejo.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "equipment"
+  },
+  "item_botas_palafita": {
+   "file": "equipment/item_botas_palafita.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "equipment"
+  },
+  "item_anel_peconha": {
+   "file": "equipment/item_anel_peconha.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "equipment"
+  },
+  "item_amuleto_hidra": {
+   "file": "equipment/item_amuleto_hidra.png",
+   "fw": 16,
+   "fh": 16,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "category": "equipment"
+  },
   "item_cristal_bruto": {
    "file": "equipment/item_cristal_bruto.png",
    "fw": 16,
@@ -2593,6 +2683,143 @@
    "frames": 2,
    "ax": 26,
    "ay": 32,
+   "category": "environment"
+  },
+  "floor_pantano": {
+   "file": "tilesets/floor_pantano.png",
+   "fw": 32,
+   "fh": 20,
+   "frames": 6,
+   "ax": 16,
+   "ay": 0,
+   "category": "tilesets"
+  },
+  "swamp_pan": {
+   "file": "tilesets/swamp_pan.png",
+   "fw": 32,
+   "fh": 20,
+   "frames": 4,
+   "ax": 16,
+   "ay": 0,
+   "category": "tilesets"
+  },
+  "toxic_pan": {
+   "file": "tilesets/toxic_pan.png",
+   "fw": 32,
+   "fh": 20,
+   "frames": 4,
+   "ax": 16,
+   "ay": 0,
+   "category": "tilesets"
+  },
+  "slab_l_pantano": {
+   "file": "tilesets/slab_l_pantano.png",
+   "fw": 16,
+   "fh": 20,
+   "frames": 4,
+   "ax": 0,
+   "ay": 0,
+   "category": "tilesets"
+  },
+  "slab_r_pantano": {
+   "file": "tilesets/slab_r_pantano.png",
+   "fw": 16,
+   "fh": 20,
+   "frames": 4,
+   "ax": 0,
+   "ay": 0,
+   "category": "tilesets"
+  },
+  "walls_pantano": {
+   "file": "tilesets/walls_pantano.png",
+   "fw": 256,
+   "fh": 152,
+   "frames": 1,
+   "ax": 0,
+   "ay": 0,
+   "x": 0,
+   "y": -14,
+   "category": "tilesets"
+  },
+  "pan_tree": {
+   "file": "environment/pan_tree.png",
+   "fw": 40,
+   "fh": 64,
+   "frames": 3,
+   "ax": 20,
+   "ay": 60,
+   "category": "environment"
+  },
+  "pan_totem": {
+   "file": "environment/pan_totem.png",
+   "fw": 24,
+   "fh": 56,
+   "frames": 2,
+   "ax": 12,
+   "ay": 52,
+   "category": "environment"
+  },
+  "pan_rock": {
+   "file": "environment/pan_rock.png",
+   "fw": 30,
+   "fh": 26,
+   "frames": 2,
+   "ax": 15,
+   "ay": 22,
+   "category": "environment"
+  },
+  "pan_reeds": {
+   "file": "environment/pan_reeds.png",
+   "fw": 24,
+   "fh": 30,
+   "frames": 2,
+   "ax": 12,
+   "ay": 27,
+   "category": "environment"
+  },
+  "pan_shrooms": {
+   "file": "environment/pan_shrooms.png",
+   "fw": 22,
+   "fh": 20,
+   "frames": 2,
+   "ax": 11,
+   "ay": 17,
+   "category": "environment"
+  },
+  "pan_log": {
+   "file": "environment/pan_log.png",
+   "fw": 34,
+   "fh": 20,
+   "frames": 2,
+   "ax": 17,
+   "ay": 16,
+   "category": "environment"
+  },
+  "pan_hut": {
+   "file": "environment/pan_hut.png",
+   "fw": 84,
+   "fh": 82,
+   "frames": 2,
+   "ax": 42,
+   "ay": 76,
+   "category": "environment"
+  },
+  "pan_moss": {
+   "file": "environment/pan_moss.png",
+   "fw": 96,
+   "fh": 52,
+   "frames": 2,
+   "ax": 0,
+   "ay": 0,
+   "category": "environment"
+  },
+  "pan_front": {
+   "file": "environment/pan_front.png",
+   "fw": 52,
+   "fh": 36,
+   "frames": 2,
+   "ax": 26,
+   "ay": 36,
    "category": "environment"
   },
   "breu_canopy": {
@@ -9516,6 +9743,1252 @@
    "temporary": true,
    "category": "bosses",
    "source": "monstros-b#146"
+  },
+  "m_duende_lodo": {
+   "file": "monsters/m_duende_lodo.png",
+   "fw": 50,
+   "fh": 41,
+   "frames": 20,
+   "cols": 8,
+   "ax": 25,
+   "ay": 37,
+   "scale": 0.9189,
+   "facing": -1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "atk": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "cast": [
+     12,
+     13
+    ],
+    "hurt": [
+     14,
+     15
+    ],
+    "down": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 7,
+    "atk0": 8,
+    "atk1": 9,
+    "hurt": 14,
+    "down": 19
+   },
+   "fps": {
+    "idle": 4,
+    "walk": 9,
+    "atk": 11,
+    "cast": 8,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 24.4,
+    "h": 7.7
+   },
+   "hit": {
+    "w": 21,
+    "h": 30.6
+   },
+   "points": {
+    "head": [
+     0,
+     -28.9
+    ],
+    "hand": [
+     -12.2,
+     -17
+    ],
+    "chest": [
+     0,
+     -17
+    ]
+   },
+   "height": 34,
+   "temporary": true,
+   "category": "monsters",
+   "source": "monstros-b#030"
+  },
+  "m_abutre_carniceiro": {
+   "file": "monsters/m_abutre_carniceiro.png",
+   "fw": 66,
+   "fh": 45,
+   "frames": 20,
+   "cols": 8,
+   "ax": 33,
+   "ay": 41,
+   "scale": 0.9268,
+   "facing": -1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "atk": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "cast": [
+     12,
+     13
+    ],
+    "hurt": [
+     14,
+     15
+    ],
+    "down": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 7,
+    "atk0": 8,
+    "atk1": 9,
+    "hurt": 14,
+    "down": 19
+   },
+   "fps": {
+    "idle": 4,
+    "walk": 9,
+    "atk": 11,
+    "cast": 8,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 32.4,
+    "h": 10.2
+   },
+   "hit": {
+    "w": 27.8,
+    "h": 34.2
+   },
+   "points": {
+    "head": [
+     0,
+     -32.3
+    ],
+    "hand": [
+     -16.2,
+     -19
+    ],
+    "chest": [
+     0,
+     -19
+    ]
+   },
+   "height": 38,
+   "temporary": true,
+   "category": "monsters",
+   "source": "monstros-a#042"
+  },
+  "m_larva_brejo": {
+   "file": "monsters/m_larva_brejo.png",
+   "fw": 48,
+   "fh": 26,
+   "frames": 20,
+   "cols": 8,
+   "ax": 24,
+   "ay": 22,
+   "scale": 1.25,
+   "facing": -1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "atk": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "cast": [
+     12,
+     13
+    ],
+    "hurt": [
+     14,
+     15
+    ],
+    "down": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 7,
+    "atk0": 8,
+    "atk1": 9,
+    "hurt": 14,
+    "down": 19
+   },
+   "fps": {
+    "idle": 4,
+    "walk": 9,
+    "atk": 11,
+    "cast": 8,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 31.5,
+    "h": 9.9
+   },
+   "hit": {
+    "w": 27,
+    "h": 27
+   },
+   "points": {
+    "head": [
+     0,
+     -25.5
+    ],
+    "hand": [
+     -15.8,
+     -15
+    ],
+    "chest": [
+     0,
+     -15
+    ]
+   },
+   "height": 30,
+   "temporary": true,
+   "category": "monsters",
+   "source": "monstros-a#008"
+  },
+  "m_tartaruga_musgosa": {
+   "file": "monsters/m_tartaruga_musgosa.png",
+   "fw": 54,
+   "fh": 45,
+   "frames": 20,
+   "cols": 8,
+   "ax": 27,
+   "ay": 41,
+   "scale": 1.0244,
+   "facing": -1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "atk": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "cast": [
+     12,
+     13
+    ],
+    "hurt": [
+     14,
+     15
+    ],
+    "down": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 7,
+    "atk0": 8,
+    "atk1": 9,
+    "hurt": 14,
+    "down": 19
+   },
+   "fps": {
+    "idle": 4,
+    "walk": 9,
+    "atk": 11,
+    "cast": 8,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 28.7,
+    "h": 9
+   },
+   "hit": {
+    "w": 24.6,
+    "h": 37.8
+   },
+   "points": {
+    "head": [
+     0,
+     -35.7
+    ],
+    "hand": [
+     -14.3,
+     -21
+    ],
+    "chest": [
+     0,
+     -21
+    ]
+   },
+   "height": 42,
+   "temporary": true,
+   "category": "monsters",
+   "source": "monstros-a#018"
+  },
+  "m_flor_cadaver": {
+   "file": "monsters/m_flor_cadaver.png",
+   "fw": 66,
+   "fh": 48,
+   "frames": 20,
+   "cols": 8,
+   "ax": 33,
+   "ay": 44,
+   "scale": 0.7907,
+   "facing": -1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "atk": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "cast": [
+     12,
+     13
+    ],
+    "hurt": [
+     14,
+     15
+    ],
+    "down": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 7,
+    "atk0": 8,
+    "atk1": 9,
+    "hurt": 14,
+    "down": 19
+   },
+   "fps": {
+    "idle": 4,
+    "walk": 9,
+    "atk": 11,
+    "cast": 8,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 27.1,
+    "h": 8.5
+   },
+   "hit": {
+    "w": 23.2,
+    "h": 30.6
+   },
+   "points": {
+    "head": [
+     0,
+     -28.9
+    ],
+    "hand": [
+     -13.6,
+     -17
+    ],
+    "chest": [
+     0,
+     -17
+    ]
+   },
+   "height": 34,
+   "temporary": true,
+   "category": "monsters",
+   "source": "monstros-b#100"
+  },
+  "m_alma_afogada": {
+   "file": "monsters/m_alma_afogada.png",
+   "fw": 90,
+   "fh": 60,
+   "frames": 20,
+   "cols": 8,
+   "ax": 45,
+   "ay": 56,
+   "scale": 0.7407,
+   "facing": -1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "atk": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "cast": [
+     12,
+     13
+    ],
+    "hurt": [
+     14,
+     15
+    ],
+    "down": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 7,
+    "atk0": 8,
+    "atk1": 9,
+    "hurt": 14,
+    "down": 19
+   },
+   "fps": {
+    "idle": 4,
+    "walk": 9,
+    "atk": 11,
+    "cast": 8,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 34.7,
+    "h": 10.9
+   },
+   "hit": {
+    "w": 29.8,
+    "h": 36
+   },
+   "points": {
+    "head": [
+     0,
+     -34
+    ],
+    "hand": [
+     -17.4,
+     -20
+    ],
+    "chest": [
+     0,
+     -20
+    ]
+   },
+   "height": 40,
+   "temporary": true,
+   "category": "monsters",
+   "source": "monstros-a#073"
+  },
+  "m_lagarto_brejo": {
+   "file": "monsters/m_lagarto_brejo.png",
+   "fw": 52,
+   "fh": 49,
+   "frames": 20,
+   "cols": 8,
+   "ax": 26,
+   "ay": 45,
+   "scale": 1,
+   "facing": -1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "atk": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "cast": [
+     12,
+     13
+    ],
+    "hurt": [
+     14,
+     15
+    ],
+    "down": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 7,
+    "atk0": 8,
+    "atk1": 9,
+    "hurt": 14,
+    "down": 19
+   },
+   "fps": {
+    "idle": 4,
+    "walk": 9,
+    "atk": 11,
+    "cast": 8,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 27.3,
+    "h": 8.6
+   },
+   "hit": {
+    "w": 23.4,
+    "h": 39.6
+   },
+   "points": {
+    "head": [
+     0,
+     -37.4
+    ],
+    "hand": [
+     -13.6,
+     -22
+    ],
+    "chest": [
+     0,
+     -22
+    ]
+   },
+   "height": 44,
+   "temporary": true,
+   "category": "monsters",
+   "source": "monstros-a#057"
+  },
+  "m_mandragora": {
+   "file": "monsters/m_mandragora.png",
+   "fw": 50,
+   "fh": 40,
+   "frames": 20,
+   "cols": 8,
+   "ax": 25,
+   "ay": 36,
+   "scale": 0.8889,
+   "facing": -1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "atk": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "cast": [
+     12,
+     13
+    ],
+    "hurt": [
+     14,
+     15
+    ],
+    "down": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 7,
+    "atk0": 8,
+    "atk1": 9,
+    "hurt": 14,
+    "down": 19
+   },
+   "fps": {
+    "idle": 4,
+    "walk": 9,
+    "atk": 11,
+    "cast": 8,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 23.6,
+    "h": 7.4
+   },
+   "hit": {
+    "w": 20.3,
+    "h": 28.8
+   },
+   "points": {
+    "head": [
+     0,
+     -27.2
+    ],
+    "hand": [
+     -11.8,
+     -16
+    ],
+    "chest": [
+     0,
+     -16
+    ]
+   },
+   "height": 32,
+   "temporary": true,
+   "category": "monsters",
+   "source": "monstros-b#042"
+  },
+  "m_xama_podridao": {
+   "file": "monsters/m_xama_podridao.png",
+   "fw": 94,
+   "fh": 73,
+   "frames": 20,
+   "cols": 8,
+   "ax": 47,
+   "ay": 69,
+   "scale": 0.6667,
+   "facing": -1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "atk": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "cast": [
+     12,
+     13
+    ],
+    "hurt": [
+     14,
+     15
+    ],
+    "down": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 7,
+    "atk0": 8,
+    "atk1": 9,
+    "hurt": 14,
+    "down": 19
+   },
+   "fps": {
+    "idle": 4,
+    "walk": 9,
+    "atk": 11,
+    "cast": 8,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 32.7,
+    "h": 10.3
+   },
+   "hit": {
+    "w": 28,
+    "h": 39.6
+   },
+   "points": {
+    "head": [
+     0,
+     -37.4
+    ],
+    "hand": [
+     -16.3,
+     -22
+    ],
+    "chest": [
+     0,
+     -22
+    ]
+   },
+   "height": 44,
+   "temporary": true,
+   "category": "monsters",
+   "source": "monstros-b#117"
+  },
+  "m_tronco_afogado": {
+   "file": "monsters/m_tronco_afogado.png",
+   "fw": 62,
+   "fh": 53,
+   "frames": 20,
+   "cols": 8,
+   "ax": 31,
+   "ay": 49,
+   "scale": 1.1667,
+   "facing": -1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "atk": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "cast": [
+     12,
+     13
+    ],
+    "hurt": [
+     14,
+     15
+    ],
+    "down": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 7,
+    "atk0": 8,
+    "atk1": 9,
+    "hurt": 14,
+    "down": 19
+   },
+   "fps": {
+    "idle": 4,
+    "walk": 9,
+    "atk": 11,
+    "cast": 8,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 38.4,
+    "h": 12.1
+   },
+   "hit": {
+    "w": 32.9,
+    "h": 50.4
+   },
+   "points": {
+    "head": [
+     0,
+     -47.6
+    ],
+    "hand": [
+     -19.2,
+     -28
+    ],
+    "chest": [
+     0,
+     -28
+    ]
+   },
+   "height": 56,
+   "temporary": true,
+   "category": "monsters",
+   "source": "monstros-a#049"
+  },
+  "m_bruto_charco": {
+   "file": "monsters/m_bruto_charco.png",
+   "fw": 76,
+   "fh": 56,
+   "frames": 20,
+   "cols": 8,
+   "ax": 38,
+   "ay": 52,
+   "scale": 0.92,
+   "facing": -1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "atk": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "cast": [
+     12,
+     13
+    ],
+    "hurt": [
+     14,
+     15
+    ],
+    "down": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 7,
+    "atk0": 8,
+    "atk1": 9,
+    "hurt": 14,
+    "down": 19
+   },
+   "fps": {
+    "idle": 4,
+    "walk": 9,
+    "atk": 11,
+    "cast": 8,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 36.7,
+    "h": 11.5
+   },
+   "hit": {
+    "w": 31.5,
+    "h": 41.4
+   },
+   "points": {
+    "head": [
+     0,
+     -39.1
+    ],
+    "hand": [
+     -18.4,
+     -23
+    ],
+    "chest": [
+     0,
+     -23
+    ]
+   },
+   "height": 46,
+   "temporary": true,
+   "category": "monsters",
+   "source": "monstros-b#074"
+  },
+  "m_bolha_lodo": {
+   "file": "monsters/m_bolha_lodo.png",
+   "fw": 44,
+   "fh": 26,
+   "frames": 20,
+   "cols": 8,
+   "ax": 22,
+   "ay": 22,
+   "scale": 1,
+   "facing": -1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "atk": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "cast": [
+     12,
+     13
+    ],
+    "hurt": [
+     14,
+     15
+    ],
+    "down": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 7,
+    "atk0": 8,
+    "atk1": 9,
+    "hurt": 14,
+    "down": 19
+   },
+   "fps": {
+    "idle": 4,
+    "walk": 9,
+    "atk": 11,
+    "cast": 8,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 23.8,
+    "h": 7.5
+   },
+   "hit": {
+    "w": 20.4,
+    "h": 21.6
+   },
+   "points": {
+    "head": [
+     0,
+     -20.4
+    ],
+    "hand": [
+     -11.9,
+     -12
+    ],
+    "chest": [
+     0,
+     -12
+    ]
+   },
+   "height": 24,
+   "temporary": true,
+   "category": "monsters",
+   "source": "monstros-b#001"
+  },
+  "m_sacerdote_corrupcao": {
+   "file": "monsters/m_sacerdote_corrupcao.png",
+   "fw": 102,
+   "fh": 72,
+   "frames": 20,
+   "cols": 8,
+   "ax": 51,
+   "ay": 68,
+   "scale": 0.7692,
+   "facing": -1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "atk": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "cast": [
+     12,
+     13
+    ],
+    "hurt": [
+     14,
+     15
+    ],
+    "down": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 7,
+    "atk0": 8,
+    "atk1": 9,
+    "hurt": 14,
+    "down": 19
+   },
+   "fps": {
+    "idle": 4,
+    "walk": 9,
+    "atk": 11,
+    "cast": 8,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 40.9,
+    "h": 12.9
+   },
+   "hit": {
+    "w": 35.1,
+    "h": 45
+   },
+   "points": {
+    "head": [
+     0,
+     -42.5
+    ],
+    "hand": [
+     -20.5,
+     -25
+    ],
+    "chest": [
+     0,
+     -25
+    ]
+   },
+   "height": 50,
+   "temporary": true,
+   "category": "monsters",
+   "source": "monstros-b#119"
+  },
+  "m_hidra_podre": {
+   "file": "bosses/m_hidra_podre.png",
+   "fw": 142,
+   "fh": 91,
+   "frames": 20,
+   "cols": 8,
+   "ax": 71,
+   "ay": 87,
+   "scale": 1.0732,
+   "facing": -1,
+   "anims": {
+    "idle": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "walk": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "atk": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "cast": [
+     12,
+     13
+    ],
+    "hurt": [
+     14,
+     15
+    ],
+    "down": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "legacy": {
+    "idle0": 0,
+    "idle1": 2,
+    "walk0": 5,
+    "walk1": 7,
+    "atk0": 8,
+    "atk1": 9,
+    "hurt": 14,
+    "down": 19
+   },
+   "fps": {
+    "idle": 4,
+    "walk": 9,
+    "atk": 11,
+    "cast": 8,
+    "hurt": 10,
+    "down": 8
+   },
+   "shadow": {
+    "w": 79.6,
+    "h": 25
+   },
+   "hit": {
+    "w": 68.3,
+    "h": 79.2
+   },
+   "points": {
+    "head": [
+     0,
+     -74.8
+    ],
+    "hand": [
+     -39.8,
+     -44
+    ],
+    "chest": [
+     0,
+     -44
+    ]
+   },
+   "height": 88,
+   "temporary": true,
+   "category": "bosses",
+   "source": "monstros-b#139"
   }
  }
 }

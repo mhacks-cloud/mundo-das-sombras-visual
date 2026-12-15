@@ -51,5 +51,19 @@
  {"id": "m_minerador_corrompido", "sheet": "monstros-b", "index": 109, "world": 46},
  {"id": "m_gosma_quartzo", "sheet": "monstros-b", "index": 88, "world": 30},
  {"id": "m_matriz_cristal", "sheet": "monstros-a", "index": 71, "world": 52},
- {"id": "m_colosso_quartzo", "sheet": "monstros-b", "index": 146, "world": 84, "boss": true}
+ {"id": "m_colosso_quartzo", "sheet": "monstros-b", "index": 146, "world": 84, "boss": true},
+ {"id": "m_duende_lodo", "sheet": "monstros-b", "index": 30, "world": 34},
+ {"id": "m_abutre_carniceiro", "sheet": "monstros-a", "index": 42, "world": 38},
+ {"id": "m_larva_brejo", "sheet": "monstros-a", "index": 8, "world": 30},
+ {"id": "m_tartaruga_musgosa", "sheet": "monstros-a", "index": 18, "world": 42},
+ {"id": "m_flor_cadaver", "sheet": "monstros-b", "index": 100, "world": 34},
+ {"id": "m_alma_afogada", "sheet": "monstros-a", "index": 73, "world": 40},
+ {"id": "m_lagarto_brejo", "sheet": "monstros-a", "index": 57, "world": 44},
+ {"id": "m_mandragora", "sheet": "monstros-b", "index": 42, "world": 32},
+ {"id": "m_xama_podridao", "sheet": "monstros-b", "index": 117, "world": 44},
+ {"id": "m_tronco_afogado", "sheet": "monstros-a", "index": 49, "world": 56},
+ {"id": "m_bruto_charco", "sheet": "monstros-b", "index": 74, "world": 46},
+ {"id": "m_bolha_lodo", "sheet": "monstros-b", "index": 1, "world": 24},
+ {"id": "m_sacerdote_corrupcao", "sheet": "monstros-b", "index": 119, "world": 50},
+ {"id": "m_hidra_podre", "sheet": "monstros-b", "index": 139, "world": 88, "boss": true}
 ]
