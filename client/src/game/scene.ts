@@ -21,7 +21,7 @@ type Pose = 'idle0' | 'idle1' | 'walk0' | 'walk1' | 'atk0' | 'atk1' | 'hurt' | '
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 // partícula de ambiente: folha caindo, vaga-lume, esporo ou fagulha do Coração
-interface Mote { s: Container; kind: 'leaf' | 'fly' | 'spore'; vx: number; vy: number; life: number; age: number; ph: number }
+interface Mote { s: Container; kind: 'leaf' | 'fly' | 'spore' | 'fog' | 'soul'; vx: number; vy: number; life: number; age: number; ph: number }
 const easeOut = (t: number) => 1 - (1 - t) * (1 - t)
 // cor de cada elemento (efeitos ficam separados do sprite: trocar a arte não muda a regra)
 export const ELEMENT_COLOR: Record<Element, number> = {
@@ -478,6 +478,10 @@ export class Scene {
         } else if (theme === 'breu') {
           if (tile === 'water' || tile === 'bridge') { const w = fl('mud_breu', gx, gy); if (live) this.mudTiles.push(w); water = true; if (tile === 'bridge') fl('plank_breu', gx, gy) }
           else fl(ch === 't' ? 'path_breu' : 'floor_breu', gx, gy)
+        } else if (theme === 'cemiterio') {
+          // vala do ossário com tábuas; capela toda em lajotas; caminho de pedra no campo
+          if (tile === 'water' || tile === 'bridge') { fl('pit_cem', gx, gy); water = true; if (tile === 'bridge') fl('plank_breu', gx, gy) }
+          else fl(m.id === 'capela' || m.id === 'mausoleu' && gy <= 1 || ch === 't' ? 'stone_cem' : 'floor_cemiterio', gx, gy)
         } else if (theme === 'vila') {
           fl(ch === '.' || ch === 'o' && (gx + gy) % 3 === 0 ? 'floor_vila' : ch === 't' || ch === 'g' ? 'trail_vila' : 'grass_vila', gx, gy)
         } else {
@@ -928,10 +932,11 @@ export class Scene {
     if (e.k === 'ring') {
       const v = this.views.get(e.u)
       this.danger.removeChildren().forEach((c) => c.destroy())
-      const roots = v?.u.enemy === 'anciao_breu'
-      if (v) { v.setPose('atk1'); if (!roots) this.bellSwing = 0.25 }
-      for (const [x, y] of e.cells) this.flashCell(x, y, roots ? 0x9a6ad8 : 0xffc04a)
+      const roots = v?.u.enemy === 'anciao_breu', tomb = v?.u.enemy === 'guardiao_lapides'
+      if (v) { v.setPose('atk1'); if (!roots && !tomb) this.bellSwing = 0.25 }
+      for (const [x, y] of e.cells) this.flashCell(x, y, roots ? 0x9a6ad8 : tomb ? 0x9affd8 : 0xffc04a)
       if (roots) for (const [x, y] of e.cells) { const c = this.g.center(x, y); this.ember(c.x, c.y, 0x5a3a22, 12) }
+      if (tomb) for (const [x, y] of e.cells) { const c = this.g.center(x, y); this.ember(c.x, c.y, 0xcfc8b4, 10); this.ember(c.x, c.y, 0x6ad8b0, 6) }
       this.shake(4)
       this.applyHits(e.hits, next)
       await this.wait(520)
@@ -1021,7 +1026,7 @@ export class Scene {
       }
       const nu = next.units.find((u) => u.id === e.u)
       if (nu) this.syncDanger({ ...next, units: next.units.map((u) => (u.id === e.u ? { ...u, charge: cells } : u)) }, false)
-      this.floatText(v.c.x, v.c.y - v.height, e.ring ? 'prepara a Badalada!' : 'vai investir!', 'warn')
+      this.floatText(v.c.x, v.c.y - v.height, !e.ring ? 'vai investir!' : v.u.enemy === 'anciao_breu' ? 'marca as raízes!' : v.u.enemy === 'guardiao_lapides' ? 'Sentença das Lápides!' : 'prepara a Badalada!', 'warn')
       v.pose = 'idle'
       return
     }
@@ -1378,6 +1383,7 @@ export class Scene {
 
   // luz e primeiro plano da região: vinheta escura, folhagem nos cantos e as partículas que o ambiente pede
   atmosphere(m: MapDef) {
+    if (m.theme === 'cemiterio') return this.cemAtmosphere(m)
     if (m.theme !== 'breu') return
     const W = sceneW(m.n), H = sceneH(m.n)
     const amb = m.ambient ?? 'breu'
@@ -1412,24 +1418,63 @@ export class Scene {
       : [['leaf', n(9)], ['fly', n(6)]]
     for (const [kind, count] of plan) for (let i = 0; i < count; i++) this.spawnMote(kind, W, H, true)
   }
+  // Cemitério: vinheta fria, luar azulado, galhos secos e grade de ferro nos cantos, névoa rasteira e almas subindo
+  cemAtmosphere(m: MapDef) {
+    const W = sceneW(m.n), H = sceneH(m.n)
+    const amb = m.ambient
+    const tone = amb === 'mausoleu' ? 0x041210 : amb === 'capela' ? 0x120610 : 0x05070f
+    const vig = new Graphics()
+    for (let i = 0; i < 7; i++) {
+      const k = 1 - i * 0.075
+      vig.rect(-4, -4, W + 8, H + 8).fill({ color: tone, alpha: 0.055 })
+      vig.ellipse(W / 2, H * 0.56, W * 0.62 * k, H * 0.6 * k).cut()
+    }
+    vig.rect(-4, -4, W + 8, H + 8).fill({ color: 0x0a1020, alpha: 0.06 }) // banho frio de luar
+    this.front.addChild(vig)
+    if (!this.lowFx) {
+      // luar entrando de cima, da esquerda
+      const rays = new Graphics()
+      for (const [x, w] of [[W * 0.12, 26], [W * 0.34, 14], [W * 0.5, 9]] as const) rays.poly([x, 0, x + w, 0, x + w + 70, H * 0.8, x + 56, H * 0.8]).fill({ color: 0xa8c0ff, alpha: 0.03 })
+      rays.blendMode = 'add'
+      this.front.addChild(rays)
+    }
+    const b1 = this.sprite('cem_branches', 0); b1.anchor.set(0, 0); b1.position.set(-4, -4)
+    const b2 = this.sprite('cem_branches', 1); b2.anchor.set(0, 0); b2.scale.x = -1; b2.position.set(W + 4, -4)
+    const f1 = this.sprite('cem_fence', 0); f1.position.set(30, H + 2)
+    const f2 = this.sprite('cem_fence', 1); f2.scale.x = -1; f2.position.set(W - 30, H + 2)
+    this.front.addChild(b1, b2, f1, f2)
+    const n = (full: number) => (this.lowFx ? Math.ceil(full / 4) : full)
+    const plan: [Mote['kind'], number][] = amb === 'capela' ? [['soul', n(5)], ['fog', n(3)]]
+      : amb === 'mausoleu' ? [['soul', n(14)], ['fog', n(7)]]
+      : amb === 'ossario' ? [['soul', n(9)], ['fog', n(8)]]
+      : [['fog', n(9)], ['soul', n(6)]]
+    for (const [kind, count] of plan) for (let i = 0; i < count; i++) this.spawnMote(kind, W, H, true)
+  }
   spawnMote(kind: Mote['kind'], W: number, H: number, anywhere: boolean) {
     let s: Container
-    if (kind === 'leaf') {
+    if (kind === 'fog') {
+      const g = new Graphics()
+      const rx = 34 + Math.random() * 30
+      for (const [k, a] of [[1, 0.035], [0.7, 0.04], [0.4, 0.045]] as const) g.ellipse(0, 0, rx * k, 7 * k + 2).fill({ color: 0x9aa8c0, alpha: a })
+      s = g
+    } else if (kind === 'leaf') {
       s = this.sprite('leaf', Math.floor(Math.random() * 3))
     } else {
       const g = new Graphics()
-      const color = kind === 'fly' ? 0xd8ff7a : this.mapId === 'coracao' ? 0xc8a8ff : 0x9affc8
+      const color = kind === 'fly' ? 0xd8ff7a : kind === 'soul' ? 0x8affe0 : this.mapId === 'coracao' ? 0xc8a8ff : 0x9affc8
       g.circle(0, 0, 3).fill({ color, alpha: 0.12 }).circle(0, 0, 1.6).fill({ color, alpha: 0.35 }).rect(-0.5, -0.5, 1, 1).fill({ color: 0xffffff, alpha: 0.9 })
       g.blendMode = 'add'
       s = g
     }
     const m: Mote = {
       s, kind, age: 0, ph: Math.random() * 6.28,
-      vx: kind === 'leaf' ? 6 + Math.random() * 8 : (Math.random() - 0.5) * 6,
-      vy: kind === 'leaf' ? 10 + Math.random() * 8 : kind === 'spore' ? -4 - Math.random() * 5 : (Math.random() - 0.5) * 4,
-      life: kind === 'leaf' ? 9000 + Math.random() * 6000 : 6000 + Math.random() * 7000,
+      vx: kind === 'leaf' ? 6 + Math.random() * 8 : kind === 'fog' ? 3 + Math.random() * 4 : (Math.random() - 0.5) * 6,
+      vy: kind === 'leaf' ? 10 + Math.random() * 8 : kind === 'spore' ? -4 - Math.random() * 5 : kind === 'soul' ? -6 - Math.random() * 6 : kind === 'fog' ? 0 : (Math.random() - 0.5) * 4,
+      life: kind === 'leaf' ? 9000 + Math.random() * 6000 : kind === 'fog' ? 14000 + Math.random() * 8000 : 6000 + Math.random() * 7000,
     }
-    s.position.set(Math.random() * W, kind === 'leaf' ? (anywhere ? Math.random() * H : -6) : (anywhere ? 40 + Math.random() * (H - 50) : H - 10 - Math.random() * 30))
+    // névoa nasce à esquerda e se arrasta rente ao chão (metade de baixo da cena)
+    if (kind === 'fog') s.position.set(anywhere ? Math.random() * W : -50, H * 0.4 + Math.random() * H * 0.55)
+    else s.position.set(Math.random() * W, kind === 'leaf' ? (anywhere ? Math.random() * H : -6) : (anywhere ? 40 + Math.random() * (H - 50) : H - 10 - Math.random() * 30))
     if (anywhere) m.age = Math.random() * m.life * 0.6
     this.ambient.addChild(s)
     this.motes.push(m)
@@ -1449,10 +1494,10 @@ export class Scene {
       } else {
         s.x += (m.vx + Math.sin(now / 900 + m.ph) * 5) * step
         s.y += (m.vy + Math.cos(now / 1100 + m.ph) * 3) * step
-        // vaga-lume pisca; esporo some devagar
-        s.alpha = m.kind === 'fly' ? 0.35 + 0.65 * Math.max(0, Math.sin(now / 380 + m.ph)) : Math.min(1, (m.life - m.age) / 1500, m.age / 800)
+        // vaga-lume pisca; névoa entra e sai devagar; esporo e alma somem devagar
+        s.alpha = m.kind === 'fog' ? Math.min(1, m.age / 3000, (m.life - m.age) / 3000) : m.kind === 'fly' ? 0.35 + 0.65 * Math.max(0, Math.sin(now / 380 + m.ph)) : Math.min(1, (m.life - m.age) / 1500, m.age / 800)
       }
-      if (m.age > m.life || s.y > H + 8 || s.y < -10 || s.x > W + 10 || s.x < -10) {
+      if (m.age > m.life || s.y > H + 8 || s.y < -10 || s.x > W + 60 || s.x < (m.kind === 'fog' ? -80 : -10)) {
         s.destroy()
         this.motes.splice(i, 1)
         this.spawnMote(m.kind, W, H, false)

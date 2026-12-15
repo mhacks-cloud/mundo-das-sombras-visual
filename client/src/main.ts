@@ -5,7 +5,7 @@ import {
   SPELLS, ITEMS, REGIONS, REGION_ORDER, ENEMIES, CLASSES, CLASS_ORDER, LOOKS, SLOTS, SLOT_NAMES, SHOP_ITEMS, PREPARED_SLOTS,
   xpToNext, effectiveStats, statsWith, regionDrops, patrolKey, regionName, sellPrice, spriteOf, portraitOf as portraitName,
   LIA_PRICE, liaStats, ATTRS, ATTR_INFO, attrPointsAt, talentPointsAt, TALENTS, TALENT_TIERS, TALENT_BY_ID, RECIPES, sourcesOf,
-  firstClearItems, firstClearLearn, PISTA_REGIONS, canEquip, levelsLabel, regionGroup,
+  firstClearItems, firstClearLearn, PISTA_REGIONS, canEquip, levelsLabel, regionGroup, unlocksOf,
   sanitizeTactics, bestiaryGroups, MODE_NAMES, TARGET_NAMES, BESTIARY_STEPS, ELEMENT_NAMES, type Tactics, type IdleMode,
   type Character, type SpellId, type RegionId, type Slot, type Look, type Classe, type Tutorial, type Attrs, type Stats,
 } from '../../shared/data.ts'
@@ -1698,7 +1698,7 @@ function openHunts(fromScout = false) {
       + firstClearLearn(r, c.classe).map((s) => `<div class="drop">${icon(SPELLS[s].icon)}<span class="grow"><b>${esc(SPELLS[s].name)}</b><small>habilidade nova · garantida na primeira vitória</small></span></div>`).join('')
       + (d.firstClear.recipes ?? []).map((id) => `<div class="drop">${icon('item_' + id)}<span class="grow"><b>Receita: ${esc(ITEMS[id].name)}</b><small>para a oficina · primeira vitória</small></span></div>`).join('')
       + (d.firstClear.gold ? `<div class="drop">${icon('item_ouro')}<span class="grow"><b>+${d.firstClear.gold} de ouro</b><small>bônus da primeira vitória</small></span></div>` : '')
-      + (d.next ? `<div class="drop">${icon('item_xp')}<span class="grow"><b>Revela ${esc(REGIONS[d.next].name)}</b><small>e libera a patrulha desta região</small></span></div>` : `<div class="drop">${icon('item_xp')}<span class="grow"><b>Libera a patrulha</b><small>última região desta etapa</small></span></div>`)
+      + (unlocksOf(d.id).length ? `<div class="drop">${icon('item_xp')}<span class="grow"><b>Revela ${unlocksOf(d.id).map((r) => esc(REGIONS[r].name)).join(' e ')}</b><small>e libera a patrulha desta região</small></span></div>` : `<div class="drop">${icon('item_xp')}<span class="grow"><b>Libera a patrulha</b><small>última região desta etapa</small></span></div>`)
     const chance = drops.map((x) => dropRow(x.item, `${x.chance >= 1 ? 'sempre cai' : Math.round(x.chance * 100) + '%'}${x.qty > 1 ? ' · ×' + x.qty : ''} · ${x.from}`, 'c:' + x.item + ':' + x.from)).join('')
     const tutor = r === 'cripta' && tutStep() === 'caca'
     const prize = [...Object.keys(firstClearItems(r, c.classe)).map((id) => ITEMS[id].name), ...firstClearLearn(r, c.classe).map((sp) => SPELLS[sp].name)]

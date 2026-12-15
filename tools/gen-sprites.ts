@@ -10,6 +10,7 @@ import * as C from './art-creatures.ts'
 import * as K from './art-classes.ts'
 import * as F from './art-fase5.ts'
 import * as BR from './art-breu.ts'
+import * as CM from './art-cemiterio.ts'
 import { TW, TH } from '../shared/layout.ts'
 import { ITEMS } from '../shared/data.ts'
 
@@ -25,9 +26,9 @@ export const CATEGORIES = ['characters', 'monsters', 'bosses', 'tilesets', 'envi
 const CHARS = /^(mage|mage_guest|mage_verde|warrior|merchant|scout|smith|paladin|ranger|cleric)(_azul|_verde)?$/
 const MONSTERS = new Set(['skeleton', 'wolf', 'spider', 'bat', 'sentinel', 'archer', 'slag', 'spark_imp'])
 const BOSSES = new Set(['spider_mother', 'golem', 'warden', 'bell_golem'])
-const TILES = /^(floor|slab_|water|grass_vila|trail_vila|forge_plate|forge_warn|forge_safe|seal|rail|walls|path_breu|mud_breu|plank_breu)/
+const TILES = /^(floor|slab_|water|grass_vila|trail_vila|forge_plate|forge_warn|forge_safe|seal|rail|walls|path_breu|mud_breu|plank_breu|stone_cem|pit_cem)/
 const UI = new Set(['hl', 'base_blue', 'base_red', 'base_gold', 'marker'])
-const EFFECTS = new Set(['leaf', 'bolt', 'spark', 'slash', 'dart', 'ice_shard', 'ice_block', 'shield', 'flame', 'flame_blue', 'forge_fire', 'web', 'charge', 'arrow', 'web_shot', 'dust', 'taunt'])
+const EFFECTS = new Set(['leaf', 'bolt', 'spark', 'slash', 'dart', 'ice_shard', 'ice_block', 'shield', 'flame', 'flame_blue', 'forge_fire', 'web', 'charge', 'arrow', 'web_shot', 'dust', 'taunt', 'wisp'])
 export function categoryOf(name: string): (typeof CATEGORIES)[number] {
   if (name.startsWith('portrait')) return 'portraits'
   if (name.startsWith('icon_')) return 'icons'
@@ -91,7 +92,7 @@ for (const k of ['tempestade', 'barreira', 'lanca_gelo', 'dardo'] as const) save
 for (const k of ['cajado_aprendiz', 'cajado_sino', 'tunica_arcana', 'manto_ossos', 'costela_antiga', 'cranio_runico', 'ouro', 'xp']) save('item_' + k, [E.item(k)], 0, 0)
 for (const k of Object.keys(ITEMS)) {
   if (manifest['item_' + k]) continue
-  const pix = C.item2(k) ?? K.item3(k) ?? F.item4(k) ?? BR.item5(k)
+  const pix = C.item2(k) ?? K.item3(k) ?? F.item4(k) ?? BR.item5(k) ?? CM.item6(k)
   if (!pix) throw new Error('item sem ícone: ' + k)
   save('item_' + k, [pix], 0, 0)
 }
@@ -174,6 +175,29 @@ save('breu_thorn', [0, 1].map((v) => BR.thorns(v)), 17, 24)
 save('breu_ruin', [0, 1].map((v) => BR.ruinPillar(v)), BR.RUIN_ANCHOR.x, BR.RUIN_ANCHOR.y)
 save('breu_heart', [0, 1].map((f) => BR.heartTree(f)), BR.HEART_ANCHOR.x, BR.HEART_ANCHOR.y)
 save('leaf', [0, 1, 2].map((v) => BR.leaf(v)), 2, 1)
+// Cemitério dos Esquecidos (fase 5, zona 2)
+save('floor_cemiterio', [0, 1, 2, 3, 4, 5].map((v) => CM.graveTile(v)), 16, 0)
+save('stone_cem', [0, 1, 2, 3].map((v) => CM.stoneTile(v)), 16, 0)
+save('pit_cem', [0, 1, 2].map((v) => CM.pitTile(v)), 16, 0)
+{
+  const cold = (px: Pix) => { px.map((_x, _y, c) => (c[3] ? [Math.round(c[0] * 0.58), Math.round(c[1] * 0.62), Math.round(c[2] * 0.74), c[3]] : undefined)); return px }
+  save('slab_l_cemiterio', [0, 1, 2, 3].map((v) => cold(W.slab('ruinas', 'l', v))), 0, 0)
+  save('slab_r_cemiterio', [0, 1, 2, 3].map((v) => cold(W.slab('ruinas', 'r', v))), 0, 0)
+  const bd = CM.cemBackdrop(8)
+  save('walls_cemiterio', [bd.pix], 0, 0, undefined, { x: 0, y: bd.oy })
+}
+save('cem_tree', [0, 1, 2].map((v) => CM.cemTree(v)), CM.CEM_TREE_ANCHOR.x, CM.CEM_TREE_ANCHOR.y)
+save('cem_grave_tall', [0, 1, 2].map((v) => CM.graveTall(v)), CM.GRAVE_TALL_ANCHOR.x, CM.GRAVE_TALL_ANCHOR.y)
+save('cem_grave', [0, 1, 2, 3].map((v) => CM.grave(v)), CM.GRAVE_ANCHOR.x, CM.GRAVE_ANCHOR.y)
+save('cem_open_grave', [0, 1].map((v) => CM.openGrave(v)), CM.OPEN_GRAVE_ANCHOR.x, CM.OPEN_GRAVE_ANCHOR.y)
+save('cem_candles', [0, 1].map((v) => CM.candles(v)), CM.CANDLES_ANCHOR.x, CM.CANDLES_ANCHOR.y)
+save('cem_statue', [0, 1].map((v) => CM.statue(v)), CM.STATUE_ANCHOR.x, CM.STATUE_ANCHOR.y)
+save('cem_pew', [0, 1].map((v) => CM.pew(v)), CM.PEW_ANCHOR.x, CM.PEW_ANCHOR.y)
+save('cem_mausoleum', [0, 1].map((f) => CM.mausoleum(f)), CM.MAUSOLEUM_ANCHOR.x, CM.MAUSOLEUM_ANCHOR.y)
+save('cem_altar', [0, 1].map((f) => CM.altar(f)), CM.ALTAR_ANCHOR.x, CM.ALTAR_ANCHOR.y)
+save('cem_branches', [0, 1].map((v) => CM.cemBranches(v)), 0, 0)
+save('cem_fence', [0, 1].map((v) => CM.cemFence(v)), 26, 32)
+save('wisp', [0, 1].map((v) => CM.wisp(v)), 3, 3)
 save('breu_canopy', [0, 1].map((v) => BR.canopy(v)), 0, 0)
 save('breu_fern', [0, 1].map((v) => BR.fern(v)), 24, 30)
 save('log', [0, 1, 2, 3].map((k) => W.logPiece(k)), W.LOG_ANCHOR.x, W.LOG_ANCHOR.y)

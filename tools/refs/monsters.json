@@ -24,5 +24,18 @@
  {"id": "m_goblin_chefe", "sheet": "monstros-a", "index": 37, "world": 42},
  {"id": "m_anciao_breu", "sheet": "monstros-a", "index": 84, "world": 84, "boss": true},
  {"id": "m_broto", "sheet": "monstros-a", "index": 15, "world": 22},
- {"id": "m_servo_ossos", "sheet": "monstros-b", "index": 45, "world": 34}
+ {"id": "m_servo_ossos", "sheet": "monstros-b", "index": 45, "world": 34},
+ {"id": "m_esqueleto_errante", "sheet": "monstros-a", "index": 34, "world": 40},
+ {"id": "m_escudeiro_ossos", "sheet": "monstros-a", "index": 30, "world": 40},
+ {"id": "m_morto_inquieto", "sheet": "monstros-b", "index": 61, "world": 36},
+ {"id": "m_carnical", "sheet": "monstros-a", "index": 60, "world": 44},
+ {"id": "m_morcego_sangue", "sheet": "monstros-b", "index": 13, "world": 28},
+ {"id": "m_alma_penada", "sheet": "monstros-b", "index": 64, "world": 38},
+ {"id": "m_ossomante", "sheet": "monstros-a", "index": 40, "world": 42},
+ {"id": "m_cultista_veu", "sheet": "monstros-a", "index": 38, "world": 42},
+ {"id": "m_espectro", "sheet": "monstros-b", "index": 66, "world": 44},
+ {"id": "m_gargula", "sheet": "monstros-a", "index": 43, "world": 42},
+ {"id": "m_cavaleiro_ossudo", "sheet": "monstros-a", "index": 77, "world": 54},
+ {"id": "m_sacerdote_necrofago", "sheet": "monstros-b", "index": 148, "world": 52},
+ {"id": "m_guardiao_lapides", "sheet": "monstros-a", "index": 81, "world": 80, "boss": true}
 ]
