@@ -11,6 +11,7 @@ import * as K from './art-classes.ts'
 import * as F from './art-fase5.ts'
 import * as BR from './art-breu.ts'
 import * as CM from './art-cemiterio.ts'
+import * as CR from './art-cristal.ts'
 import { TW, TH } from '../shared/layout.ts'
 import { ITEMS } from '../shared/data.ts'
 
@@ -26,7 +27,7 @@ export const CATEGORIES = ['characters', 'monsters', 'bosses', 'tilesets', 'envi
 const CHARS = /^(mage|mage_guest|mage_verde|warrior|merchant|scout|smith|paladin|ranger|cleric)(_azul|_verde)?$/
 const MONSTERS = new Set(['skeleton', 'wolf', 'spider', 'bat', 'sentinel', 'archer', 'slag', 'spark_imp'])
 const BOSSES = new Set(['spider_mother', 'golem', 'warden', 'bell_golem'])
-const TILES = /^(floor|slab_|water|grass_vila|trail_vila|forge_plate|forge_warn|forge_safe|seal|rail|walls|path_breu|mud_breu|plank_breu|stone_cem|pit_cem)/
+const TILES = /^(floor|slab_|water|grass_vila|trail_vila|forge_plate|forge_warn|forge_safe|seal|rail|walls|path_breu|mud_breu|plank_breu|stone_cem|pit_cem|chasm_cri|lake_cri)/
 const UI = new Set(['hl', 'base_blue', 'base_red', 'base_gold', 'marker'])
 const EFFECTS = new Set(['leaf', 'bolt', 'spark', 'slash', 'dart', 'ice_shard', 'ice_block', 'shield', 'flame', 'flame_blue', 'forge_fire', 'web', 'charge', 'arrow', 'web_shot', 'dust', 'taunt', 'wisp'])
 export function categoryOf(name: string): (typeof CATEGORIES)[number] {
@@ -92,7 +93,7 @@ for (const k of ['tempestade', 'barreira', 'lanca_gelo', 'dardo'] as const) save
 for (const k of ['cajado_aprendiz', 'cajado_sino', 'tunica_arcana', 'manto_ossos', 'costela_antiga', 'cranio_runico', 'ouro', 'xp']) save('item_' + k, [E.item(k)], 0, 0)
 for (const k of Object.keys(ITEMS)) {
   if (manifest['item_' + k]) continue
-  const pix = C.item2(k) ?? K.item3(k) ?? F.item4(k) ?? BR.item5(k) ?? CM.item6(k)
+  const pix = C.item2(k) ?? K.item3(k) ?? F.item4(k) ?? BR.item5(k) ?? CM.item6(k) ?? CR.item7(k)
   if (!pix) throw new Error('item sem ícone: ' + k)
   save('item_' + k, [pix], 0, 0)
 }
@@ -198,6 +199,26 @@ save('cem_altar', [0, 1].map((f) => CM.altar(f)), CM.ALTAR_ANCHOR.x, CM.ALTAR_AN
 save('cem_branches', [0, 1].map((v) => CM.cemBranches(v)), 0, 0)
 save('cem_fence', [0, 1].map((v) => CM.cemFence(v)), 26, 32)
 save('wisp', [0, 1].map((v) => CM.wisp(v)), 3, 3)
+// Minas de Cristal (fase 5, zona 3)
+save('floor_cristal', [0, 1, 2, 3, 4, 5].map((v) => CR.rockTile(v)), 16, 0)
+save('chasm_cri', [0, 1].map((v) => CR.chasmTile(v)), 16, 0)
+save('lake_cri', [0, 1, 2, 3].map((f) => CR.lakeTile(f)), 16, 0)
+{
+  const cave = (px: Pix) => { px.map((_x, _y, c) => (c[3] ? [Math.round(c[0] * 0.62), Math.round(c[1] * 0.6), Math.round(c[2] * 0.72), c[3]] : undefined)); return px }
+  save('slab_l_cristal', [0, 1, 2, 3].map((v) => cave(W.slab('ruinas', 'l', v))), 0, 0)
+  save('slab_r_cristal', [0, 1, 2, 3].map((v) => cave(W.slab('ruinas', 'r', v))), 0, 0)
+  const bd = CR.cristalBackdrop(8)
+  save('walls_cristal', [bd.pix], 0, 0, undefined, { x: 0, y: bd.oy })
+}
+save('cri_crystal_tall', [0, 1, 2].map((v) => CR.crystalTall(v)), CR.CRYSTAL_TALL_ANCHOR.x, CR.CRYSTAL_TALL_ANCHOR.y)
+save('cri_crystal', [0, 1, 2].map((v) => CR.crystal(v)), CR.CRYSTAL_ANCHOR.x, CR.CRYSTAL_ANCHOR.y)
+save('cri_beam', [0, 1].map((v) => CR.beam(v)), CR.BEAM_ANCHOR.x, CR.BEAM_ANCHOR.y)
+save('cri_ore', [0, 1].map((v) => CR.ore(v)), CR.ORE_ANCHOR.x, CR.ORE_ANCHOR.y)
+save('cri_cart', [0, 1].map((v) => CR.cart(v)), CR.CART_ANCHOR.x, CR.CART_ANCHOR.y)
+save('cri_lamp', [0, 1].map((v) => CR.lamp(v)), CR.LAMP_ANCHOR.x, CR.LAMP_ANCHOR.y)
+save('cri_geode', [0, 1].map((f) => CR.geode(f)), CR.GEODE_ANCHOR.x, CR.GEODE_ANCHOR.y)
+save('cri_stalactites', [0, 1].map((v) => CR.stalactites(v)), 0, 0)
+save('cri_front', [0, 1].map((v) => CR.cristalFront(v)), 26, 32)
 save('breu_canopy', [0, 1].map((v) => BR.canopy(v)), 0, 0)
 save('breu_fern', [0, 1].map((v) => BR.fern(v)), 24, 30)
 save('log', [0, 1, 2, 3].map((k) => W.logPiece(k)), W.LOG_ANCHOR.x, W.LOG_ANCHOR.y)

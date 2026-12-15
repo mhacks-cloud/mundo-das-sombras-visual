@@ -37,5 +37,19 @@
  {"id": "m_gargula", "sheet": "monstros-a", "index": 43, "world": 42},
  {"id": "m_cavaleiro_ossudo", "sheet": "monstros-a", "index": 77, "world": 54},
  {"id": "m_sacerdote_necrofago", "sheet": "monstros-b", "index": 148, "world": 52},
- {"id": "m_guardiao_lapides", "sheet": "monstros-a", "index": 81, "world": 80, "boss": true}
+ {"id": "m_guardiao_lapides", "sheet": "monstros-a", "index": 81, "world": 80, "boss": true},
+ {"id": "m_kobold_mineiro", "sheet": "monstros-a", "index": 27, "world": 34},
+ {"id": "m_morcego_prisma", "sheet": "monstros-a", "index": 9, "world": 30},
+ {"id": "m_escorpiao_galeria", "sheet": "monstros-b", "index": 20, "world": 42},
+ {"id": "m_tatu_quartzo", "sheet": "monstros-a", "index": 55, "world": 44},
+ {"id": "m_drusa_viva", "sheet": "monstros-b", "index": 87, "world": 38},
+ {"id": "m_kobold_atirador", "sheet": "monstros-b", "index": 104, "world": 36},
+ {"id": "m_lagarto_cristal", "sheet": "monstros-a", "index": 54, "world": 48},
+ {"id": "m_elemental_cristal", "sheet": "monstros-b", "index": 128, "world": 44},
+ {"id": "m_lapidador", "sheet": "monstros-b", "index": 116, "world": 44},
+ {"id": "m_golem_safira", "sheet": "monstros-a", "index": 80, "world": 56},
+ {"id": "m_minerador_corrompido", "sheet": "monstros-b", "index": 109, "world": 46},
+ {"id": "m_gosma_quartzo", "sheet": "monstros-b", "index": 88, "world": 30},
+ {"id": "m_matriz_cristal", "sheet": "monstros-a", "index": 71, "world": 52},
+ {"id": "m_colosso_quartzo", "sheet": "monstros-b", "index": 146, "world": 84, "boss": true}
 ]

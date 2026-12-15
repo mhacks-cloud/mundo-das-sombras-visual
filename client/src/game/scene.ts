@@ -21,7 +21,7 @@ type Pose = 'idle0' | 'idle1' | 'walk0' | 'walk1' | 'atk0' | 'atk1' | 'hurt' | '
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 // partícula de ambiente: folha caindo, vaga-lume, esporo ou fagulha do Coração
-interface Mote { s: Container; kind: 'leaf' | 'fly' | 'spore' | 'fog' | 'soul'; vx: number; vy: number; life: number; age: number; ph: number }
+interface Mote { s: Container; kind: 'leaf' | 'fly' | 'spore' | 'fog' | 'soul' | 'glint' | 'dust'; vx: number; vy: number; life: number; age: number; ph: number }
 const easeOut = (t: number) => 1 - (1 - t) * (1 - t)
 // cor de cada elemento (efeitos ficam separados do sprite: trocar a arte não muda a regra)
 export const ELEMENT_COLOR: Record<Element, number> = {
@@ -265,6 +265,7 @@ export class Scene {
   front = new Container() // primeiro plano: folhagem e luz da região, na frente de tudo
   motes: Mote[] = []
   mudTiles: Sprite[] = []
+  lakeTiles: Sprite[] = []
   meta: Record<string, Meta> = {}
   tex: Record<string, Texture[]> = {}
   images: Record<string, HTMLImageElement> = {}
@@ -332,7 +333,7 @@ export class Scene {
       for (const c of this.ground.children) if (c.label === 'warn') (c as Sprite).texture = this.tex.forge_warn[warnF]
       acc += t.deltaMS
       // água: todos os trechos trocam de quadro juntos (o padrão é contínuo entre casas)
-      if (acc > 260) { acc = 0; wf = (wf + 1) % 4; for (const w of this.waterTiles) w.texture = this.tex.water[wf]; for (const w of this.mudTiles) w.texture = this.tex.mud_breu[wf] }
+      if (acc > 260) { acc = 0; wf = (wf + 1) % 4; for (const w of this.waterTiles) w.texture = this.tex.water[wf]; for (const w of this.mudTiles) w.texture = this.tex.mud_breu[wf]; for (const w of this.lakeTiles) w.texture = this.tex.lake_cri[wf] }
       this.tickMotes(t.deltaMS, now)
     })
   }
@@ -433,6 +434,7 @@ export class Scene {
     this.glows = []
     this.waterTiles = []
     this.mudTiles = []
+    this.lakeTiles = []
     this.motes = []
     this.bell = null
     this.vbell = null
@@ -482,6 +484,13 @@ export class Scene {
           // vala do ossário com tábuas; capela toda em lajotas; caminho de pedra no campo
           if (tile === 'water' || tile === 'bridge') { fl('pit_cem', gx, gy); water = true; if (tile === 'bridge') fl('plank_breu', gx, gy) }
           else fl(m.id === 'capela' || m.id === 'mausoleu' && gy <= 1 || ch === 't' ? 'stone_cem' : 'floor_cemiterio', gx, gy)
+        } else if (theme === 'cristal') {
+          // fenda (Fenda Prismática) ou lago animado (Lago do Geodo), com tábuas; trilho por cima do chão
+          if (tile === 'water' || tile === 'bridge') {
+            if (m.id === 'geodo') { const w = fl('lake_cri', gx, gy); if (live) this.lakeTiles.push(w) } else fl('chasm_cri', gx, gy)
+            water = true
+            if (tile === 'bridge') fl('plank_breu', gx, gy)
+          } else { fl('floor_cristal', gx, gy); if (ch === 'r' || ch === 'V') fl('rail', gx, gy) }
         } else if (theme === 'vila') {
           fl(ch === '.' || ch === 'o' && (gx + gy) % 3 === 0 ? 'floor_vila' : ch === 't' || ch === 'g' ? 'trail_vila' : 'grass_vila', gx, gy)
         } else {
@@ -932,9 +941,10 @@ export class Scene {
     if (e.k === 'ring') {
       const v = this.views.get(e.u)
       this.danger.removeChildren().forEach((c) => c.destroy())
-      const roots = v?.u.enemy === 'anciao_breu', tomb = v?.u.enemy === 'guardiao_lapides'
-      if (v) { v.setPose('atk1'); if (!roots && !tomb) this.bellSwing = 0.25 }
-      for (const [x, y] of e.cells) this.flashCell(x, y, roots ? 0x9a6ad8 : tomb ? 0x9affd8 : 0xffc04a)
+      const roots = v?.u.enemy === 'anciao_breu', tomb = v?.u.enemy === 'guardiao_lapides', prism = v?.u.enemy === 'colosso_quartzo'
+      if (v) { v.setPose('atk1'); if (!roots && !tomb && !prism) this.bellSwing = 0.25 }
+      for (const [x, y] of e.cells) this.flashCell(x, y, roots ? 0x9a6ad8 : tomb ? 0x9affd8 : prism ? 0x8ae8ff : 0xffc04a)
+      if (prism) for (const [i, [x, y]] of e.cells.entries()) { const c = this.g.center(x, y); this.ember(c.x, c.y, i % 2 ? 0xb08aff : 0x7ae0ff, 8) }
       if (roots) for (const [x, y] of e.cells) { const c = this.g.center(x, y); this.ember(c.x, c.y, 0x5a3a22, 12) }
       if (tomb) for (const [x, y] of e.cells) { const c = this.g.center(x, y); this.ember(c.x, c.y, 0xcfc8b4, 10); this.ember(c.x, c.y, 0x6ad8b0, 6) }
       this.shake(4)
@@ -1026,7 +1036,7 @@ export class Scene {
       }
       const nu = next.units.find((u) => u.id === e.u)
       if (nu) this.syncDanger({ ...next, units: next.units.map((u) => (u.id === e.u ? { ...u, charge: cells } : u)) }, false)
-      this.floatText(v.c.x, v.c.y - v.height, !e.ring ? 'vai investir!' : v.u.enemy === 'anciao_breu' ? 'marca as raízes!' : v.u.enemy === 'guardiao_lapides' ? 'Sentença das Lápides!' : 'prepara a Badalada!', 'warn')
+      this.floatText(v.c.x, v.c.y - v.height, !e.ring ? 'vai investir!' : v.u.enemy === 'anciao_breu' ? 'marca as raízes!' : v.u.enemy === 'guardiao_lapides' ? 'Sentença das Lápides!' : v.u.enemy === 'colosso_quartzo' ? 'Feixe Prismático!' : 'prepara a Badalada!', 'warn')
       v.pose = 'idle'
       return
     }
@@ -1384,6 +1394,7 @@ export class Scene {
   // luz e primeiro plano da região: vinheta escura, folhagem nos cantos e as partículas que o ambiente pede
   atmosphere(m: MapDef) {
     if (m.theme === 'cemiterio') return this.cemAtmosphere(m)
+    if (m.theme === 'cristal') return this.criAtmosphere(m)
     if (m.theme !== 'breu') return
     const W = sceneW(m.n), H = sceneH(m.n)
     const amb = m.ambient ?? 'breu'
@@ -1450,9 +1461,45 @@ export class Scene {
       : [['fog', n(9)], ['soul', n(6)]]
     for (const [kind, count] of plan) for (let i = 0; i < count; i++) this.spawnMote(kind, W, H, true)
   }
+  // Minas de Cristal: vinheta escura, brilho azul e lilás vindo de baixo, estalactites e lascas nos cantos,
+  // cristais cintilando e poeira caindo do teto
+  criAtmosphere(m: MapDef) {
+    const W = sceneW(m.n), H = sceneH(m.n)
+    const amb = m.ambient
+    const tone = amb === 'colosso' ? 0x040c16 : amb === 'geodo' ? 0x03101a : 0x07060c
+    const vig = new Graphics()
+    for (let i = 0; i < 7; i++) {
+      const k = 1 - i * 0.075
+      vig.rect(-4, -4, W + 8, H + 8).fill({ color: tone, alpha: 0.06 })
+      vig.ellipse(W / 2, H * 0.56, W * 0.62 * k, H * 0.6 * k).cut()
+    }
+    this.front.addChild(vig)
+    if (!this.lowFx) {
+      // luz dos cristais subindo do chão (aditiva, bem fraca)
+      const glow = new Graphics()
+      glow.ellipse(W / 2, H * 0.72, W * 0.42, H * 0.22).fill({ color: amb === 'geodo' ? 0x3a9ac8 : 0x6a7aff, alpha: 0.035 })
+      glow.ellipse(W * 0.5, H * 0.62, W * 0.25, H * 0.14).fill({ color: 0x9ae8ff, alpha: 0.03 })
+      glow.blendMode = 'add'
+      this.front.addChild(glow)
+    }
+    const s1 = this.sprite('cri_stalactites', 0); s1.anchor.set(0, 0); s1.position.set(-4, -4)
+    const s2 = this.sprite('cri_stalactites', 1); s2.anchor.set(0, 0); s2.scale.x = -1; s2.position.set(W + 4, -4)
+    const f1 = this.sprite('cri_front', 0); f1.position.set(30, H + 2)
+    const f2 = this.sprite('cri_front', 1); f2.scale.x = -1; f2.position.set(W - 30, H + 2)
+    this.front.addChild(s1, s2, f1, f2)
+    const n = (full: number) => (this.lowFx ? Math.ceil(full / 4) : full)
+    const plan: [Mote['kind'], number][] = amb === 'colosso' ? [['glint', n(16)], ['dust', n(8)]]
+      : amb === 'geodo' ? [['glint', n(12)], ['dust', n(4)]]
+      : [['glint', n(9)], ['dust', n(9)]]
+    for (const [kind, count] of plan) for (let i = 0; i < count; i++) this.spawnMote(kind, W, H, true)
+  }
   spawnMote(kind: Mote['kind'], W: number, H: number, anywhere: boolean) {
     let s: Container
-    if (kind === 'fog') {
+    if (kind === 'dust') {
+      const g = new Graphics()
+      g.rect(-0.5, -0.5, 1, 1).fill({ color: 0xb8b0c8, alpha: 0.5 })
+      s = g
+    } else if (kind === 'fog') {
       const g = new Graphics()
       const rx = 34 + Math.random() * 30
       for (const [k, a] of [[1, 0.035], [0.7, 0.04], [0.4, 0.045]] as const) g.ellipse(0, 0, rx * k, 7 * k + 2).fill({ color: 0x9aa8c0, alpha: a })
@@ -1461,20 +1508,20 @@ export class Scene {
       s = this.sprite('leaf', Math.floor(Math.random() * 3))
     } else {
       const g = new Graphics()
-      const color = kind === 'fly' ? 0xd8ff7a : kind === 'soul' ? 0x8affe0 : this.mapId === 'coracao' ? 0xc8a8ff : 0x9affc8
+      const color = kind === 'fly' ? 0xd8ff7a : kind === 'soul' ? 0x8affe0 : kind === 'glint' ? (Math.random() < 0.5 ? 0x9ae8ff : 0xd0b0ff) : this.mapId === 'coracao' ? 0xc8a8ff : 0x9affc8
       g.circle(0, 0, 3).fill({ color, alpha: 0.12 }).circle(0, 0, 1.6).fill({ color, alpha: 0.35 }).rect(-0.5, -0.5, 1, 1).fill({ color: 0xffffff, alpha: 0.9 })
       g.blendMode = 'add'
       s = g
     }
     const m: Mote = {
       s, kind, age: 0, ph: Math.random() * 6.28,
-      vx: kind === 'leaf' ? 6 + Math.random() * 8 : kind === 'fog' ? 3 + Math.random() * 4 : (Math.random() - 0.5) * 6,
-      vy: kind === 'leaf' ? 10 + Math.random() * 8 : kind === 'spore' ? -4 - Math.random() * 5 : kind === 'soul' ? -6 - Math.random() * 6 : kind === 'fog' ? 0 : (Math.random() - 0.5) * 4,
+      vx: kind === 'leaf' ? 6 + Math.random() * 8 : kind === 'fog' ? 3 + Math.random() * 4 : kind === 'glint' ? (Math.random() - 0.5) * 1.5 : kind === 'dust' ? (Math.random() - 0.5) * 2 : (Math.random() - 0.5) * 6,
+      vy: kind === 'leaf' ? 10 + Math.random() * 8 : kind === 'dust' ? 6 + Math.random() * 6 : kind === 'glint' ? (Math.random() - 0.5) * 1.5 : kind === 'spore' ? -4 - Math.random() * 5 : kind === 'soul' ? -6 - Math.random() * 6 : kind === 'fog' ? 0 : (Math.random() - 0.5) * 4,
       life: kind === 'leaf' ? 9000 + Math.random() * 6000 : kind === 'fog' ? 14000 + Math.random() * 8000 : 6000 + Math.random() * 7000,
     }
     // névoa nasce à esquerda e se arrasta rente ao chão (metade de baixo da cena)
     if (kind === 'fog') s.position.set(anywhere ? Math.random() * W : -50, H * 0.4 + Math.random() * H * 0.55)
-    else s.position.set(Math.random() * W, kind === 'leaf' ? (anywhere ? Math.random() * H : -6) : (anywhere ? 40 + Math.random() * (H - 50) : H - 10 - Math.random() * 30))
+    else s.position.set(Math.random() * W, kind === 'leaf' || kind === 'dust' ? (anywhere ? Math.random() * H : -6) : (anywhere ? 40 + Math.random() * (H - 50) : H - 10 - Math.random() * 30))
     if (anywhere) m.age = Math.random() * m.life * 0.6
     this.ambient.addChild(s)
     this.motes.push(m)
@@ -1495,7 +1542,7 @@ export class Scene {
         s.x += (m.vx + Math.sin(now / 900 + m.ph) * 5) * step
         s.y += (m.vy + Math.cos(now / 1100 + m.ph) * 3) * step
         // vaga-lume pisca; névoa entra e sai devagar; esporo e alma somem devagar
-        s.alpha = m.kind === 'fog' ? Math.min(1, m.age / 3000, (m.life - m.age) / 3000) : m.kind === 'fly' ? 0.35 + 0.65 * Math.max(0, Math.sin(now / 380 + m.ph)) : Math.min(1, (m.life - m.age) / 1500, m.age / 800)
+        s.alpha = m.kind === 'fog' ? Math.min(1, m.age / 3000, (m.life - m.age) / 3000) : m.kind === 'glint' ? Math.max(0, Math.sin(now / 260 + m.ph)) ** 6 : m.kind === 'dust' ? 0.6 : m.kind === 'fly' ? 0.35 + 0.65 * Math.max(0, Math.sin(now / 380 + m.ph)) : Math.min(1, (m.life - m.age) / 1500, m.age / 800)
       }
       if (m.age > m.life || s.y > H + 8 || s.y < -10 || s.x > W + 60 || s.x < (m.kind === 'fog' ? -80 : -10)) {
         s.destroy()
