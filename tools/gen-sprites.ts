@@ -13,6 +13,7 @@ import * as BR from './art-breu.ts'
 import * as CM from './art-cemiterio.ts'
 import * as CR from './art-cristal.ts'
 import * as PN from './art-pantano.ts'
+import * as IV from './art-inverno.ts'
 import { TW, TH } from '../shared/layout.ts'
 import { ITEMS } from '../shared/data.ts'
 
@@ -94,7 +95,7 @@ for (const k of ['tempestade', 'barreira', 'lanca_gelo', 'dardo'] as const) save
 for (const k of ['cajado_aprendiz', 'cajado_sino', 'tunica_arcana', 'manto_ossos', 'costela_antiga', 'cranio_runico', 'ouro', 'xp']) save('item_' + k, [E.item(k)], 0, 0)
 for (const k of Object.keys(ITEMS)) {
   if (manifest['item_' + k]) continue
-  const pix = C.item2(k) ?? K.item3(k) ?? F.item4(k) ?? BR.item5(k) ?? CM.item6(k) ?? CR.item7(k) ?? PN.item8(k)
+  const pix = C.item2(k) ?? K.item3(k) ?? F.item4(k) ?? BR.item5(k) ?? CM.item6(k) ?? CR.item7(k) ?? PN.item8(k) ?? IV.item9(k)
   if (!pix) throw new Error('item sem ícone: ' + k)
   save('item_' + k, [pix], 0, 0)
 }
@@ -240,6 +241,25 @@ save('pan_log', [0, 1].map((v) => PN.log(v)), PN.LOG_ANCHOR.x, PN.LOG_ANCHOR.y)
 save('pan_hut', [0, 1].map((f) => PN.hut(f)), PN.HUT_ANCHOR.x, PN.HUT_ANCHOR.y)
 save('pan_moss', [0, 1].map((v) => PN.hangingMoss(v)), 0, 0)
 save('pan_front', [0, 1].map((v) => PN.pantanoFront(v)), 26, 36)
+// Montanhas do Inverno Eterno (fase 5, zona 5)
+save('floor_inverno', [0, 1, 2, 3, 4, 5].map((v) => IV.snowTile(v)), 16, 0)
+save('chasm_inv', [0, 1].map((v) => IV.chasmTile(v)), 16, 0)
+{
+  const frost = (px: Pix) => { px.map((_x, _y, c) => (c[3] ? [Math.round(c[0] * 0.7), Math.round(c[1] * 0.76), Math.round(c[2] * 0.95), c[3]] : undefined)); return px }
+  save('slab_l_inverno', [0, 1, 2, 3].map((v) => frost(W.slab('ruinas', 'l', v))), 0, 0)
+  save('slab_r_inverno', [0, 1, 2, 3].map((v) => frost(W.slab('ruinas', 'r', v))), 0, 0)
+  const bd = IV.invernoBackdrop(8)
+  save('walls_inverno', [bd.pix], 0, 0, undefined, { x: 0, y: bd.oy })
+}
+save('inv_pine', [0, 1, 2].map((v) => IV.pine(v)), IV.PINE_ANCHOR.x, IV.PINE_ANCHOR.y)
+save('inv_pillar', [0, 1].map((v) => IV.icePillar(v)), IV.PILLAR_ANCHOR.x, IV.PILLAR_ANCHOR.y)
+save('inv_rock', [0, 1].map((v) => IV.rock(v)), IV.ROCK_ANCHOR.x, IV.ROCK_ANCHOR.y)
+save('inv_drift', [0, 1].map((v) => IV.drift(v)), IV.DRIFT_ANCHOR.x, IV.DRIFT_ANCHOR.y)
+save('inv_column', [0, 1].map((v) => IV.column(v)), IV.COLUMN_ANCHOR.x, IV.COLUMN_ANCHOR.y)
+save('inv_brazier', [0, 1].map((f) => IV.brazier(f)), IV.BRAZIER_ANCHOR.x, IV.BRAZIER_ANCHOR.y)
+save('inv_gate', [0, 1].map((f) => IV.gate(f)), IV.GATE_ANCHOR.x, IV.GATE_ANCHOR.y)
+save('inv_icicles', [0, 1].map((v) => IV.icicles(v)), 0, 0)
+save('inv_front', [0, 1].map((v) => IV.invernoFront(v)), 26, 34)
 save('breu_canopy', [0, 1].map((v) => BR.canopy(v)), 0, 0)
 save('breu_fern', [0, 1].map((v) => BR.fern(v)), 24, 30)
 save('log', [0, 1, 2, 3].map((k) => W.logPiece(k)), W.LOG_ANCHOR.x, W.LOG_ANCHOR.y)

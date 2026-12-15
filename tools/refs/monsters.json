@@ -65,5 +65,19 @@
  {"id": "m_bruto_charco", "sheet": "monstros-b", "index": 74, "world": 46},
  {"id": "m_bolha_lodo", "sheet": "monstros-b", "index": 1, "world": 24},
  {"id": "m_sacerdote_corrupcao", "sheet": "monstros-b", "index": 119, "world": 50},
- {"id": "m_hidra_podre", "sheet": "monstros-b", "index": 139, "world": 88, "boss": true}
+ {"id": "m_hidra_podre", "sheet": "monstros-b", "index": 139, "world": 88, "boss": true},
+ {"id": "m_lobo_nevasca", "sheet": "monstros-a", "index": 19, "world": 36},
+ {"id": "m_gargula_geleira", "sheet": "monstros-a", "index": 75, "world": 40},
+ {"id": "m_sentinela_congelada", "sheet": "monstros-a", "index": 33, "world": 40},
+ {"id": "m_alce_montanha", "sheet": "monstros-a", "index": 53, "world": 48},
+ {"id": "m_kobold_geada", "sheet": "monstros-b", "index": 55, "world": 34},
+ {"id": "m_elemental_nevasca", "sheet": "monstros-b", "index": 129, "world": 46},
+ {"id": "m_tigre_neves", "sheet": "monstros-a", "index": 52, "world": 44},
+ {"id": "m_xama_geada", "sheet": "monstros-b", "index": 62, "world": 34},
+ {"id": "m_serpe_glacial", "sheet": "monstros-a", "index": 86, "world": 52},
+ {"id": "m_golem_gelo", "sheet": "monstros-a", "index": 46, "world": 56},
+ {"id": "m_yeti", "sheet": "monstros-b", "index": 124, "world": 52},
+ {"id": "m_gelo_vivo", "sheet": "monstros-b", "index": 2, "world": 24},
+ {"id": "m_arauto_inverno", "sheet": "monstros-a", "index": 65, "world": 50},
+ {"id": "m_wyrm_gelo", "sheet": "monstros-a", "index": 95, "world": 92, "boss": true}
 ]
