@@ -21,6 +21,8 @@ export type SpellId =
   | 'punho_safira' | 'picareta_pesada' | 'toque_geodo' | 'pulso_cristal' | 'punho_quartzo'
   | 'adaga_lodo' | 'bicada' | 'cuspe_acido' | 'casco' | 'espinhos_podres' | 'lamento_afogado' | 'mordida_brejo' | 'grito_raiz' | 'seiva'
   | 'praga' | 'galhada' | 'clava_podre' | 'toque_lodo' | 'pulso_corrupto' | 'mordida_hidra'
+  | 'presa_gelida' | 'garra_gelo' | 'escudada_gelo' | 'cornada' | 'estilhaco_gelo' | 'sopro_gelido' | 'bote' | 'granizo' | 'rajada_gelo'
+  | 'punho_glacial' | 'punho_yeti' | 'toque_gelo' | 'lanca_inverno' | 'mordida_wyrm' | 'brisa_fria'
 export type Effect = 'damage' | 'shield' | 'freeze' | 'web' | 'heal' | 'taunt' | 'dash' | 'seal' | 'lever' | 'shadowstep' | 'mark' | 'summon' | 'curse'
 // elemento de cada golpe: decide a cor do efeito, as resistências e as fraquezas das criaturas
 export type Element = 'fisico' | 'arcano' | 'fogo' | 'gelo' | 'raio' | 'luz' | 'sombra' | 'veneno' | 'espectral'
@@ -137,9 +139,9 @@ export const SPELLS: Record<SpellId, SpellDef> = {
   pulso_cristal: { id: 'pulso_cristal', name: 'Pulso de Cristal', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 3, power: 0.85, element: 'arcano' },
   punho_quartzo: { id: 'punho_quartzo', name: 'Punho de Quartzo', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.95, melee: true, element: 'fisico' },
   // Pântano da Corrupção
-  adaga_lodo: { id: 'adaga_lodo', name: 'Adaga de Lodo', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.85, melee: true, poison: 2, element: 'veneno' },
+  adaga_lodo: { id: 'adaga_lodo', name: 'Adaga de Lodo', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.75, melee: true, poison: 2, element: 'veneno' },
   bicada: { id: 'bicada', name: 'Bicada', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.85, melee: true, element: 'fisico' },
-  cuspe_acido: { id: 'cuspe_acido', name: 'Cuspe Ácido', icon: 'icon_dardo', cost: 0, range: 2, area: 0, target: 'enemy', effect: 'web', web: 1, power: 0.7, flat: 0, basic: true, verb: 'Atacar', desc: '', element: 'veneno' },
+  cuspe_acido: { id: 'cuspe_acido', name: 'Cuspe Ácido', icon: 'icon_dardo', cost: 0, range: 2, area: 0, target: 'enemy', effect: 'web', web: 1, power: 0.6, flat: 0, basic: true, verb: 'Atacar', desc: '', element: 'veneno' },
   casco: { id: 'casco', name: 'Cascada', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.85, melee: true, element: 'fisico' },
   espinhos_podres: { id: 'espinhos_podres', name: 'Espinhos Podres', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 2, power: 0.8, poison: 1, element: 'veneno' },
   lamento_afogado: { id: 'lamento_afogado', name: 'Lamento do Afogado', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 3, power: 0.85, element: 'espectral' },
@@ -151,6 +153,22 @@ export const SPELLS: Record<SpellId, SpellDef> = {
   toque_lodo: { id: 'toque_lodo', name: 'Toque de Lodo', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.8, melee: true, element: 'veneno' },
   pulso_corrupto: { id: 'pulso_corrupto', name: 'Pulso Corrupto', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 3, power: 0.85, element: 'sombra' },
   mordida_hidra: { id: 'mordida_hidra', name: 'Mordida da Hidra', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.95, melee: true, element: 'fisico' },
+  // Montanhas do Inverno Eterno
+  presa_gelida: { id: 'presa_gelida', name: 'Presa Gélida', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.7, melee: true, element: 'gelo' },
+  garra_gelo: { id: 'garra_gelo', name: 'Garra de Gelo', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.85, melee: true, element: 'gelo' },
+  escudada_gelo: { id: 'escudada_gelo', name: 'Escudada Gélida', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.7, melee: true, element: 'fisico' },
+  cornada: { id: 'cornada', name: 'Cornada', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.8, melee: true, element: 'fisico' },
+  estilhaco_gelo: { id: 'estilhaco_gelo', name: 'Estilhaço de Gelo', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 3, power: 0.75, element: 'gelo' },
+  sopro_gelido: { id: 'sopro_gelido', name: 'Sopro Gélido', icon: 'icon_dardo', cost: 0, range: 2, area: 0, target: 'enemy', effect: 'web', web: 1, power: 0.55, flat: 0, basic: true, verb: 'Atacar', desc: '', element: 'gelo' },
+  bote: { id: 'bote', name: 'Bote', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.85, melee: true, element: 'fisico' },
+  granizo: { id: 'granizo', name: 'Granizo', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 3, power: 0.75, element: 'gelo' },
+  rajada_gelo: { id: 'rajada_gelo', name: 'Rajada de Gelo', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 4, power: 0.75, element: 'gelo' },
+  punho_glacial: { id: 'punho_glacial', name: 'Punho Glacial', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 1.0, melee: true, element: 'gelo' },
+  punho_yeti: { id: 'punho_yeti', name: 'Punho do Yeti', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.95, melee: true, element: 'fisico' },
+  toque_gelo: { id: 'toque_gelo', name: 'Toque de Gelo', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.7, melee: true, element: 'gelo' },
+  lanca_inverno: { id: 'lanca_inverno', name: 'Lança do Inverno', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 2, power: 0.85, element: 'gelo' },
+  mordida_wyrm: { id: 'mordida_wyrm', name: 'Mordida do Wyrm', icon: 'icon_dardo', cost: 0, area: 0, target: 'enemy', effect: 'damage', flat: 0, basic: true, verb: 'Atacar', desc: '', range: 1, power: 0.7, melee: true, element: 'gelo' },
+  brisa_fria: { id: 'brisa_fria', name: 'Brisa Fria', icon: 'icon_cura', cost: 0, range: 3, area: 0, target: 'ally', effect: 'heal', power: 0.3, flat: 2, element: 'gelo', verb: 'Curar', desc: '' },
   seiva: { id: 'seiva', name: 'Seiva', icon: 'icon_cura', cost: 0, range: 3, area: 0, target: 'ally', effect: 'heal', power: 0.3, flat: 2, element: 'veneno', verb: 'Curar', desc: '' },
   lapidar: { id: 'lapidar', name: 'Lapidar', icon: 'icon_cura', cost: 0, range: 3, area: 0, target: 'ally', effect: 'heal', power: 0.45, flat: 3, element: 'arcano', verb: 'Curar', desc: '' },
   prece_sombria: { id: 'prece_sombria', name: 'Prece Sombria', icon: 'icon_cura', cost: 0, range: 3, area: 0, target: 'ally', effect: 'heal', power: 0.45, flat: 3, element: 'sombra', verb: 'Curar', desc: '' },
@@ -375,6 +393,17 @@ export const ITEMS: Record<string, ItemDef> = {
   botas_coveiro: { id: 'botas_coveiro', name: 'Botas do Coveiro', slot: 'botas', kind: 'equip', def: 3, hp: 8, price: 320, rarity: 'raro', desc: '+3 Defesa, +8 Vida. Sola de ferro para terra de cova.' },
   anel_ectoplasma: { id: 'anel_ectoplasma', name: 'Anel de Ectoplasma', slot: 'acessorio', kind: 'equip', atk: 2, mp: 6, price: 380, rarity: 'raro', desc: '+2 Ataque, +6 de recurso. Frio ao toque.' },
   amuleto_lapides: { id: 'amuleto_lapides', name: 'Amuleto das Lápides', slot: 'acessorio', kind: 'equip', atk: 2, hp: 12, def: 1, price: 520, rarity: 'epico', desc: '+2 Ataque, +12 Vida, +1 Defesa. Runas que esquentam perto dos mortos.' },
+  // Montanhas do Inverno Eterno
+  gelo_eterno: { id: 'gelo_eterno', name: 'Gelo Eterno', slot: null, kind: 'material', price: 44, rarity: 'comum', desc: 'Material das Montanhas do Inverno Eterno: não derrete nem no fogo. Vende por 22 de ouro.' },
+  pele_nevasca: { id: 'pele_nevasca', name: 'Pele da Nevasca', slot: null, kind: 'material', price: 46, rarity: 'comum', desc: 'Material das Montanhas. Pelo branco e grosso. Vende por 23 de ouro.' },
+  lasca_glacial: { id: 'lasca_glacial', name: 'Lasca Glacial', slot: null, kind: 'material', price: 50, rarity: 'comum', desc: 'Material das Montanhas. Corta como vidro. Vende por 25 de ouro.' },
+  coracao_nevasca: { id: 'coracao_nevasca', name: 'Coração da Nevasca', slot: null, kind: 'material', price: 92, rarity: 'raro', desc: 'Material raro das Montanhas: gira devagar, como uma tempestade presa. Vende por 46 de ouro.' },
+  escama_wyrm: { id: 'escama_wyrm', name: 'Escama do Wyrm', slot: null, kind: 'material', price: 210, rarity: 'raro', desc: 'Uma escama do Wyrm de Gelo. Material raro. Vende por 105 de ouro.' },
+  gibao_pele: { id: 'gibao_pele', name: 'Gibão de Pele', slot: 'armadura', kind: 'equip', def: 6, hp: 14, price: 700, rarity: 'comum', desc: '+6 Defesa, +14 Vida. Pele da nevasca forrada de lã.' },
+  manto_aurora: { id: 'manto_aurora', name: 'Manto da Aurora', slot: 'armadura', kind: 'equip', def: 5, mp: 18, price: 840, rarity: 'raro', desc: '+5 Defesa, +18 de recurso. As dobras brilham verde e violeta no escuro.' },
+  botas_crampom: { id: 'botas_crampom', name: 'Botas de Crampom', slot: 'botas', kind: 'equip', def: 6, hp: 14, price: 780, rarity: 'raro', desc: '+6 Defesa, +14 Vida. Garras de ferro na sola para o gelo.' },
+  anel_geada: { id: 'anel_geada', name: 'Anel da Geada', slot: 'acessorio', kind: 'equip', atk: 5, mp: 12, price: 900, rarity: 'raro', desc: '+5 Ataque, +12 de recurso. Gela o dedo de quem não é dono.' },
+  amuleto_wyrm: { id: 'amuleto_wyrm', name: 'Amuleto do Wyrm', slot: 'acessorio', kind: 'equip', atk: 5, hp: 24, def: 4, price: 1200, rarity: 'epico', desc: '+5 Ataque, +24 Vida, +4 Defesa. Um dente de gelo que nunca derrete.' },
   // Pântano da Corrupção
   lodo_corrompido: { id: 'lodo_corrompido', name: 'Lodo Corrompido', slot: null, kind: 'material', price: 34, rarity: 'comum', desc: 'Material do Pântano da Corrupção. Vende por 17 de ouro.' },
   seiva_podre: { id: 'seiva_podre', name: 'Seiva Podre', slot: null, kind: 'material', price: 38, rarity: 'comum', desc: 'Material do Pântano. Gruda nos dedos. Vende por 19 de ouro.' },
@@ -406,7 +435,7 @@ export const canEquip = (classe: Classe, id: string) => { const it = ITEMS[id]; 
 
 // ------------------------------------------------------------------ criaturas
 export type Behavior = 'melee' | 'flank' | 'web' | 'brood' | 'flyer' | 'charger' | 'guard' | 'archer' | 'warden' | 'slag' | 'spark' | 'bell'
-  | 'ranged' | 'caster' | 'support' | 'defensive' | 'rooted' | 'summoner' | 'ancient' | 'tomb' | 'prism' | 'bile'
+  | 'ranged' | 'caster' | 'support' | 'defensive' | 'rooted' | 'summoner' | 'ancient' | 'tomb' | 'prism' | 'bile' | 'frost'
 export interface Drop { item: string; chance: number; qty?: number }
 export interface EnemyDef {
   id: string
@@ -568,6 +597,73 @@ export const REGIONS: Record<RegionId, RegionDef> = {
       { id: 'raiz_viva', at: [[2, 1], [5, 1]], party: 4 },
     ],
   },
+  // ---------------------------------------------------------------- Montanhas do Inverno Eterno (zona 5, níveis 41–50)
+  passo: {
+    id: 'passo', name: 'Passo da Nevasca', levels: [41, 44], map: 'passo', next: 'fortim', zone: 'inverno', arena: 'Arena 1 de 3',
+    discover: 'Revelado pela vitória sobre a Hidra, no Covil da Hidra.',
+    blurb: 'A trilha sobe do pântano para a neve entre pinheiros soterrados. Lobos cercam pelos lados e o kobold atira de trás das rochas.',
+    creatures: ['lobo_nevasca', 'kobold_geada', 'gargula_geleira', 'alce_montanha'],
+    firstClear: { items: { pocao_vida: 2, pocao_mana: 1 }, gold: 220 },
+    goal: 'Atravesse o passo da nevasca',
+    spawns: [
+      { id: 'lobo_nevasca', at: [[1, 1], [0, 1], [1, 2]] },
+      { id: 'lobo_nevasca', at: [[6, 1], [7, 1], [6, 2]] },
+      { id: 'kobold_geada', at: [[4, 0], [3, 0], [5, 0]] },
+      { id: 'gargula_geleira', at: [[2, 0], [5, 1]], party: 2 },
+      { id: 'alce_montanha', at: [[3, 2], [4, 2]], repeat: true, chance: 0.4, elite: 0.1 },
+      { id: 'lobo_nevasca', at: [[0, 2], [7, 2]], party: 3 },
+      { id: 'kobold_geada', at: [[1, 0], [6, 0]], party: 4 },
+    ],
+  },
+  fortim: {
+    id: 'fortim', name: 'Fortim Soterrado', levels: [44, 47], map: 'fortim', next: 'geleira', zone: 'inverno', arena: 'Arena 2 de 3',
+    discover: 'Revelado ao atravessar o Passo da Nevasca.',
+    blurb: 'As muralhas de um fortim velho, quase todo enterrado na neve. A sentinela ainda guarda o posto, o elemental sopra gelo e os braseiros são o único calor.',
+    creatures: ['sentinela_congelada', 'elemental_nevasca', 'lobo_nevasca', 'tigre_neves', 'kobold_geada', 'golem_gelo'],
+    firstClear: { items: { pocao_vida: 2 }, gold: 260 },
+    goal: 'Atravesse o fortim soterrado',
+    spawns: [
+      { id: 'sentinela_congelada', at: [[3, 1], [4, 1]], elite: 0.1, alt: 'golem_gelo', altChance: 0.25 },
+      { id: 'lobo_nevasca', at: [[4, 0], [3, 0]] },
+      { id: 'elemental_nevasca', at: [[6, 1], [1, 1]] },
+      { id: 'tigre_neves', at: [[6, 2], [1, 2]], repeat: true, chance: 0.4, elite: 0.1 },
+      { id: 'lobo_nevasca', at: [[0, 1], [7, 1]], party: 3 },
+      { id: 'kobold_geada', at: [[1, 0], [6, 0]], party: 4 },
+      { id: 'gargula_geleira', at: [[2, 0], [5, 0]], party: 4 },
+    ],
+  },
+  geleira: {
+    id: 'geleira', name: 'Geleira Partida', levels: [47, 49], map: 'geleira', next: 'pico', zone: 'inverno', arena: 'Arena 3 de 3',
+    discover: 'Revelada ao atravessar o Fortim Soterrado.',
+    blurb: 'A geleira rachou de lado a lado; só as pontes de corda atravessam o vazio. O xamã cura quem sangra, a serpe voa por cima do abismo e o yeti espera do outro lado.',
+    creatures: ['yeti', 'xama_geada', 'serpe_glacial', 'tigre_neves', 'lobo_nevasca', 'arauto_inverno'],
+    firstClear: { items: { pocao_vida: 2, pocao_mana: 1 }, gold: 300 },
+    goal: 'Cruze a geleira partida',
+    spawns: [
+      { id: 'yeti', at: [[3, 2], [4, 2]] },
+      { id: 'serpe_glacial', at: [[4, 0], [5, 0]], elite: 0.1, alt: 'arauto_inverno', altChance: 0.25 },
+      { id: 'xama_geada', at: [[2, 1], [3, 1]] },
+      { id: 'tigre_neves', at: [[6, 1], [7, 1]], repeat: true, chance: 0.25 },
+      { id: 'lobo_nevasca', at: [[1, 1], [0, 1]], party: 2 },
+      { id: 'lobo_nevasca', at: [[6, 2], [7, 2]], party: 3 },
+      { id: 'serpe_glacial', at: [[1, 0], [6, 0]], party: 4 },
+    ],
+  },
+  pico: {
+    id: 'pico', name: 'Ninho do Wyrm', levels: [50, 50], map: 'pico', next: null, zone: 'inverno', arena: 'Arena do chefe',
+    discover: 'Revelado ao cruzar a Geleira Partida.',
+    blurb: 'No alto do pico, entre o portão em ruínas e os pilares de gelo, o Wyrm dorme enrolado. Quando abre as asas, a nevasca varre um anel em volta dele: os pilares e pinheiros são o único abrigo.',
+    creatures: ['wyrm_gelo', 'gelo_vivo', 'kobold_geada', 'lobo_nevasca', 'sentinela_congelada', 'xama_geada'],
+    firstClear: { items: { amuleto_wyrm: 1 }, gold: 480 },
+    goal: 'Derrote o Wyrm de Gelo',
+    spawns: [
+      { id: 'wyrm_gelo', at: [[3, 1], [4, 1], [4, 2]] },
+      { id: 'lobo_nevasca', at: [[1, 1], [0, 1]] },
+      { id: 'kobold_geada', at: [[6, 1], [7, 1]], party: 2 },
+      { id: 'sentinela_congelada', at: [[2, 2], [5, 2]], party: 3 },
+      { id: 'xama_geada', at: [[0, 2], [7, 2]], party: 4 },
+    ],
+  },
   // ---------------------------------------------------------------- Pântano da Corrupção (zona 4, níveis 31–40)
   brejo: {
     id: 'brejo', name: 'Brejo das Febres', levels: [31, 34], map: 'brejo', next: 'mangue', zone: 'pantano', arena: 'Arena 1 de 3',
@@ -621,7 +717,7 @@ export const REGIONS: Record<RegionId, RegionDef> = {
     ],
   },
   covil: {
-    id: 'covil', name: 'Covil da Hidra', levels: [40, 40], map: 'covil', next: null, zone: 'pantano', arena: 'Arena do chefe',
+    id: 'covil', name: 'Covil da Hidra', levels: [40, 40], map: 'covil', next: null, reveals: ['passo'], zone: 'pantano', arena: 'Arena do chefe',
     discover: 'Revelado ao atravessar a Fossa Pestilenta.',
     blurb: 'A Hidra Podre dorme embaixo da palafita em ruínas. Quando acorda, golfa uma faixa de veneno à frente: as árvores mortas são o único abrigo.',
     creatures: ['hidra_podre', 'bolha_lodo', 'duende_lodo', 'tartaruga_musgosa', 'mandragora'],
@@ -794,11 +890,12 @@ export const REGIONS: Record<RegionId, RegionDef> = {
     goal: 'Derrote o Sino Partido',
   },
 }
-export const REGION_ORDER: RegionId[] = ['cripta', 'trilha', 'charco', 'ninho', 'coracao', 'lapides', 'capela', 'ossario', 'mausoleu', 'veios', 'fenda', 'geodo', 'colosso', 'brejo', 'mangue', 'fossa', 'covil', 'bosque', 'mina', 'ruinas', 'fundicao']
+export const REGION_ORDER: RegionId[] = ['cripta', 'trilha', 'charco', 'ninho', 'coracao', 'lapides', 'capela', 'ossario', 'mausoleu', 'veios', 'fenda', 'geodo', 'colosso', 'brejo', 'mangue', 'fossa', 'covil', 'passo', 'fortim', 'geleira', 'pico', 'bosque', 'mina', 'ruinas', 'fundicao']
 export const BREU_ARENAS: RegionId[] = ['trilha', 'charco', 'ninho', 'coracao']
 export const CEMITERIO_ARENAS: RegionId[] = ['lapides', 'capela', 'ossario', 'mausoleu']
 export const CRISTAL_ARENAS: RegionId[] = ['veios', 'fenda', 'geodo', 'colosso']
 export const PANTANO_ARENAS: RegionId[] = ['brejo', 'mangue', 'fossa', 'covil']
+export const INVERNO_ARENAS: RegionId[] = ['passo', 'fortim', 'geleira', 'pico']
 // tudo o que a primeira vitória numa região revela
 export const unlocksOf = (r: RegionId): RegionId[] => [...(REGIONS[r].next ? [REGIONS[r].next!] : []), ...(REGIONS[r].reveals ?? [])]
 export const levelsLabel = (l: [number, number]) => (l[0] === l[1] ? 'Nível ' + l[0] : 'Níveis ' + l.join('–'))

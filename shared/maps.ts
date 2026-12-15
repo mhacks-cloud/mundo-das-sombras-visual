@@ -22,21 +22,25 @@
 //   J  árvore morta (bloqueia a visão e a Golfada)   I  totem de crânios (idem)   N  pedra musgosa (sólido)
 //   c  juncos (baixo)   p  cogumelos tóxicos (baixo)   d  tronco caído (baixo)   HH palafita em ruínas (sólido, duas casas)
 //   ~  água parada ou poça tóxica: bloqueia; voadores passam   =  passarela de tábuas
+// Montanhas do Inverno Eterno (fase 5, zona 5):
+//   Z  pinheiro nevado (bloqueia a visão e a Nevasca)   U  pilar de gelo (idem)   e  rocha nevada (sólido)
+//   s  monte de neve (baixo)   w  coluna quebrada (baixo)   y  braseiro (baixo)   ii portão em ruínas (sólido, duas casas)
+//   ~  precipício da geleira: bloqueia; voadores passam   =  ponte de corda
 import type { XY } from './rules.ts'
 
-export type MapId = 'cripta' | 'bosque' | 'mina' | 'ruinas' | 'fundicao' | 'vila' | 'trilha' | 'charco' | 'ninho' | 'coracao' | 'lapides' | 'capela' | 'ossario' | 'mausoleu' | 'veios' | 'fenda' | 'geodo' | 'colosso' | 'brejo' | 'mangue' | 'fossa' | 'covil'
+export type MapId = 'cripta' | 'bosque' | 'mina' | 'ruinas' | 'fundicao' | 'vila' | 'trilha' | 'charco' | 'ninho' | 'coracao' | 'lapides' | 'capela' | 'ossario' | 'mausoleu' | 'veios' | 'fenda' | 'geodo' | 'colosso' | 'brejo' | 'mangue' | 'fossa' | 'covil' | 'passo' | 'fortim' | 'geleira' | 'pico'
 export type Tile = 'floor' | 'water' | 'bridge' | 'solid' | 'low' | 'pillar'
 
 export interface Prop { kind: string; x: number; y: number; frame?: number; z?: XY }
 // luzes presas nas paredes do fundo (L = parede da esquerda, R = da direita; `at` em casas a partir do canto)
 export interface Light { wall: 'L' | 'R'; at: number; kind: 'torch' | 'lamp' | 'blue' }
 export interface Glow { x: number; y: number; color: number; r: number; dy?: number }
-export type Ambient = 'breu' | 'charco' | 'ninho' | 'coracao' | 'lapides' | 'capela' | 'ossario' | 'mausoleu' | 'veios' | 'fenda' | 'geodo' | 'colosso' | 'brejo' | 'mangue' | 'fossa' | 'covil'
+export type Ambient = 'breu' | 'charco' | 'ninho' | 'coracao' | 'lapides' | 'capela' | 'ossario' | 'mausoleu' | 'veios' | 'fenda' | 'geodo' | 'colosso' | 'brejo' | 'mangue' | 'fossa' | 'covil' | 'passo' | 'fortim' | 'geleira' | 'pico'
 export interface MapDef {
   id: MapId
   n: number
   rows: string[]
-  theme: 'cripta' | 'bosque' | 'mina' | 'ruinas' | 'fundicao' | 'vila' | 'breu' | 'cemiterio' | 'cristal' | 'pantano'
+  theme: 'cripta' | 'bosque' | 'mina' | 'ruinas' | 'fundicao' | 'vila' | 'breu' | 'cemiterio' | 'cristal' | 'pantano' | 'inverno'
   ambient?: Ambient // partículas e luz da região (folhas, vaga-lumes, névoa…)
   hero: XY // onde o herói do anfitrião começa
   ally: XY // vaga da companheira (ou do primeiro convidado)
@@ -54,6 +58,7 @@ const TILE: Record<string, Tile> = {
   D: 'pillar', G: 'pillar', E: 'pillar', q: 'low', v: 'low', n: 'low', b: 'low', M: 'solid', a: 'solid',
   X: 'pillar', W: 'pillar', O: 'solid', x: 'low', V: 'low', l: 'low', Q: 'solid',
   J: 'pillar', I: 'pillar', N: 'solid', c: 'low', p: 'low', d: 'low', H: 'solid',
+  Z: 'pillar', U: 'pillar', e: 'solid', s: 'low', w: 'low', y: 'low', i: 'solid',
   '~': 'water', '=': 'bridge', B: 'solid', T: 'solid', o: 'solid', P: 'pillar', L: 'low', C: 'low', R: 'low', f: 'floor', K: 'solid', F: 'solid',
 }
 
@@ -262,6 +267,69 @@ const pantano = (id: MapId, rows: string[], ambient: Ambient, enemyRows: number[
   enemyZone: zone(rows, enemyRows), props: panProps(rows), lights: [], glows: panGlows(rows, toxic),
 })
 
+// Montanhas do Inverno Eterno: Passo da Nevasca (41–44), Fortim Soterrado (44–47), Geleira Partida (47–49), Ninho do Wyrm (50)
+const PASSO_ROWS = [
+  'Z......Z',
+  '........',
+  '..e.....',
+  '.s...U..',
+  '....s...',
+  '.Z....e.',
+  '.s....Z.',
+  's......s',
+]
+const FORTIM_ROWS = [
+  'w......w',
+  '........',
+  '..y..y..',
+  '..w..w..',
+  '.U....U.',
+  '...ee...',
+  '.w....w.',
+  'y......y',
+]
+const GELEIRA_ROWS = [
+  'Z......Z',
+  '........',
+  '.e......',
+  '~~=~~=~~',
+  '.~=~~=~.',
+  '.s..U...',
+  '.Z.....s',
+  '........',
+]
+const PICO_ROWS = [
+  'U..ii..U',
+  '........',
+  '........',
+  '.Z....s.',
+  '....U...',
+  '.s....Z.',
+  '.U......',
+  'e......s',
+]
+const INV_PROPS = { Z: 'inv_pine', U: 'inv_pillar', e: 'inv_rock', s: 'inv_drift', w: 'inv_column', y: 'inv_brazier' }
+function invProps(rows: string[]): Prop[] {
+  const out = propsOf(rows, INV_PROPS).map((p) => ({ ...p, frame: (p.x * 5 + p.y * 3) % (p.kind === 'inv_pine' ? 3 : 2) }))
+  rows.forEach((row, y) => { const q = row.indexOf('ii'); if (q >= 0) out.push({ kind: 'inv_gate', x: q + 1, y, z: [q + 1, y], frame: 0 }) })
+  return out
+}
+// pilares de gelo acendem em ciano; braseiros em laranja (o único calor da montanha); o precipício brilha azul lá embaixo
+const invGlows = (rows: string[]): Glow[] => {
+  const out: Glow[] = []
+  rows.forEach((row, y) => [...row].forEach((ch, x) => {
+    if (ch === 'U') out.push({ x, y, color: 0x8ae8ff, r: 26, dy: -24 })
+    if (ch === 'y') out.push({ x, y, color: 0xff9a3a, r: 24, dy: -8 })
+    if (ch === '~') out.push({ x, y, color: 0x4a8aff, r: 12, dy: 2 })
+  }))
+  rows.forEach((row, y) => { const q = row.indexOf('ii'); if (q >= 0) out.push({ x: q + 0.5, y, color: 0x9ad8ff, r: 40, dy: -30 }) })
+  return out
+}
+const inverno = (id: MapId, rows: string[], ambient: Ambient, enemyRows: number[], hero: XY = [3, 7]): MapDef => ({
+  id, n: 8, rows, theme: 'inverno', ambient, hero, ally: [4, 6], allies: [hero, [4, 6], [2, 6], [5, 7]],
+  enemyZone: zone(rows, enemyRows), props: invProps(rows), lights: [], glows: invGlows(rows),
+})
+
 const CRIPTA_ROWS = [
   'B.......',
   '........',
@@ -433,6 +501,10 @@ export const MAPS: Record<MapId, MapDef> = {
   mangue: pantano('mangue', MANGUE_ROWS, 'mangue', [0, 1, 2]),
   fossa: pantano('fossa', FOSSA_ROWS, 'fossa', [0, 1, 2], true),
   covil: pantano('covil', COVIL_ROWS, 'covil', [1, 2]),
+  passo: inverno('passo', PASSO_ROWS, 'passo', [0, 1, 2]),
+  fortim: inverno('fortim', FORTIM_ROWS, 'fortim', [0, 1, 2]),
+  geleira: inverno('geleira', GELEIRA_ROWS, 'geleira', [0, 1, 2]),
+  pico: inverno('pico', PICO_ROWS, 'pico', [1, 2]),
   vila: {
     id: 'vila', n: 10, rows: VILA_ROWS, theme: 'vila', hero: [4, 4], ally: [4, 4], allies: [[4, 4]],
     enemyZone: [],

@@ -416,7 +416,9 @@ export function shadowLanding(b: Battle, u: Unit, t: Unit): XY | null {
   const bx = t.x + Math.sign(t.x - u.x) * (Math.abs(t.x - u.x) >= Math.abs(t.y - u.y) ? 1 : 0)
   const by = t.y + Math.sign(t.y - u.y) * (Math.abs(t.x - u.x) >= Math.abs(t.y - u.y) ? 0 : 1)
   const others = foesOf(b, u).filter((f) => f.id !== t.id)
-  const score = ([x, y]: XY) => (x === bx && y === by ? 100 : 0) + Math.min(6, ...others.map((f) => dist(x, y, f.x, f.y)), 6) - dist(x, y, u.x, u.y) * 0.1
+  // nunca cai, se der para evitar, numa casa marcada por um chefe (faixa da golfada, anel da nevasca, raízes...)
+  const marked = new Set(foesOf(b, u).flatMap((f) => (f.charge ?? []).map(([x, y]) => x + ',' + y)))
+  const score = ([x, y]: XY) => (marked.has(x + ',' + y) ? -1000 : 0) + (x === bx && y === by ? 100 : 0) + Math.min(6, ...others.map((f) => dist(x, y, f.x, f.y)), 6) - dist(x, y, u.x, u.y) * 0.1
   return free.sort((a, c) => score(c) - score(a))[0]
 }
 
@@ -662,11 +664,14 @@ export function applyTelegraph(b: Battle, u: Unit, dx: number, dy: number): Ev[]
   b.acted = true
   return [{ k: 'telegraph', u: u.id, cells }]
 }
+// chefes da fase 5 que marcam uma área e golpeiam no turno seguinte (recarga 3, até 3 chamados de reforço)
+const MARK_BOSSES = new Set(['tomb', 'prism', 'bile', 'frost'])
+const markBoss = (u: Unit) => MARK_BOSSES.has(u.behavior ?? '')
 export function applyCharge(b: Battle, u: Unit): Ev[] {
   // avança pela linha marcada e para antes da primeira unidade; se for inimiga, ela leva a pancada
   const cells = u.charge ?? []
   u.charge = null
-  u.chargeCd = u.behavior === 'tomb' || u.behavior === 'prism' || u.behavior === 'bile' ? 3 : 2
+  u.chargeCd = markBoss(u) ? 3 : 2
   const hits: Hit[] = []
   const path: XY[] = []
   for (const [x, y] of cells) {
@@ -703,13 +708,14 @@ export function applyRingMark(b: Battle, u: Unit): Ev[] {
 export function applyRing(b: Battle, u: Unit): Ev[] {
   const cells = u.charge ?? []
   u.charge = null
-  u.chargeCd = u.behavior === 'tomb' || u.behavior === 'prism' || u.behavior === 'bile' ? 3 : 2
+  u.chargeCd = markBoss(u) ? 3 : 2
   const hits: Hit[] = []
   for (const [x, y] of cells) {
     const t = unitAt(b, x, y)
     if (t && t.team !== u.team) {
       const h = strike(b, t, Math.max(1, Math.round(damageOf(Math.round(u.atk * RING_POWER), 'badalo', t.def) * takenFactor(b, t))))
       if (u.behavior === 'bile' && t.hp > 0) { t.poison = { dmg: Math.max(3, Math.round(u.atk * 0.2)), turns: 3 }; h.poison = 3 }
+      if (u.behavior === 'frost' && t.hp > 0) { t.webbed = Math.max(t.webbed ?? 0, 1); h.webbed = 1 } // enregelado: -2 de movimento
       hits.push(h)
     }
   }
@@ -790,6 +796,29 @@ export function applyBileMark(b: Battle, u: Unit, dx: number, dy: number): Ev[] 
   b.acted = true
   return [{ k: 'telegraph', u: u.id, cells: u.charge, ring: true }]
 }
+// Wyrm de Gelo: a Nevasca marca um anel de 2 a 3 casas (contando a diagonal) em volta do Wyrm; casa sem linha de visão
+// para ele (atrás de um pinheiro ou pilar de gelo) fica de fora. Quem fica no anel leva o golpe e fica enregelado
+export const FROST_IN = 2, FROST_OUT = 3
+export function frostCells(b: Battle, u: Unit): XY[] {
+  const m = mapOf(b)
+  const out: XY[] = []
+  for (let dy = -FROST_OUT; dy <= FROST_OUT; dy++) for (let dx = -FROST_OUT; dx <= FROST_OUT; dx++) {
+    const x = u.x + dx, y = u.y + dy, d = Math.max(Math.abs(dx), Math.abs(dy))
+    if (d < FROST_IN || !standable(m, x, y) || !lineOfSight(m, u.x, u.y, x, y)) continue
+    out.push([x, y])
+  }
+  return out
+}
+// marca quando pelo menos um herói está no anel
+export function frostCaught(b: Battle, u: Unit): Unit[] {
+  return frostCells(b, u).map(([x, y]) => unitAt(b, x, y)).filter((o): o is Unit => !!o && o.team !== u.team)
+}
+export function applyFrostMark(b: Battle, u: Unit): Ev[] {
+  u.charge = frostCells(b, u)
+  u.taunt = null
+  b.acted = true
+  return [{ k: 'telegraph', u: u.id, cells: u.charge, ring: true }]
+}
 export const tombTarget = (b: Battle, u: Unit) => markTarget(b, u, TOMB_RANGE, tombCells)
 export const prismTarget = (b: Battle, u: Unit) => markTarget(b, u, PRISM_RANGE, prismCells)
 export function applyPrismMark(b: Battle, u: Unit, x: number, y: number): Ev[] {
@@ -808,7 +837,7 @@ export function applyTombMark(b: Battle, u: Unit, x: number, y: number): Ev[] {
 }
 
 // chefes que chamam reforços em dobro (dois quando há mais de um herói, até 4 chamados, a cada 4 turnos)
-const bigCaller = (u: Unit) => u.behavior === 'ancient' || u.behavior === 'tomb' || u.behavior === 'prism' || u.behavior === 'bile'
+const bigCaller = (u: Unit) => u.behavior === 'ancient' || markBoss(u)
 // Goblin Chefe e Ancião do Breu: chamam reforços nas casas livres em volta (no máximo 2 vivos por invocador)
 export function callCells(b: Battle, u: Unit): XY[] {
   const m = mapOf(b)
@@ -821,7 +850,7 @@ export function callCells(b: Battle, u: Unit): XY[] {
     }
   return out
 }
-export const maxCalls = (u: Unit) => (u.behavior === 'tomb' || u.behavior === 'prism' || u.behavior === 'bile' ? 3 : bigCaller(u) ? 4 : 2)
+export const maxCalls = (u: Unit) => (markBoss(u) ? 3 : bigCaller(u) ? 4 : 2)
 export const callers = (b: Battle, u: Unit) => b.units.filter((o) => alive(o) && o.master === u.id).length
 export function canCall(b: Battle, u: Unit) {
   const d = u.enemy ? ENEMIES[u.enemy] : null
@@ -1016,7 +1045,7 @@ export function enemyUnit(id: string, d: EnemyDef, x: number, y: number, scale =
       id, team: 'enemy', kind: 'enemy', name: o.elite && !cat.elite ? cat.name + ' Elite' : cat.name, sprite: d.sprite, x, y,
       hp, hpMax: hp, mp: 0, mpMax: 0, atk: st.atk, def: st.def, mov: st.mov,
       spells: [...(cat.spells ?? [])], basic: cat.attack, shield: 0, shieldTurns: 0, frozen: false, owner: null, level: lv, facing: -1,
-      enemy: d.id, behavior: cat.behavior, fly: cat.fly, boss: cat.boss, charge: null, chargeCd: 0, summonCd: cat.behavior === 'ancient' || cat.behavior === 'tomb' || cat.behavior === 'prism' || cat.behavior === 'bile' ? 1 : 2,
+      enemy: d.id, behavior: cat.behavior, fly: cat.fly, boss: cat.boss, charge: null, chargeCd: 0, summonCd: cat.behavior === 'ancient' || MARK_BOSSES.has(cat.behavior) ? 1 : 2,
       res: cat.res ? { ...cat.res } : undefined, elite: !!o.elite || !!cat.elite, xp: st.xp, gold: st.gold,
     }
   }

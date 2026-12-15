@@ -171,7 +171,7 @@ test('desbloqueio: o Colosso revela o Pântano; save antigo que já venceu o Col
   assert.deepEqual(unlocksOf('colosso'), ['brejo'])
   assert.deepEqual(unlocksOf('brejo'), ['mangue'])
   assert.deepEqual(unlocksOf('fossa'), ['covil'])
-  assert.deepEqual(unlocksOf('covil'), [])
+  assert.deepEqual(unlocksOf('covil'), ['passo'])
   const vet = hero('mago', 32)
   vet.regions = ['cripta', patrolKey('cripta'), 'trilha', 'coracao', 'bosque', 'lapides', 'mausoleu', 'veios', 'fenda', 'geodo', 'colosso', patrolKey('colosso')]
   normalizeCharacter(vet)

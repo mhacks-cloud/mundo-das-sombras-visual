@@ -10,7 +10,7 @@ import {
 import { inBounds } from './layout.ts'
 import { MAPS } from './maps.ts'
 import {
-  type Battle, type Ev, type Unit, type XY, applyCast, applyMove, applyItem, applyTelegraph, applyCharge, applyRingMark, applyTombMark, applyPrismMark, applyBileMark, applyCall, canCall, applyRing, advance, alive, animMs, checkEnd,
+  type Battle, type Ev, type Unit, type XY, applyCast, applyMove, applyItem, applyTelegraph, applyCharge, applyRingMark, applyTombMark, applyPrismMark, applyBileMark, applyFrostMark, applyCall, canCall, applyRing, advance, alive, animMs, checkEnd,
   createBattle, current, encounterFor, heroUnit, liaUnit, reachable, pathTo, key,
 } from './rules.ts'
 import { planFor, type Intent } from './ai.ts'
@@ -130,7 +130,11 @@ const LIA_START: Record<RegionId, string[]> = {
   brejo: ['duendes na lama! Eles cercam pelos lados.', 'a larva cospe longe. Não fica parado na frente dela.', 'que cheiro… respira pela boca.'],
   mangue: ['só as passarelas atravessam o canal.', 'a flor não sai do lugar: fica a três casas dela.', 'se o lagarto marcar uma linha, sai dela!'],
   fossa: ['derruba a mandrágora primeiro, ela cura os outros.', 'o xamã foge de quem chega perto.', 'não encosta nessas poças. Nem olha muito.'],
-  covil: ['é a Hidra. Quando o chão ficar verde na frente dela, sai pelo lado ou se esconde atrás de uma árvore!', 'bolhas sobem da água. Fica perto de mim.', 'fogo queima essa carne podre. Usa o que tiver!'],
+  passo: ['lobos na neve! Eles cercam pelos lados.', 'o kobold atira de trás das rochas. Contorna pelos pinheiros!', 'que frio… mexe os dedos para não congelar.'],
+  fortim: ['a sentinela protege quem está colado nela.', 'o sopro do elemental gela as pernas: não para perto dele.', 'esse fortim caiu faz tempo. Cuidado onde pisa.'],
+  geleira: ['só as pontes atravessam o vazio.', 'derruba o xamã primeiro, ele cura os outros.', 'a serpe voa por cima do abismo. Não corre atrás dela na beira!'],
+  pico: ['é o Wyrm. Quando ele abrir as asas, cola nele, fica longe ou se esconde atrás de um pilar!', 'o gelo vivo brota da neve. Fica perto de mim.', 'fogo derrete essas escamas. Usa o que tiver!'],
+  covil: ['é a Hidra. Quando uma faixa ficar vermelha na frente dela, sai pelo lado ou se esconde atrás de uma árvore!', 'bolhas sobem da água. Fica perto de mim.', 'fogo queima essa carne podre. Usa o que tiver!'],
   bosque: ['cuidado com as teias. Eu fico do seu lado.', 'os lobos vão tentar te cercar pelos dois lados do tronco!', 'o Breu está quieto demais…'],
   mina: ['se o golem marcar uma linha, sai dela!', 'os morcegos passam por cima dos vagonetes. Atenção!', 'cheiro de escória… ele está perto.'],
   ruinas: ['os pilares cortam a mira, deles e a sua.', 'a sentinela protege o arqueiro: contorna pelo outro lado!', 'a Vigília nunca dorme.'],
@@ -153,6 +157,10 @@ const LIA_WIN: Record<RegionId, string[]> = {
   brejo: ['brejo limpo.', 'nenhum duende de pé.', 'as passarelas do mangue são logo ali.'],
   mangue: ['atravessamos o mangue.', 'aquela flor não cheira mais.', 'minhas botas nunca mais vão secar…'],
   fossa: ['as poças pararam de borbulhar.', 'o xamã não lança mais nada.', 'o covil da Hidra está aberto.'],
+  passo: ['passo limpo.', 'nenhum lobo de pé.', 'o fortim é logo ali, depois da curva.'],
+  fortim: ['o fortim é nosso.', 'a sentinela finalmente descansou.', 'acende um braseiro desses antes de seguir?'],
+  geleira: ['atravessamos a geleira.', 'não olha para baixo… já passou.', 'o ninho do Wyrm está aberto lá no alto.'],
+  pico: ['o Wyrm caiu. A nevasca parou.', 'acabou. Nunca mais reclamo do calor da Fundição.', 'conseguimos! Dá para ver o mundo inteiro daqui.'],
   covil: ['a Hidra caiu. O pântano ficou quieto.', 'acabou. Nunca mais bebo água de pântano.', 'conseguimos! Vamos sair dessa lama.'],
   bosque: ['saímos da teia. Bom trabalho!', 'o Breu ficou para trás.', 'nenhum lobo de pé.'],
   mina: ['a mina esfriou.', 'aquele golem não levanta mais.', 'bom trabalho. Vamos sair antes do próximo desmoronamento.'],
@@ -495,7 +503,7 @@ export class Hub {
     const u = current(b)
     if (!u || u.owner !== c.pid) throw new Error('Não é o seu turno')
     if (this.autoControlled(r, u)) throw new Error('A patrulha está no controle. Use “Assumir no próximo turno”.')
-    if (a.type === 'telegraph' || a.type === 'charge' || a.type === 'ring' || a.type === 'ringMark' || a.type === 'tombMark' || a.type === 'prismMark' || a.type === 'bileMark' || a.type === 'call') throw new Error('Ação inválida')
+    if (a.type === 'telegraph' || a.type === 'charge' || a.type === 'ring' || a.type === 'ringMark' || a.type === 'tombMark' || a.type === 'prismMark' || a.type === 'bileMark' || a.type === 'frostMark' || a.type === 'call') throw new Error('Ação inválida')
     const evs = this.apply(r, u, a)
     // o jogador agiu: cancela a jogada automática pendente (ausência ou tempo do turno)
     this.clearTimer(r.id)
@@ -538,6 +546,7 @@ export class Hub {
     if (a.type === 'tombMark') { const evs = applyTombMark(b, u, a.x, a.y); return [...evs, ...this.reactions(r, evs), ...advance(b)] }
     if (a.type === 'prismMark') { const evs = applyPrismMark(b, u, a.x, a.y); return [...evs, ...this.reactions(r, evs), ...advance(b)] }
     if (a.type === 'bileMark') { const evs = applyBileMark(b, u, a.dx, a.dy); return [...evs, ...this.reactions(r, evs), ...advance(b)] }
+    if (a.type === 'frostMark') { const evs = applyFrostMark(b, u); return [...evs, ...this.reactions(r, evs), ...advance(b)] }
     if (a.type === 'ring') return [...applyRing(b, u), ...advance(b)]
     if (a.type === 'call') { if (!canCall(b, u)) return advance(b); return [...applyCall(b, u), ...advance(b)] }
     return advance(b)

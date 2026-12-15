@@ -5,7 +5,7 @@ import { CANAL_ROW, HOLD_CELL, N } from './layout.ts'
 import { lineOfSight, lineCells, standable, charAt } from './maps.ts'
 import {
   type Battle, type Unit, type XY, reachable, destinations, foesOf, friendsOf, dist, areaCells, unitAt, distanceField, key, DIRS, alive,
-  mapOf, needsSight, previewDamage, guarded, evaluate, spellRange, spellCost, healOf, sealAt, lineFrom, ringCells, shadowLanding, rangeCells, canCall, tombTarget, prismTarget, bileTarget,
+  mapOf, needsSight, previewDamage, guarded, evaluate, spellRange, spellCost, healOf, sealAt, lineFrom, ringCells, shadowLanding, rangeCells, canCall, tombTarget, prismTarget, bileTarget, frostCaught,
 } from './rules.ts'
 
 export type Intent =
@@ -18,6 +18,7 @@ export type Intent =
   | { type: 'tombMark'; x: number; y: number }
   | { type: 'prismMark'; x: number; y: number }
   | { type: 'bileMark'; dx: number; dy: number }
+  | { type: 'frostMark' }
   | { type: 'ring' }
   | { type: 'call' }
   | { type: 'end' }
@@ -200,7 +201,8 @@ function planPaladin(b: Battle, u: Unit, c: Ctx): Plan {
     let best: { n: number; p: XY } | null = null
     for (const p of c.pos) {
       const ev = evalFrom(b, u, p, 'provocar', p[0], p[1])
-      const n = ev.targets.filter((t) => !t.taunt && allies.some((a) => dist(a.x, a.y, t.x, t.y) <= 2)).length
+      // só conta quem ameaça o aliado mais do que o próprio cavaleiro: quem já está batendo nele não precisa de brado
+      const n = ev.targets.filter((t) => !t.taunt && allies.some((a) => dist(a.x, a.y, t.x, t.y) <= 2 && dist(a.x, a.y, t.x, t.y) < dist(u.x, u.y, t.x, t.y))).length
       if (n >= 1 && (!best || n > best.n)) best = { n, p }
     }
     if (best && best.n >= (allies.some((a) => a.hp < a.hpMax * 0.5) ? 1 : 2))
@@ -622,6 +624,13 @@ export function planEnemy(b: Battle, u: Unit): Plan {
       const d = !u.chargeCd ? bileTarget(b, u) : null
       if (d) return { steps: [{ type: 'bileMark', dx: d[0], dy: d[1] }], reason: 'abre a bocarra' }
       if (canCall(b, u)) return { steps: [{ type: 'call' }], reason: 'faz subir bolhas' }
+      return approach(b, u, null, 'avança')
+    }
+    case 'frost': {
+      // Wyrm de Gelo: nevasca marcada → sopra; sem recarga e com herói no anel, marca; faz brotar gelo vivo
+      if (u.charge?.length) return { steps: [{ type: 'ring' }], reason: 'Nevasca!' }
+      if (!u.chargeCd && frostCaught(b, u).length) return { steps: [{ type: 'frostMark' }], reason: 'abre as asas' }
+      if (canCall(b, u)) return { steps: [{ type: 'call' }], reason: 'faz brotar gelo vivo' }
       return approach(b, u, null, 'avança')
     }
     case 'guard':
