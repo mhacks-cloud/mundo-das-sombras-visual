@@ -52,6 +52,10 @@ dos saves reais dele é lido ou alterado.
 | ![O Colosso marca a linha e a coluna do Healer; o cristal alto corta a linha](docs/screenshots/fase5-cristal-feixe.jpg) | ![Kobolds e o fundibulário entre escoras, cristais, trilho e vagonete](docs/screenshots/fase5-cristal-veios.jpg) |
 | **Minas: Fenda Prismática** | **Minas: Lago do Geodo** |
 | ![A fenda corta o tabuleiro na diagonal; só as tábuas atravessam](docs/screenshots/fase5-cristal-fenda.jpg) | ![Lago subterrâneo, minerador, elemental, lapidador e drusa](docs/screenshots/fase5-cristal-geodo.jpg) |
+| **Pântano: Golfada Corrosiva** | **Pântano: Brejo das Febres** |
+| ![A Hidra marca uma faixa de 3 casas na direção do Healer; a cabana sobre palafitas ao fundo](docs/screenshots/fase5-pantano-golfada.jpg) | ![Duendes do lodo e a larva entre árvores mortas, juncos e água parada](docs/screenshots/fase5-pantano-brejo.jpg) |
+| **Pântano: Mangue Afogado** | **Pântano: Fossa Pestilenta** |
+| ![O canal corta o tabuleiro; só as passarelas atravessam](docs/screenshots/fase5-pantano-mangue.jpg) | ![Poças tóxicas, totens de caveira, bruto, xamã e mandrágora](docs/screenshots/fase5-pantano-fossa.jpg) |
 
 - **Seis classes:** Cavaleiro (antigo Paladino), Mago, Arqueiro, Healer (antigo Clérigo), Assassino e Necromante.
   Os ids salvos continuam `paladino` e `clerigo`, então personagens antigos carregam sem perder nada.
@@ -77,9 +81,19 @@ dos saves reais dele é lido ou alterado.
   esconder atrás de um cristal. Cinco materiais e cinco equipamentos novos; cenário próprio (parede da caverna com
   escoras e veios, cristais altos e baixos, rochas de minério, trilhos, vagonetes, lampiões, geodo gigante, fenda e
   lago subterrâneo animado), estalactites, poeira caindo do teto e cristais que cintilam.
+- **Pântano da Corrupção (níveis 31–40):** revelado pela vitória sobre o Colosso, na Câmara. Brejo das Febres,
+  Mangue Afogado, Fossa Pestilenta e o Covil da Hidra. São 10 criaturas (duende do lodo, abutre carniceiro, larva
+  do brejo, tartaruga musgosa, flor-cadáver, alma afogada, lagarto do brejo, mandrágora, xamã da podridão, bruto do
+  charco); as do pântano quase não sentem veneno e queimam com fogo. Duas elites só aparecem ao repetir (Tronco
+  Afogado, Sacerdote da Corrupção, que faz subir bolhas), a Bolha de Lodo invocada e o chefe **Hidra Podre**: a
+  **Golfada Corrosiva** marca uma faixa de 3 casas de largura e 5 de comprimento saindo da Hidra na direção de um
+  herói e golfa no turno seguinte, com dano e veneno. Árvores mortas e totens barram a golfada. Cinco materiais e
+  cinco equipamentos novos; cenário próprio (água parada animada, poças tóxicas que borbulham, árvores mortas,
+  totens de caveira, juncos, cogumelos, troncos caídos, cabana sobre palafitas), musgo pendurado, gás verde,
+  esporos e moscas. Quando uma peça grande, como a Hidra, fica na frente do herói, ela fica translúcida.
 - **Catálogo central** (`shared/catalog.ts`): as 10 zonas dos níveis 1–100, as criaturas e os atributos por papel e
-  nível (`statsAt`), com variante elite. As arenas são montadas por dados (`spawns`). O Breu, o Cemitério e as Minas
-  estão prontos; as outras sete zonas aparecem no mapa do mundo como "em preparação".
+  nível (`statsAt`), com variante elite. As arenas são montadas por dados (`spawns`). O Breu, o Cemitério, as Minas
+  e o Pântano estão prontos; as outras seis zonas aparecem no mapa do mundo como "em preparação".
 - **Modo de combate** (ficha → Tática):
   - **Manual:** você joga todos os turnos.
   - **Semiautomática:** "Lutar por mim" entrega os turnos desta caçada à IA, que para no resultado.
@@ -88,10 +102,10 @@ dos saves reais dele é lido ou alterado.
     vida baixa, repetir caçadas, e uso de cada habilidade (prioridade, normal ou nunca).
   - Também na Tática: efeitos visuais reduzidos para aparelhos fracos.
 - **Bestiário** (ficha → Bestiário):
-  - Cobre as 54 criaturas: 1 derrota revela a criatura, 5 mostram atributos e resistências, 10 mostram os drops.
+  - Cobre as 68 criaturas: 1 derrota revela a criatura, 5 mostram atributos e resistências, 10 mostram os drops.
   - Saves antigos já registram as criaturas das regiões vencidas.
 - **Assets:**
-  - O manifesto v2 (`client/public/assets/manifest.json`, 375 sprites) separa os sprites por categoria, com ajuste
+  - O manifesto v2 (`client/public/assets/manifest.json`, 414 sprites) separa os sprites por categoria, com ajuste
     fino por sprite (âncora, escala, sombra, altura, caixa de toque) vindo de `art/sprite-tuning.json`.
   - A ferramenta de sprites fica em `/sprites.html` no modo dev.
   - O que ainda falta de arte está em [docs/assets-pendentes.md](docs/assets-pendentes.md).
@@ -107,7 +121,7 @@ npm run dev          # http://localhost:5180  (servidor + Vite com recarga autom
 
 | comando | o que faz |
 | --- | --- |
-| `npm test` | testes do motor: tutorial, vila, caçadas, recompensa única, save antigo, patrulha, as 6 classes, Lia, pontos e talentos, oficina, capítulo, Fundição, grupo de 4 e, da fase 5, catálogo, arenas do Breu, invocação, elites, migração, tática da IA, semiautomático, recuo, bestiário, manifesto (imagens quebradas) e ordem de desenho; do Cemitério, catálogo e arte, mapas sem casas isoladas, arenas, Sentença das Lápides, mortos erguidos, desbloqueio pelo Coração (com save antigo) e o fluxo pelo hub; das Minas, catálogo e arte, arenas, Feixe Prismático (cristais barram o feixe), gosmas de quartzo, desbloqueio pelo Mausoléu (com save antigo) e o Feixe recusado para humanos |
+| `npm test` | testes do motor: tutorial, vila, caçadas, recompensa única, save antigo, patrulha, as 6 classes, Lia, pontos e talentos, oficina, capítulo, Fundição, grupo de 4 e, da fase 5, catálogo, arenas do Breu, invocação, elites, migração, tática da IA, semiautomático, recuo, bestiário, manifesto (imagens quebradas) e ordem de desenho; do Cemitério, catálogo e arte, mapas sem casas isoladas, arenas, Sentença das Lápides, mortos erguidos, desbloqueio pelo Coração (com save antigo) e o fluxo pelo hub; das Minas, catálogo e arte, arenas, Feixe Prismático (cristais barram o feixe), gosmas de quartzo, desbloqueio pelo Mausoléu (com save antigo) e o Feixe recusado para humanos; do Pântano, catálogo e arte (nenhum recorte repetido), arenas e o canal do Mangue, Golfada Corrosiva (árvores barram, dano e veneno), bolhas de lodo, desbloqueio pelo Colosso (com save antigo) e a Golfada recusada para humanos |
 | `node tools/sim.ts [n] [breu\|cemiterio\|cristal]` | simulação de balanceamento: primeira Cripta de cada classe, as arenas das Minas e do Cemitério (com grupos de 2 a 4 no chefe) e as 4 do Breu (primeira vez e repetindo), cada região perto do nível (sozinho e com a Lia), XP/hora da patrulha e grupos de 2 a 4 |
 | `node tools/trace.ts <região> <classe> <nível>` | mostra, turno a turno, o que a IA decidiu e por quê |
 | `npm run build && npm start` | build de produção servido pelo mesmo servidor (porta 5180, ou `PORT`) |
@@ -287,9 +301,10 @@ tests/     node --test
 - O servidor é a autoridade: cada ação passa pela validação de turno, dono da unidade, alcance, linha de
   visão, mana e caminho. Compra, venda e troca de equipamento são recusadas durante uma batalha ativa.
 - Recompensas usam `grantOnce(herói, chave)` em transação. Recarregar ou reconectar não duplica nada.
-- Os 375 sprites saem de `npm run sprites`. As seis classes e as criaturas do Breu, do Cemitério e das Minas
-  são recortadas das referências da fase 5 e animadas (`art/baked.json`). Pisos, objetos e efeitos dessas três
-  zonas são desenhados por código (`tools/art-breu.ts`, `tools/art-cemiterio.ts`, `tools/art-cristal.ts`), assim
+- Os 414 sprites saem de `npm run sprites`. As seis classes e as criaturas do Breu, do Cemitério, das Minas e do
+  Pântano são recortadas das referências da fase 5 e animadas (`art/baked.json`). Pisos, objetos e efeitos dessas
+  quatro zonas são desenhados por código (`tools/art-breu.ts`, `tools/art-cemiterio.ts`, `tools/art-cristal.ts`,
+  `tools/art-pantano.ts`), assim
   como o restante:
   vila, regiões antigas, ícones e itens.
 - A cena tem camadas de chão, objetos e personagens (ordenados pela linha), efeitos, ambiente (partículas) e
@@ -312,7 +327,8 @@ tests/     node --test
 - A prévia offline e o artefato publicado não têm Amigos nem o Desafio da Fundição (precisam do servidor).
 - Em telas de baixa densidade a cena prefere escala inteira, mas passa para meio pixel ou escala livre quando a
   inteira perderia mais de 20% da área. Nesses casos algumas linhas de pixel ficam 1 px mais grossas.
-- As zonas 1 (Bosque do Breu), 2 (Cemitério dos Esquecidos) e 3 (Minas de Cristal) estão prontas. As zonas 4–10 têm dados previstos
+- As zonas 1 (Bosque do Breu), 2 (Cemitério dos Esquecidos), 3 (Minas de Cristal) e 4 (Pântano da Corrupção) estão
+  prontas. As zonas 5–10 têm dados previstos
   (nome, níveis, chefe, materiais), mas ainda não têm arte nem arenas.
 - No Cemitério, repetir a Capela no nível 14 fica em torno de 73% para Cavaleiro, Arqueiro e Assassino sozinhos,
   e o Cavaleiro com a Lia no Ossário fica em 60%. A simulação usa só arma e botas, sem armadura nem acessório,
@@ -320,3 +336,8 @@ tests/     node --test
 - O Morto Erguido usa o mesmo desenho do Morto Inquieto.
 - Nas Minas, repetir a Fenda Prismática no nível 25 fica em 63% para o Assassino sozinho (87% com a Lia): a IA dele
   salta pelo Passo Sombrio até a drusa e fica presa pelo ferrão no meio de quatro inimigos. A primeira vez é 100%.
+- No Pântano, repetir fica em 67% para o Cavaleiro sozinho na Fossa (nível 38) e para o Assassino sozinho no Mangue
+  (nível 35); com a Lia, 80% e 90%. A primeira vez de cada arena é 100% para as seis classes, e o Covil da Hidra fica
+  em 100% sozinho, com a Lia e em grupos de 2 a 4.
+- A Hidra Podre usa como base um dragão verde de uma cabeça só (o recorte mais próximo nas referências); o nome
+  ficou, mas nenhum texto fala em três cabeças. Um desenho próprio de hidra com várias cabeças fica pendente.
