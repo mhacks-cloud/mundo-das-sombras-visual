@@ -161,7 +161,7 @@ test('mortos erguidos: lacaio fraco, um sozinho e dois com grupo, no máximo 3 c
 test('desbloqueio: o Coração revela o Cemitério além da Clareira; save antigo que já venceu o Coração ganha a arena', () => {
   assert.deepEqual(unlocksOf('coracao').sort(), ['bosque', 'lapides'])
   assert.deepEqual(unlocksOf('lapides'), ['capela'])
-  assert.deepEqual(unlocksOf('mausoleu'), [])
+  assert.deepEqual(unlocksOf('mausoleu'), ['veios'], 'o Mausoléu revela as Minas de Cristal')
   const vet = hero('mago', 18)
   vet.regions = ['cripta', patrolKey('cripta'), 'trilha', 'charco', 'ninho', 'coracao', patrolKey('coracao'), 'bosque']
   normalizeCharacter(vet)
