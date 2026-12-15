@@ -44,6 +44,10 @@ dos saves reais dele é lido ou alterado.
 | ![Chefe do Bosque do Breu com um broto invocado](docs/screenshots/fase5-coracao-chefe.jpg) | ![Lodo, cobra e vespa do Breu; cena ocupa a área do tabuleiro](docs/screenshots/fase5-charco-batalha.jpg) |
 | **Tática do modo ocioso** | **Bestiário** |
 | ![Modo manual, semiautomático ou automático com poções, alvo, reserva e recuo](docs/screenshots/fase5-tatica.jpg) | ![Criaturas reveladas, silhuetas e ficha do Ancião](docs/screenshots/fase5-bestiario.jpg) |
+| **Cemitério: Sentença das Lápides** | **Cemitério: Capela Profanada** |
+| ![O Guardião marca o quadrado 3×3 em volta do Healer, a 4 casas dele](docs/screenshots/fase5-cemiterio-sentenca.jpg) | ![Cultista, escudeiro, alma penada e espectro entre bancos, estátuas e o altar](docs/screenshots/fase5-cemiterio-capela.jpg) |
+| **Cemitério: Ossário** | **Cemitério no quadro de caçadas** |
+| ![A vala de ossos corta o tabuleiro; só as tábuas atravessam](docs/screenshots/fase5-cemiterio-ossario.jpg) | ![Detalhe do Campo das Lápides com a prévia do cenário](docs/screenshots/fase5-cemiterio-quadro.jpg) |
 
 - **Seis classes:** Cavaleiro (antigo Paladino), Mago, Arqueiro, Healer (antigo Clérigo), Assassino e Necromante.
   Os ids salvos continuam `paladino` e `clerigo`, então personagens antigos carregam sem perder nada.
@@ -52,9 +56,16 @@ dos saves reais dele é lido ou alterado.
   aliados, protege, fica enraizada, invoca, e o chefe ancestral marca a área antes de esmagar. Há variantes elite
   (Rei Lodo, Goblin Chefe) que só aparecem ao repetir, além de materiais e equipamento próprios, luz, névoa,
   partículas e primeiro plano.
+- **Cemitério dos Esquecidos (níveis 11–20):** revelado pela vitória sobre o Ancião (o Coração abre a Clareira e o
+  Cemitério). Campo das Lápides, Capela Profanada, Ossário e o Mausoléu do Guardião. São 10 criaturas mortas-vivas
+  (fracas a luz e fogo, resistentes a sombra e veneno), duas elites que só aparecem ao repetir (Cavaleiro Ossudo,
+  Sacerdote Necrófago, que ergue mortos), o Morto Erguido invocado e o chefe **Guardião das Lápides**: a
+  **Sentença das Lápides** marca 9 casas em volta de um herói a até 5 casas, mesmo longe do chefe, e esmaga no
+  turno seguinte; ele também ergue mortos das covas. Cinco materiais e cinco equipamentos novos; cenário próprio
+  (lápides, covas abertas, velas, estátuas, bancos, altar, mausoléu, vala de ossos), névoa rasteira, almas e luar.
 - **Catálogo central** (`shared/catalog.ts`): as 10 zonas dos níveis 1–100, as criaturas e os atributos por papel e
-  nível (`statsAt`), com variante elite. As arenas são montadas por dados (`spawns`). Só o Breu está pronto; as
-  outras nove zonas aparecem no mapa do mundo como "em preparação".
+  nível (`statsAt`), com variante elite. As arenas são montadas por dados (`spawns`). O Breu e o Cemitério estão
+  prontos; as outras oito zonas aparecem no mapa do mundo como "em preparação".
 - **Modo de combate** (ficha → Tática):
   - **Manual:** você joga todos os turnos.
   - **Semiautomática:** "Lutar por mim" entrega os turnos desta caçada à IA, que para no resultado.
@@ -63,10 +74,10 @@ dos saves reais dele é lido ou alterado.
     vida baixa, repetir caçadas, e uso de cada habilidade (prioridade, normal ou nunca).
   - Também na Tática: efeitos visuais reduzidos para aparelhos fracos.
 - **Bestiário** (ficha → Bestiário):
-  - Cobre as 26 criaturas: 1 derrota revela a criatura, 5 mostram atributos e resistências, 10 mostram os drops.
+  - Cobre as 40 criaturas: 1 derrota revela a criatura, 5 mostram atributos e resistências, 10 mostram os drops.
   - Saves antigos já registram as criaturas das regiões vencidas.
 - **Assets:**
-  - O manifesto v2 (`client/public/assets/manifest.json`, 295 sprites) separa os sprites por categoria, com ajuste
+  - O manifesto v2 (`client/public/assets/manifest.json`, 336 sprites) separa os sprites por categoria, com ajuste
     fino por sprite (âncora, escala, sombra, altura, caixa de toque) vindo de `art/sprite-tuning.json`.
   - A ferramenta de sprites fica em `/sprites.html` no modo dev.
   - O que ainda falta de arte está em [docs/assets-pendentes.md](docs/assets-pendentes.md).
@@ -82,8 +93,8 @@ npm run dev          # http://localhost:5180  (servidor + Vite com recarga autom
 
 | comando | o que faz |
 | --- | --- |
-| `npm test` | testes do motor: tutorial, vila, caçadas, recompensa única, save antigo, patrulha, as 6 classes, Lia, pontos e talentos, oficina, capítulo, Fundição, grupo de 4 e, da fase 5, catálogo, arenas do Breu, invocação, elites, migração, tática da IA, semiautomático, recuo, bestiário, manifesto (imagens quebradas) e ordem de desenho |
-| `node tools/sim.ts [n] [breu]` | simulação de balanceamento: primeira Cripta de cada classe, as 4 arenas do Breu (primeira vez e repetindo), cada região perto do nível (sozinho e com a Lia), XP/hora da patrulha e grupos de 2 a 4 |
+| `npm test` | testes do motor: tutorial, vila, caçadas, recompensa única, save antigo, patrulha, as 6 classes, Lia, pontos e talentos, oficina, capítulo, Fundição, grupo de 4 e, da fase 5, catálogo, arenas do Breu, invocação, elites, migração, tática da IA, semiautomático, recuo, bestiário, manifesto (imagens quebradas) e ordem de desenho; do Cemitério, catálogo e arte, mapas sem casas isoladas, arenas, Sentença das Lápides, mortos erguidos, desbloqueio pelo Coração (com save antigo) e o fluxo pelo hub |
+| `node tools/sim.ts [n] [breu\|cemiterio]` | simulação de balanceamento: primeira Cripta de cada classe, as arenas do Cemitério (com grupos de 2 a 4 no chefe) e as 4 do Breu (primeira vez e repetindo), cada região perto do nível (sozinho e com a Lia), XP/hora da patrulha e grupos de 2 a 4 |
 | `node tools/trace.ts <região> <classe> <nível>` | mostra, turno a turno, o que a IA decidiu e por quê |
 | `npm run build && npm start` | build de produção servido pelo mesmo servidor (porta 5180, ou `PORT`) |
 | `npm run build:offline` | prévia estática em `dist-offline/` (solo + patrulha, save no navegador) |
@@ -262,9 +273,10 @@ tests/     node --test
 - O servidor é a autoridade: cada ação passa pela validação de turno, dono da unidade, alcance, linha de
   visão, mana e caminho. Compra, venda e troca de equipamento são recusadas durante uma batalha ativa.
 - Recompensas usam `grantOnce(herói, chave)` em transação. Recarregar ou reconectar não duplica nada.
-- Os 295 sprites saem de `npm run sprites`. As seis classes e as criaturas do Breu são recortadas das
-  referências da fase 5 e animadas (`art/baked.json`). Pisos, objetos e efeitos do Breu são desenhados por
-  código (`tools/art-breu.ts`), assim como o restante: vila, regiões antigas, ícones e itens.
+- Os 336 sprites saem de `npm run sprites`. As seis classes e as criaturas do Breu e do Cemitério são
+  recortadas das referências da fase 5 e animadas (`art/baked.json`). Pisos, objetos e efeitos do Breu e do
+  Cemitério são desenhados por código (`tools/art-breu.ts`, `tools/art-cemiterio.ts`), assim como o restante:
+  vila, regiões antigas, ícones e itens.
 - A cena tem camadas de chão, objetos e personagens (ordenados pela linha), efeitos, ambiente (partículas) e
   primeiro plano.
 - Pontos, talentos e equipamento passam por um único cálculo usado pela ficha, pela prévia de dano e pelo
@@ -285,5 +297,9 @@ tests/     node --test
 - A prévia offline e o artefato publicado não têm Amigos nem o Desafio da Fundição (precisam do servidor).
 - Em telas de baixa densidade a cena prefere escala inteira, mas passa para meio pixel ou escala livre quando a
   inteira perderia mais de 20% da área. Nesses casos algumas linhas de pixel ficam 1 px mais grossas.
-- Só a zona 1 (Bosque do Breu) está pronta. As zonas 2–10 têm dados previstos (nome, níveis, chefe, materiais),
-  mas ainda não têm arte nem arenas.
+- As zonas 1 (Bosque do Breu) e 2 (Cemitério dos Esquecidos) estão prontas. As zonas 3–10 têm dados previstos
+  (nome, níveis, chefe, materiais), mas ainda não têm arte nem arenas.
+- No Cemitério, repetir a Capela no nível 14 fica em torno de 73% para Cavaleiro, Arqueiro e Assassino sozinhos,
+  e o Cavaleiro com a Lia no Ossário fica em 60%. A simulação usa só arma e botas, sem armadura nem acessório,
+  então o número real tende a ser maior; a primeira vez de cada arena é 100% para as seis classes.
+- O Morto Erguido usa o mesmo desenho do Morto Inquieto.

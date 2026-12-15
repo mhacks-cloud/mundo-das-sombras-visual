@@ -12,9 +12,11 @@ continua com CSS próprio, inspirado só na organização.
 | Seis classes (sprite, três aparências, retrato) | Recorte das 8 imagens de referência enviadas para a fase 5 (`art/references/`), por `tools/refs/process_refs.py` | Pronto como base. Confirmar os direitos das imagens de referência antes de publicar o jogo fora do repositório privado. |
 | Animações das classes e das criaturas (idle, walk, atk, cast, hurt, down) | `tools/refs/bake_anims.py` deforma a pose única de cada referência (respiração, passo, avanço, recuo, queda) → `art/baked.json` | **Provisório.** É deformação de uma pose, não quadros desenhados. Faltam quadros feitos à mão para andar, atacar, conjurar, sofrer dano e morrer. |
 | 14 criaturas do Bosque do Breu | Recorte de `monstros-a.webp` / `monstros-b.webp` (índices em `tools/refs/monsters.json`) | Pronto como base. Mesma ressalva das animações. |
+| 13 desenhos do Cemitério dos Esquecidos (10 criaturas, 2 elites, chefe) | Mesmo recorte das referências (`tools/refs/monsters.json`) | Pronto como base. Mesma ressalva das animações. O Morto Erguido (invocado) reaproveita o desenho do Morto Inquieto: falta uma variante própria (meio apodrecida). |
+| Piso de grama morta, lajotas, vala de ossos, muro com grade, árvores mortas, lápides baixas e altas, covas abertas, velas, estátua de anjo, bancos, mausoléu, altar, galhos e grade no primeiro plano, ícones dos materiais e equipamentos do Cemitério | Desenhados por código em `tools/art-cemiterio.ts` | Pronto e coerente com o Breu (mesma geometria, paleta fria com velas âmbar e almas verde-água). As bordas do tabuleiro reaproveitam a pedra das Ruínas, esfriada. |
 | Pisos, lama animada, pranchas, árvores, tocos, pedras, cogumelos, espinhos, ruínas, árvore-coração, folhas, copas, samambaias, ícones dos materiais e equipamentos do Breu | Desenhados por código em `tools/art-breu.ts` | Pronto e coerente com a paleta das referências. Um tileset desenhado à mão melhoraria o acabamento. |
 | Vila, regiões antigas (Cripta, Clareira das Teias, Mina, Ruínas, Fundição), ícones e itens antigos | Desenhados por código (`tools/art-*.ts`) | Pronto, mas no estilo das fases anteriores (mais simples que o Breu). |
-| Efeitos de magia e de ambiente (vaga-lumes, esporos, folhas, raios de luz, vinheta) | Código: sprites em `tools/` e partículas na cena | Pronto. A opção "efeitos reduzidos" tira os raios e corta as partículas. |
+| Efeitos de magia e de ambiente (vaga-lumes, esporos, folhas, raios de luz, vinheta; no Cemitério, névoa rasteira, almas e luar) | Código: sprites em `tools/` e partículas na cena | Pronto. A opção "efeitos reduzidos" tira os raios e corta as partículas. |
 
 ## Faltando
 
@@ -22,7 +24,7 @@ continua com CSS próprio, inspirado só na organização.
    conjuração por personagem. O manifesto já aceita mais quadros por animação.
 2. **Áudio**: a categoria `audio` do manifesto está vazia. Faltam trilha da vila, do Breu e do chefe, e sons de
    golpe, magia, passos e interface.
-3. **Zonas 2–10** (Cemitério dos Esquecidos até o Abismo da Eternidade): para cada uma, tileset, objetos, 10
+3. **Zonas 3–10** (Minas de Cristal até o Abismo da Eternidade): para cada uma, tileset, objetos, 10
    criaturas, elites, chefe, materiais e equipamentos. Os dados previstos estão em `shared/catalog.ts` (`ready: false`).
 4. **Interface**: molduras e ícones de interface em pixel art. Se os arquivos licenciados do Franuka forem
    colocados no projeto, eles podem substituir as bordas em CSS.

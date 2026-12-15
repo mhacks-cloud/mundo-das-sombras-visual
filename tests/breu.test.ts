@@ -60,7 +60,13 @@ test('catálogo central: 10 zonas cobrindo os níveis 1–100, Breu pronto com 4
     for (const d of m.drops) assert.ok(ITEMS[d.item] && d.chance > 0 && d.chance <= 1, m.id + ' drop ' + d.item)
     assert.ok(m.hint.length > 10 && m.abilities.length >= 1, m.id + ' tem dica e habilidades')
   }
-  assert.equal(MONSTERS.filter((m) => m.boss).length, 1, 'um chefe por zona pronta')
+  const ready = ZONES.filter((z) => z.ready)
+  assert.equal(MONSTERS.filter((m) => m.boss).length, ready.length, 'um chefe por zona pronta')
+  for (const z of ready) {
+    const boss = MONSTERS.find((m) => m.boss && m.zone === z.id)
+    assert.ok(boss && boss.id === z.boss, 'chefe da zona ' + z.id)
+    assert.equal(REGIONS[z.arenas[z.arenas.length - 1] as keyof typeof REGIONS].spawns![0].id, boss!.id, 'a última arena é a do chefe: ' + z.id)
+  }
 })
 
 test('atributos escalam com o nível; elite e chefe ficam acima da criatura comum', () => {
